@@ -32,4 +32,6 @@ echo ""
 echo "  Press Ctrl+C to stop and see the summary report."
 echo ""
 
-mitmproxy --listen-port "$PORT" -s "$ADDON" --set stream_large_bodies=0 --quiet
+# Loopback only: mitmproxy binds all interfaces by default, which would expose
+# an open proxy (carrying your API key) to the local network.
+mitmproxy --listen-host 127.0.0.1 --listen-port "$PORT" -s "$ADDON" --set stream_large_bodies=0 --quiet

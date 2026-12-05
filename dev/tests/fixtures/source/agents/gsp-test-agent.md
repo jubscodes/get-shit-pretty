@@ -18,8 +18,8 @@ skills:
   - gsp-review
 mcpServers:
   github:
-    command: npx
-    args: ["@anthropic/mcp-github"]
+    command: node
+    args: ["./example-mcp-server.js"]
 ---
 
 You are a test agent. Use the AskUserQuestion tool when you need input.

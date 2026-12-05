@@ -135,7 +135,7 @@ process.stdin.on('end', () => {
         }
 
         // Background check if cache is stale
-        if (shouldCheck) {
+        if (shouldCheck && !process.env.NO_UPDATE_NOTIFIER) {
           const { execFile } = require('child_process');
           execFile('npm', ['view', 'get-shit-pretty', 'version', '--json'], { timeout: 5000 }, (err, stdout) => {
             if (!err && stdout) {
