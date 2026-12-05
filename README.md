@@ -381,12 +381,12 @@ Every phase writes structured output to `.design/`:
 
 ### Hooks and integrations
 
-- **SessionStart** — context recovery script re-injects active brand/project state on session resume
-- **SubagentStop** — 10 verification hooks confirm deliverables after every agent completes
-- **PostToolUse** — lint-check on builder agent edits
-- **Statusline** — live display of model, phase, prettiness score, context usage (Claude Code)
-- **Figma MCP** — read designs directly from Figma into your pipeline
-- **GitHub MCP** — issues and PRs accessible from within the pipeline
+- **Statusline** — live display of model, phase, prettiness score, context usage (Claude Code, Gemini). The only thing the installer wires into your settings.
+- **Hooks** (`gsp/hooks/hooks.json`, not installed, opt-in) — SessionStart context recovery, SubagentStop deliverable checks, PreToolUse runtime-dir guard
+- **Figma MCP** (`.mcp.json`, opt-in) — Figma's official remote server, read designs into your pipeline
+- **GitHub MCP** (`.mcp.json`, opt-in) — issues and PRs accessible from within the pipeline
+
+See [Security](#security) for exactly what runs.
 
 Zero production dependencies. The installer and all scripts use pure Node.js builtins.
 
@@ -479,6 +479,27 @@ npx skills add jubscodes/get-shit-pretty
 Select individual skills to install. Works with Claude Code, Cursor, Copilot, Gemini, and 20+ other agents.
 
 </details>
+
+---
+
+## Security
+
+**What the installer writes.** `bin/install.js` uses only Node builtins: no network, no child processes, no `postinstall` script, zero production dependencies. It copies skills, agents and templates into the runtime directory you choose (see the table above), plus `hooks/gsp-statusline.js` and `hooks/statusline-dispatcher.js`. The only key it writes to `settings.json` is `statusLine`, and if you already have one it asks first (non-interactive installs keep yours unless you pass `--force-statusline`). `--uninstall` removes it.
+
+**Which hooks run.** Only the statusline, on each render. It reads `.design/` state and the client's stdin JSON locally. `gsp/hooks/hooks.json` and `claude-settings.template.json` are not installed. They are this repo's development hooks (local `bash` scripts: a runtime-dir edit guard, a production-dependency guard, eslint on edited files, deliverable-size checks). Wire them yourself only if you want them.
+
+**Network calls.** One: the statusline runs `npm view get-shit-pretty version` at most once every 24 hours to show an update hint. Set `NO_UPDATE_NOTIFIER=1` to turn it off. Nothing else in the package makes network calls or sends data anywhere.
+
+**MCP servers.** `.mcp.json` ships in the package, but the installer never copies or registers it. If you add it to your project yourself, both servers are official remote endpoints that authenticate with OAuth in your client, with no local process and no token in the file:
+
+- Figma: `https://mcp.figma.com/mcp`
+- GitHub: `https://api.githubcopilot.com/mcp/`
+
+Releases up to 0.10.1 referenced `npx -y @anthropic/mcp-figma`, a package that does not exist, in an unclaimed npm scope. If you copied that file, replace the `figma` entry with the URL above.
+
+**Token proxy (dev only, not in the npm package).** `dev/scripts/token-proxy.py` is a mitmproxy addon for measuring GSP's own token usage. You install mitmproxy yourself, start it with `dev/scripts/token-proxy-start.sh`, and point Claude Code at it with `HTTPS_PROXY=http://localhost:8080`. It listens on `127.0.0.1` only, reads only `api.anthropic.com/v1/messages` responses, and appends usage counters (token counts, model, stop reason) to `dev/reports/` (gitignored). It never logs prompts, completions or API keys, and it sends nothing anywhere. Because it intercepts TLS, run it only while benchmarking.
+
+Report security issues at [github.com/jubscodes/get-shit-pretty/issues](https://github.com/jubscodes/get-shit-pretty/issues).
 
 ---
 

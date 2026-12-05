@@ -2,7 +2,7 @@
 GSP Token Proxy — mitmproxy addon that logs Claude API token usage.
 
 Usage:
-  mitmproxy -s dev/scripts/token-proxy.py --set stream_large_bodies=0
+  mitmproxy --listen-host 127.0.0.1 -s dev/scripts/token-proxy.py --set stream_large_bodies=0
   Then: HTTPS_PROXY=http://localhost:8080 claude
 
 Logs to: dev/reports/token-log-{timestamp}.jsonl
