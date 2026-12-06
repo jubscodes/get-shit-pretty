@@ -399,7 +399,7 @@ GSP works across all major AI coding tools. The installer converts Claude Code's
 | Feature | Claude Code | OpenCode | Gemini CLI | Codex CLI |
 |---------|:-----------:|:--------:|:----------:|:---------:|
 | Skills | 34 | 34 | 34 | 34 |
-| Agents | 11 | 11 | 11 (experimental) | — |
+| Agents | 11 | 11 | 11 | — |
 | Slash syntax | `/gsp-command` | `/gsp-command` | `/gsp-command` | `$gsp-command` |
 | MCP servers | Figma + GitHub | — | — | — |
 | Statusline hooks | Yes | — | — | — |
@@ -429,6 +429,8 @@ bunx get-shit-pretty
 The installer prompts you to choose:
 1. **Runtime** — Claude Code, OpenCode, Gemini, Codex, or all
 2. **Location** — Global (all projects) or local (current project only)
+
+> **Installing for more than one runtime?** Some runtimes also read another runtime's skill folder. Gemini loads `.agents/skills` (where the Codex install puts its skills) ahead of `.gemini/skills`, and OpenCode scans `.claude/skills` and `.agents/skills`. So Gemini + Codex, or OpenCode + Claude Code or Codex, will load GSP skills twice, some converted for the other runtime. The installer warns when it sees this. Install only one of each pair if the duplicates get in the way.
 
 <details>
 <summary><strong>Non-interactive install</strong></summary>
