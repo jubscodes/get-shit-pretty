@@ -44,13 +44,15 @@ For each pattern in INDEX.yml:
 
 ## Step 3: Apply safe-auto fixes (atomic)
 
+`SAFETY_WRAP` is the absolute safety-wrap path provided by the skill that spawned you. If it was not provided, do not auto-apply: demote every safe-auto finding to `proposed-fixes.md`.
+
 Group all safe-auto findings by file. For each file:
 
-1. Call `bash ${CLAUDE_PROJECT_ROOT}/scripts/polish-safety-wrap.sh begin {file-path}` — this creates a git stash checkpoint of the file
+1. Call `bash "{SAFETY_WRAP}" begin {file-path}` — this creates a git stash checkpoint of the file
 2. Apply all safe-auto fixes for that file via `Edit` (one Edit per finding)
-3. Call `bash ${CLAUDE_PROJECT_ROOT}/scripts/polish-safety-wrap.sh check` — runs `tsc --noEmit` on the project
-4. If tsc passes: `bash ${CLAUDE_PROJECT_ROOT}/scripts/polish-safety-wrap.sh commit` — drops the stash
-5. If tsc fails: `bash ${CLAUDE_PROJECT_ROOT}/scripts/polish-safety-wrap.sh rollback` — restores the stash; demote all that file's safe-auto findings to `proposed-fixes.md` with `rollback-reason: tsc-error`
+3. Call `bash "{SAFETY_WRAP}" check` — runs `tsc --noEmit` on the project
+4. If tsc passes: `bash "{SAFETY_WRAP}" commit` — drops the stash
+5. If tsc fails: `bash "{SAFETY_WRAP}" rollback` — restores the stash; demote all that file's safe-auto findings to `proposed-fixes.md` with `rollback-reason: tsc-error`
 
 Per-file atomicity: a tsc failure rolls back only the failing file, not the whole run.
 
