@@ -21,6 +21,7 @@ All notable changes to get-shit-pretty are documented here.
 ### Hardening
 - **PreToolUse runtime-dir guard wired into `gsp/hooks/hooks.json`** — the `check-runtime-edit.sh` block was previously template-only. Now lives in the canonical hook contract and covers `Edit|Write|MultiEdit` (was `Edit|Write`). Edits to `.claude/`, `.opencode/`, `.gemini/`, `.codex/`, `.agents/` runtime dirs now hook-blocked, not just prose ([#230](https://github.com/jubscodes/get-shit-pretty/pull/230))
 - **Harness enforcement gaps closed (w4)** — 7 gaps surfaced by the harness audit, plus shellcheck cleanup across `dev/scripts/` ([#224](https://github.com/jubscodes/get-shit-pretty/pull/224))
+- **Web-fetching skills and agents no longer get an unscoped shell** — `Bash` removed from `gsp-brand-identity`, `gsp-brand-research`, `gsp-brand-strategy`, `gsp-project-research`, `gsp-typography` and their agents (now in `disallowedTools`); `gsp-brand-audit` scoped to `Bash(mkdir:*)`, `gsp-brand-refine` to `Bash(node:*)`; `gsp-update` drops unused `WebFetch`. Scaffold commands pinned (`shadcn@4.24.1`, `create-next-app@16.5.0`, `create vite@9.4.0`, `@react-native-reusables/cli@0.7.1`) instead of `@latest`. New audit checks C15/C16 enforce both
 
 ## [0.10.1] — 2026-06-05
 

@@ -333,6 +333,36 @@ if should_run contracts; then
   else
     pass "C14 Scaffold theme-css separation"
   fi
+
+  # C15: Web-reading skills/agents must not have unscoped Bash
+  # Prompt injection in a fetched page must not reach a shell without a prompt.
+  # Bare `Bash` fails; scoped `Bash(cmd:*)` is allowed. gsp/ only — dev/ doesn't ship.
+  C15_BAD=()
+  for skill in gsp/skills/*/SKILL.md; do
+    tools=$(awk '/^allowed-tools:/{f=1; print; next} f && /^[[:space:]]*-/{print; next} {f=0}' "$skill")
+    if echo "$tools" | grep -qE '(^|[^A-Za-z])Bash([^(A-Za-z]|$)' && echo "$tools" | grep -qE 'WebFetch|WebSearch'; then
+      C15_BAD+=("$(basename "$(dirname "$skill")")")
+    fi
+  done
+  for agent in gsp/agents/*.md; do
+    tools=$(grep -E '^tools:' "$agent" | head -1)
+    if echo "$tools" | grep -qE '(^|[^A-Za-z])Bash([^(A-Za-z]|$)' && echo "$tools" | grep -qE 'WebFetch|WebSearch'; then
+      C15_BAD+=("$(basename "$agent")")
+    fi
+  done
+  if [[ ${#C15_BAD[@]} -eq 0 ]]; then
+    pass "C15 No unscoped Bash alongside WebFetch/WebSearch"
+  else
+    fail "C15 Unscoped Bash alongside WebFetch/WebSearch" "${C15_BAD[*]}"
+  fi
+
+  # C16: No unpinned @latest in shipped files (get-shit-pretty@latest in gsp-update is the self-update path)
+  C16_BAD=$(grep -rn '@latest' gsp/ 2>/dev/null | grep -v '^gsp/skills/gsp-update/SKILL.md:[0-9]*:.*get-shit-pretty@latest')
+  if [[ -z "$C16_BAD" ]]; then
+    pass "C16 No unpinned @latest in gsp/"
+  else
+    fail "C16 Unpinned @latest in gsp/" "$(echo "$C16_BAD" | cut -d: -f1,2 | tr '\n' ' ')"
+  fi
 fi
 
 # ── I: Installer Checks ─────────────────────────────
