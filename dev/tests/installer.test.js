@@ -56,7 +56,7 @@ describe('convertGeminiToolName', () => {
     assert.equal(convertGeminiToolName('Edit'), 'replace');
     assert.equal(convertGeminiToolName('Bash'), 'run_shell_command');
     assert.equal(convertGeminiToolName('Glob'), 'glob');
-    assert.equal(convertGeminiToolName('Grep'), 'search_file_content');
+    assert.equal(convertGeminiToolName('Grep'), 'grep_search');
     assert.equal(convertGeminiToolName('WebSearch'), 'google_web_search');
     assert.equal(convertGeminiToolName('WebFetch'), 'web_fetch');
     assert.equal(convertGeminiToolName('AskUserQuestion'), 'ask_user');
@@ -317,10 +317,10 @@ describe('convertClaudeSkillToOpencode', () => {
     assert.ok(result.includes('description: GSP skill'));
   });
 
-  it('replaces CLAUDE_SKILL_DIR with SKILL_DIR', () => {
+  it('replaces CLAUDE_SKILL_DIR with a relative path', () => {
     const result = convertClaudeSkillToOpencode(input, 'gsp-test-skill');
     assert.ok(!result.includes('CLAUDE_SKILL_DIR'));
-    assert.ok(result.includes('${SKILL_DIR}'));
+    assert.ok(!result.includes('${SKILL_DIR}'), 'not a real OpenCode variable');
   });
 });
 

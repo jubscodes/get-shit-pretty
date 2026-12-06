@@ -11,6 +11,7 @@ const {
   copyClaudeSkills,
   copyAgents,
   copyWithPathReplacement,
+  cleanStaleGspDirs,
 } = require('../../bin/install.js');
 
 const FIXTURES = path.join(__dirname, 'fixtures', 'source');
@@ -125,8 +126,7 @@ describe('Clean install — OpenCode', () => {
     assert.equal(count, 1);
 
     const content = fs.readFileSync(path.join(tmpDir, 'gsp-test-skill', 'SKILL.md'), 'utf8');
-    assert.ok(content.includes('${SKILL_DIR}'), 'CLAUDE_SKILL_DIR → SKILL_DIR');
-    assert.ok(!content.includes('${CLAUDE_SKILL_DIR}'), 'no CLAUDE_SKILL_DIR');
+    assert.ok(!content.includes('SKILL_DIR}'), 'CLAUDE_SKILL_DIR → relative path, no ${SKILL_DIR}');
     assert.ok(content.includes('/gsp-build'), '/gsp: → /gsp-');
     assert.ok(!content.includes('/gsp:build'), 'no /gsp:');
     assert.ok(content.includes('~/.config/opencode/'), 'opencode path');
@@ -210,6 +210,7 @@ describe('Upgrade — Claude (stale dirs)', () => {
     fs.mkdirSync(staleGsp, { recursive: true });
     fs.writeFileSync(path.join(staleGsp, 'SKILL.md'), 'stale');
 
+    cleanStaleGspDirs(skillsDir); // legacy (pre-manifest) migration fallback
     copyClaudeSkills(path.join(FIXTURES, 'skills'), skillsDir, './.claude/');
 
     assert.ok(!fs.existsSync(staleGsp), 'legacy gsp- dir removed');
@@ -263,6 +264,7 @@ describe('Upgrade — Claude (stale dirs)', () => {
     assert.ok(fs.lstatSync(path.join(skillsDir, 'gsp-old-symlink')).isSymbolicLink());
     assert.ok(!fs.existsSync(path.join(skillsDir, 'gsp-old-symlink')));
 
+    cleanStaleGspDirs(skillsDir); // legacy (pre-manifest) migration fallback
     copyClaudeSkills(path.join(FIXTURES, 'skills'), skillsDir, './.claude/');
 
     // Broken symlink should be gone
@@ -284,6 +286,7 @@ describe('Upgrade — OpenCode (stale dirs)', () => {
     fs.mkdirSync(staleDir, { recursive: true });
     fs.writeFileSync(path.join(staleDir, 'SKILL.md'), 'stale');
 
+    cleanStaleGspDirs(tmpDir); // legacy (pre-manifest) migration fallback
     copyOpencodeSkills(path.join(FIXTURES, 'skills'), tmpDir, '~/.config/opencode/');
 
     assert.ok(!fs.existsSync(staleDir), 'stale dir removed');
@@ -303,6 +306,7 @@ describe('Upgrade — Gemini (stale dirs)', () => {
     fs.mkdirSync(staleDir, { recursive: true });
     fs.writeFileSync(path.join(staleDir, 'SKILL.md'), 'stale');
 
+    cleanStaleGspDirs(tmpDir); // legacy (pre-manifest) migration fallback
     copyGeminiSkills(path.join(FIXTURES, 'skills'), tmpDir, '~/.gemini/');
 
     assert.ok(!fs.existsSync(staleDir), 'stale dir removed');
@@ -318,6 +322,7 @@ describe('Upgrade — Codex (stale dirs)', () => {
     fs.mkdirSync(staleDir, { recursive: true });
     fs.writeFileSync(path.join(staleDir, 'SKILL.md'), 'stale');
 
+    cleanStaleGspDirs(tmpDir); // legacy (pre-manifest) migration fallback
     copyCodexSkillsFromSource(path.join(FIXTURES, 'skills'), tmpDir, '~/.codex/');
 
     assert.ok(!fs.existsSync(staleDir), 'stale dir removed');
@@ -346,15 +351,15 @@ describe('Agents — Claude', () => {
     assert.ok(content.includes('Spawn the'), 'keeps Spawn');
   });
 
-  it('cleans stale gsp- agents, preserves user agents', () => {
+  it('never deletes existing agents (removal is manifest-driven)', () => {
     const dest = path.join(tmpDir, 'agents');
     fs.mkdirSync(dest, { recursive: true });
-    fs.writeFileSync(path.join(dest, 'gsp-old-agent.md'), 'stale');
+    fs.writeFileSync(path.join(dest, 'gsp-mine.md'), 'keep');
     fs.writeFileSync(path.join(dest, 'my-custom-agent.md'), 'keep');
 
-    copyAgents(path.join(FIXTURES, 'agents'), dest, './.claude/', 'claude', { clean: true });
+    copyAgents(path.join(FIXTURES, 'agents'), dest, './.claude/', 'claude');
 
-    assert.ok(!fs.existsSync(path.join(dest, 'gsp-old-agent.md')), 'stale removed');
+    assert.ok(fs.existsSync(path.join(dest, 'gsp-mine.md')), 'user gsp- agent survives');
     assert.ok(fs.existsSync(path.join(dest, 'my-custom-agent.md')), 'user agent survives');
     assert.ok(fs.existsSync(path.join(dest, 'gsp-test-agent.md')), 'new agent installed');
   });
@@ -393,6 +398,7 @@ describe('Agents — OpenCode', () => {
     assert.ok(content.includes('/gsp-build'), '/gsp: → /gsp-');
     assert.ok(content.includes('Delegate to'), 'Spawn → Delegate');
     assert.ok(content.includes('subagent_type="general"'), 'general-purpose → general');
+    assert.match(content, /^mode: subagent$/m, 'spawnable: OpenCode defaults mode-less agents to primary');
   });
 });
 
@@ -500,5 +506,436 @@ describe('Bundle copy — integrity', () => {
     const dest = path.join(tmpDir, 'references');
     copyWithPathReplacement(path.join(FIXTURES, 'references'), dest, '~/.config/opencode/', 'opencode');
     assert.ok(fs.existsSync(path.join(dest, 'chunk-format.md')));
+  });
+});
+
+// ═══════════════════════════════════════════════════════════
+// 6. INSTALL SAFETY (CLI end-to-end, temp --config-dir and HOME)
+//    Settings are never clobbered, only manifest paths get deleted,
+//    the user's statusLine comes back, hook scripts ship.
+// ═══════════════════════════════════════════════════════════
+
+const { spawnSync } = require('child_process');
+const { readSettings, writeSettings } = require('../../bin/install.js');
+const INSTALLER = path.join(__dirname, '..', '..', 'bin', 'install.js');
+
+function installerEnv(home) {
+  const env = { ...process.env, HOME: home, NO_COLOR: '1' };
+  for (const k of ['CLAUDE_CONFIG_DIR', 'OPENCODE_CONFIG_DIR', 'OPENCODE_CONFIG', 'XDG_CONFIG_HOME', 'GEMINI_CONFIG_DIR', 'CODEX_CONFIG_DIR']) delete env[k];
+  return env;
+}
+
+function runInstaller(configDir, ...flags) {
+  const env = installerEnv(path.join(path.dirname(configDir), 'home'));
+  const runtime = flags.find(f => ['--claude', '--opencode', '--gemini', '--codex'].includes(f)) ? [] : ['--claude'];
+  return spawnSync(process.execPath, [INSTALLER, ...runtime, '--global', '--config-dir', configDir, '-q', ...flags], { env, encoding: 'utf8' });
+}
+
+// Local (project) install: runs in projectDir, so targets are <projectDir>/.claude etc.
+function runLocal(projectDir, ...flags) {
+  const env = installerEnv(path.join(path.dirname(projectDir), 'home'));
+  return spawnSync(process.execPath, [INSTALLER, '--local', '-q', ...flags], { env, cwd: projectDir, encoding: 'utf8' });
+}
+
+function writeUserFiles(dir) {
+  const files = { 'templates/mine.md': 'my template', 'references/mine.md': 'my ref', 'skills/gsp-mine/SKILL.md': 'my skill' };
+  for (const [rel, content] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    fs.writeFileSync(path.join(dir, rel), content);
+  }
+  return files;
+}
+
+function assertUserFiles(dir, files, when) {
+  for (const [rel, content] of Object.entries(files)) {
+    assert.equal(fs.readFileSync(path.join(dir, rel), 'utf8'), content, `${rel} survives ${when}`);
+  }
+}
+
+describe('Install safety — settings.json', () => {
+  beforeEach(() => { tmpDir = makeTmp(); });
+  afterEach(() => { cleanup(tmpDir); });
+
+  it('corrupt settings.json aborts install and uninstall, file byte-identical', () => {
+    const target = path.join(tmpDir, 'claude');
+    fs.mkdirSync(target);
+    const corrupt = '{ "permissions": { "allow": ["Bash"] }, }';
+    fs.writeFileSync(path.join(target, 'settings.json'), corrupt);
+
+    for (const flags of [[], ['--uninstall']]) {
+      const r = runInstaller(target, ...flags);
+      assert.equal(r.status, 1, `exits non-zero (${flags.join(' ') || 'install'})`);
+      assert.match(r.stderr, /Could not parse .*settings\.json: fix or move it, then re-run/);
+      assert.equal(fs.readFileSync(path.join(target, 'settings.json'), 'utf8'), corrupt);
+      assert.deepEqual(fs.readdirSync(target), ['settings.json'], 'nothing else written');
+    }
+  });
+
+  it('dangling settings.json symlink aborts install and uninstall, stays a symlink', () => {
+    const target = path.join(tmpDir, 'claude');
+    fs.mkdirSync(target);
+    const link = path.join(target, 'settings.json');
+    fs.symlinkSync(path.join(tmpDir, 'dotfiles', 'settings.json'), link);
+
+    for (const flags of [[], ['--uninstall']]) {
+      const r = runInstaller(target, ...flags);
+      assert.equal(r.status, 1, `exits non-zero (${flags.join(' ') || 'install'})`);
+      assert.match(r.stderr, /Could not resolve .*settings\.json: fix or move it, then re-run/);
+      assert.ok(fs.lstatSync(link).isSymbolicLink(), 'still a symlink');
+      assert.deepEqual(fs.readdirSync(target), ['settings.json'], 'nothing else written');
+    }
+    assert.throws(() => writeSettings(link, { a: 1 }), /Could not resolve/);
+    assert.ok(fs.lstatSync(link).isSymbolicLink(), 'writeSettings does not replace the symlink');
+  });
+
+  it('writeSettings backs up the original once and leaves no temp file', () => {
+    const p = path.join(tmpDir, 'settings.json');
+    fs.writeFileSync(p, '{"a":1}');
+    writeSettings(p, { a: 2 });
+    writeSettings(p, { a: 3 });
+    assert.equal(fs.readFileSync(`${p}.gsp-bak`, 'utf8'), '{"a":1}', 'backup holds the original');
+    assert.deepEqual(readSettings(p), { a: 3 });
+    assert.deepEqual(fs.readdirSync(tmpDir).sort(), ['settings.json', 'settings.json.gsp-bak']);
+  });
+});
+
+describe('Install safety — manifest', () => {
+  beforeEach(() => { tmpDir = makeTmp(); });
+  afterEach(() => { cleanup(tmpDir); });
+
+  it('user templates, references and gsp-* skills survive install, reinstall, uninstall', () => {
+    const target = path.join(tmpDir, 'claude');
+    const files = writeUserFiles(target);
+
+    assert.equal(runInstaller(target).status, 0);
+    assertUserFiles(target, files, 'install');
+    const manifest = JSON.parse(fs.readFileSync(path.join(target, 'gsp-manifest.json'), 'utf8'));
+    assert.ok(manifest.files.includes('skills/gsp-polish/SKILL.md'), 'manifest records skill files');
+    assert.ok(!manifest.files.some(f => f.includes('mine')), 'manifest never lists user files');
+
+    assert.equal(runInstaller(target).status, 0);
+    assertUserFiles(target, files, 'reinstall');
+
+    assert.equal(runInstaller(target, '--uninstall').status, 0);
+    assertUserFiles(target, files, 'uninstall');
+    assert.ok(!fs.existsSync(path.join(target, 'skills', 'gsp-polish')), 'GSP skills removed');
+    assert.ok(!fs.existsSync(path.join(target, 'gsp-manifest.json')), 'manifest removed');
+    assert.ok(!fs.existsSync(path.join(target, 'VERSION')), 'VERSION removed');
+  });
+
+  it('every runtime round-trips without touching user files', () => {
+    const codexSkills = path.join(tmpDir, 'home', '.agents', 'skills');
+    fs.mkdirSync(path.join(codexSkills, 'my-skill'), { recursive: true });
+    fs.writeFileSync(path.join(codexSkills, 'my-skill', 'SKILL.md'), 'my codex skill');
+    for (const runtime of ['--opencode', '--gemini', '--codex']) {
+      const target = path.join(tmpDir, runtime.slice(2));
+      const files = writeUserFiles(target);
+      assert.equal(runInstaller(target, runtime).status, 0, `${runtime} install`);
+      assert.equal(runInstaller(target, runtime).status, 0, `${runtime} reinstall`);
+      assert.equal(runInstaller(target, runtime, '--uninstall').status, 0, `${runtime} uninstall`);
+      assertUserFiles(target, files, `${runtime} round trip`);
+      assert.ok(!fs.existsSync(path.join(target, 'VERSION')), `${runtime} VERSION removed`);
+    }
+    assert.deepEqual(fs.readdirSync(codexSkills), ['my-skill'], 'GSP codex skills removed, user skill kept');
+    assert.equal(fs.readFileSync(path.join(codexSkills, 'my-skill', 'SKILL.md'), 'utf8'), 'my codex skill');
+  });
+
+  it('legacy install (VERSION, no manifest) upgrades cleanly', () => {
+    // Pre-manifest layout: prompts/, references/, templates/ symlinked into a GSP checkout, VERSION, no manifest
+    const target = path.join(tmpDir, 'claude');
+    const repoTemplates = path.join(tmpDir, 'old-repo', 'gsp', 'templates');
+    const old = {
+      'VERSION': '0.9.0',
+      'skills/gsp-polish/SKILL.md': 'old', 'skills/gsp-renamed-skill/SKILL.md': 'stale',
+      'agents/gsp-polisher.md': 'old', 'hooks/gsp-statusline.js': 'old',
+    };
+    const user = {
+      'prompts/mine.md': 'my prompt', 'references/mine.md': 'my ref',
+      'skills/my-skill/SKILL.md': 'my skill', 'agents/my-agent.md': 'my agent',
+    };
+    for (const [rel, content] of Object.entries({ ...old, ...user })) {
+      fs.mkdirSync(path.dirname(path.join(target, rel)), { recursive: true });
+      fs.writeFileSync(path.join(target, rel), content);
+    }
+    fs.mkdirSync(repoTemplates, { recursive: true });
+    fs.writeFileSync(path.join(repoTemplates, 'changelog.md'), 'repo copy');
+    fs.symlinkSync(repoTemplates, path.join(target, 'templates'));
+
+    const r = runInstaller(target);
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(fs.existsSync(path.join(target, 'gsp-manifest.json')), 'manifest written on upgrade');
+    assert.ok(!fs.existsSync(path.join(target, 'skills', 'gsp-renamed-skill')), 'stale gsp- skill cleaned');
+    assert.notEqual(fs.readFileSync(path.join(target, 'skills', 'gsp-polish', 'SKILL.md'), 'utf8'), 'old', 'skills reinstalled');
+    assert.notEqual(fs.readFileSync(path.join(target, 'agents', 'gsp-polisher.md'), 'utf8'), 'old', 'agents reinstalled');
+    assert.ok(fs.lstatSync(path.join(target, 'templates')).isDirectory(), 'templates symlink replaced by a real dir');
+    assert.equal(fs.readFileSync(path.join(repoTemplates, 'changelog.md'), 'utf8'), 'repo copy', 'symlink target untouched');
+    assert.notEqual(fs.readFileSync(path.join(target, 'VERSION'), 'utf8'), '0.9.0', 'VERSION updated');
+    assertUserFiles(target, user, 'legacy upgrade');
+  });
+
+  it('a user file at a GSP path survives install, reinstall and uninstall', () => {
+    const target = path.join(tmpDir, 'claude');
+    const user = { 'hooks/lint-check.sh': 'my lint hook', 'templates/changelog.md': 'my changelog' };
+    for (const [rel, content] of Object.entries(user)) {
+      fs.mkdirSync(path.dirname(path.join(target, rel)), { recursive: true });
+      fs.writeFileSync(path.join(target, rel), content);
+    }
+    const r = runInstaller(target);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /Kept your .*templates\/changelog\.md/);
+    const manifest = JSON.parse(fs.readFileSync(path.join(target, 'gsp-manifest.json'), 'utf8'));
+    for (const rel of Object.keys(user)) assert.ok(!manifest.files.includes(rel), `${rel} not in manifest`);
+    assert.ok(fs.existsSync(path.join(target, 'hooks', 'gsp-lint-check.sh')), 'GSP hook installed under its own name');
+    assertUserFiles(target, user, 'install');
+    assert.equal(runInstaller(target).status, 0);
+    assertUserFiles(target, user, 'reinstall');
+    assert.equal(runInstaller(target, '--uninstall').status, 0);
+    assertUserFiles(target, user, 'uninstall');
+  });
+
+  it('refuses manifest entries through a symlink out of the target, or naming settings.json', () => {
+    const target = path.join(tmpDir, 'claude');
+    assert.equal(runInstaller(target).status, 0);
+    const outside = path.join(tmpDir, 'outside');
+    fs.mkdirSync(outside);
+    fs.writeFileSync(path.join(outside, 'victim.md'), 'keep me');
+    fs.symlinkSync(outside, path.join(target, 'skills', 'escape'));
+    const manifestPath = path.join(target, 'gsp-manifest.json');
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    manifest.files.push('skills/escape/victim.md', 'settings.json', '../outside/victim.md');
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest));
+
+    const r = runInstaller(target, '--uninstall');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /Skipped manifest entry/);
+    assert.equal(fs.readFileSync(path.join(outside, 'victim.md'), 'utf8'), 'keep me', 'file behind symlink survives');
+    assert.ok(fs.existsSync(path.join(target, 'settings.json')), 'settings.json survives');
+  });
+
+  it('corrupt manifest aborts before anything is written', () => {
+    for (const bad of ['{ "files": [', '{"files": "skills"}', '{"files": [1]}']) {
+      const target = path.join(tmpDir, 'claude');
+      cleanup(target);
+      fs.mkdirSync(target);
+      fs.writeFileSync(path.join(target, 'gsp-manifest.json'), bad);
+      for (const flags of [[], ['--uninstall']]) {
+        const r = runInstaller(target, ...flags);
+        assert.equal(r.status, 1, `${bad} (${flags.join(' ') || 'install'}) exits non-zero`);
+        assert.match(r.stderr, /Could not parse .*gsp-manifest\.json/);
+        assert.deepEqual(fs.readdirSync(target), ['gsp-manifest.json'], 'nothing else written');
+        assert.equal(fs.readFileSync(path.join(target, 'gsp-manifest.json'), 'utf8'), bad);
+      }
+    }
+  });
+
+  it('corrupt manifest in a second runtime aborts before the first is installed', () => {
+    const project = path.join(tmpDir, 'project');
+    fs.mkdirSync(path.join(project, '.gemini'), { recursive: true });
+    fs.writeFileSync(path.join(project, '.gemini', 'gsp-manifest.json'), '{"files": null}');
+    const r = runLocal(project, '--claude', '--gemini');
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /Could not parse .*gsp-manifest\.json/);
+    assert.ok(!fs.existsSync(path.join(project, '.claude')), 'claude runtime untouched');
+    assert.deepEqual(fs.readdirSync(path.join(project, '.gemini')), ['gsp-manifest.json']);
+  });
+});
+
+describe('Install safety — statusLine and hook scripts', () => {
+  beforeEach(() => { tmpDir = makeTmp(); });
+  afterEach(() => { cleanup(tmpDir); });
+
+  it('restores a pre-existing custom statusLine on uninstall, even after reinstall', () => {
+    const target = path.join(tmpDir, 'claude');
+    fs.mkdirSync(target);
+    const mine = { type: 'command', command: 'my-statusline.sh' };
+    fs.writeFileSync(path.join(target, 'settings.json'), JSON.stringify({ statusLine: mine, permissions: { allow: ['Bash'] } }));
+
+    assert.equal(runInstaller(target, '--force-statusline').status, 0);
+    assert.match(readSettings(path.join(target, 'settings.json')).statusLine.command, /statusline-dispatcher/);
+    assert.equal(runInstaller(target, '--force-statusline').status, 0);
+
+    assert.equal(runInstaller(target, '--uninstall').status, 0);
+    const settings = readSettings(path.join(target, 'settings.json'));
+    assert.deepEqual(settings.statusLine, mine, 'custom statusLine restored');
+    assert.deepEqual(settings.permissions, { allow: ['Bash'] }, 'permissions untouched');
+  });
+
+  it('removes the statusLine key on uninstall when there was none', () => {
+    const target = path.join(tmpDir, 'claude');
+    assert.equal(runInstaller(target).status, 0);
+    assert.equal(runInstaller(target, '--uninstall').status, 0);
+    assert.ok(!('statusLine' in readSettings(path.join(target, 'settings.json'))));
+  });
+
+  it('restores the statusLine before removing the manifest: a failed write keeps the manifest', () => {
+    const target = path.join(tmpDir, 'claude');
+    fs.mkdirSync(target);
+    const mine = { type: 'command', command: 'my-statusline.sh' };
+    fs.writeFileSync(path.join(target, 'settings.json'), JSON.stringify({ statusLine: mine }));
+    assert.equal(runInstaller(target, '--force-statusline').status, 0);
+
+    // settings.json lives in a read-only dotfiles dir, so the restore write fails
+    const ro = path.join(tmpDir, 'dotfiles');
+    fs.mkdirSync(ro);
+    fs.renameSync(path.join(target, 'settings.json'), path.join(ro, 'settings.json'));
+    fs.symlinkSync(path.join(ro, 'settings.json'), path.join(target, 'settings.json'));
+    fs.chmodSync(ro, 0o555);
+    try {
+      const r = runInstaller(target, '--uninstall');
+      assert.equal(r.status, 1, 'failed restore exits non-zero');
+      assert.doesNotMatch(r.stderr, /\n\s+at /, 'no stack trace');
+      assert.ok(fs.existsSync(path.join(target, 'gsp-manifest.json')), 'manifest kept for a re-run');
+    } finally { fs.chmodSync(ro, 0o755); }
+
+    const r = runInstaller(target, '--uninstall');
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(readSettings(path.join(target, 'settings.json')).statusLine, mine, 'restored on re-run');
+    assert.ok(!fs.existsSync(path.join(target, 'gsp-manifest.json')), 'manifest removed last');
+  });
+
+  it('local copy install points hooks at ${CLAUDE_PROJECT_DIR}, not an absolute path', () => {
+    const project = path.join(tmpDir, 'project');
+    fs.mkdirSync(project);
+    const r = runLocal(project, '--claude');
+    assert.equal(r.status, 0, r.stderr);
+    const content = fs.readFileSync(path.join(project, '.claude', 'agents', 'gsp-polisher.md'), 'utf8');
+    assert.ok(content.includes(`command: '"\${CLAUDE_PROJECT_DIR}"/.claude/hooks/gsp-lint-check.sh'`), 'portable, quoted hook path');
+    assert.ok(!content.includes(project), 'no absolute project path baked in');
+    assert.ok(fs.existsSync(path.join(project, '.claude', 'hooks', 'gsp-lint-check.sh')), 'hook script installed');
+  });
+
+  it('polisher and project-builder agents reference an absolute hook path that exists', () => {
+    const target = path.join(tmpDir, 'claude');
+    assert.equal(runInstaller(target).status, 0);
+    const manifest = JSON.parse(fs.readFileSync(path.join(target, 'gsp-manifest.json'), 'utf8'));
+    for (const agent of ['gsp-polisher.md', 'gsp-project-builder.md']) {
+      const content = fs.readFileSync(path.join(target, 'agents', agent), 'utf8');
+      assert.ok(!content.includes('${CLAUDE_PROJECT_ROOT}'), `${agent} has no repo placeholder`);
+      const hookPath = content.match(/command: '"([^"]+gsp-lint-check\.sh)"'/)[1]; // quoted for paths with spaces
+      assert.ok(path.isAbsolute(hookPath), `${agent} hook path is absolute`);
+      assert.ok(fs.existsSync(hookPath), `${agent} hook script exists`);
+      assert.ok(fs.statSync(hookPath).mode & 0o111, `${agent} hook script is executable`);
+    }
+    assert.ok(manifest.files.includes('hooks/gsp-lint-check.sh'), 'hook script in manifest');
+  });
+});
+
+// ═══════════════════════════════════════════════════════════
+// RUNTIME DRIFT
+//    No unresolvable variables ship, polish's wrapper ships in the skill,
+//    and overlapping runtimes are warned about.
+// ═══════════════════════════════════════════════════════════
+
+function walkFiles(dir) {
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>
+    e.isDirectory() ? walkFiles(path.join(dir, e.name)) : [path.join(dir, e.name)]);
+}
+
+describe('Runtime drift — installed content', () => {
+  beforeEach(() => { tmpDir = makeTmp(); });
+  afterEach(() => { cleanup(tmpDir); });
+
+  it('no installed file keeps a variable its runtime cannot resolve', () => {
+    const roots = { claude: [], opencode: [], gemini: [], codex: [path.join(tmpDir, 'home', '.agents', 'skills')] };
+    for (const runtime of Object.keys(roots)) {
+      const target = path.join(tmpDir, runtime);
+      roots[runtime].push(target);
+      const r = runInstaller(target, `--${runtime}`);
+      assert.equal(r.status, 0, `${runtime}: ${r.stderr}`);
+    }
+    for (const [runtime, dirs] of Object.entries(roots)) {
+      const banned = runtime === 'claude' ? /CLAUDE_PROJECT_ROOT/ : /CLAUDE_PROJECT_ROOT|CLAUDE_SKILL_DIR|\$\{SKILL_DIR\}/;
+      const files = dirs.flatMap(walkFiles).filter(f => /\.(md|json|ya?ml|toml)$/.test(f));
+      assert.ok(files.length > 10, `${runtime}: scanned installed files`);
+      const bad = files.filter(f => banned.test(fs.readFileSync(f, 'utf8')));
+      assert.deepEqual(bad, [], `${runtime}: raw variables left`);
+    }
+  });
+
+  it('polish ships its safety wrap in the skill for every runtime, not in hooks/', () => {
+    const skillDirs = {
+      claude: path.join(tmpDir, 'claude', 'skills'),
+      opencode: path.join(tmpDir, 'opencode', 'skills'),
+      gemini: path.join(tmpDir, 'gemini', 'skills'),
+      codex: path.join(tmpDir, 'home', '.agents', 'skills'),
+    };
+    for (const [runtime, skills] of Object.entries(skillDirs)) {
+      assert.equal(runInstaller(path.join(tmpDir, runtime), `--${runtime}`).status, 0, runtime);
+      assert.ok(fs.existsSync(path.join(skills, 'gsp-polish', 'bin', 'polish-safety-wrap.sh')), `${runtime}: bin/ shipped`);
+      assert.ok(!fs.existsSync(path.join(tmpDir, runtime, 'hooks', 'gsp-polish-safety-wrap.sh')), `${runtime}: not in hooks/`);
+    }
+    const skill = fs.readFileSync(path.join(skillDirs.claude, 'gsp-polish', 'SKILL.md'), 'utf8');
+    assert.ok(skill.includes('${CLAUDE_SKILL_DIR}/bin/polish-safety-wrap.sh'), 'Claude skill resolves the wrapper');
+    assert.ok(skill.includes('methodology/gsp-polisher.md'), 'Claude skill passes the methodology');
+  });
+
+  it('Gemini agents map Grep to grep_search', () => {
+    const target = path.join(tmpDir, 'gemini');
+    assert.equal(runInstaller(target, '--gemini').status, 0);
+    const content = fs.readFileSync(path.join(target, 'agents', 'gsp-polisher.md'), 'utf8');
+    assert.ok(content.includes('grep_search'), 'grep_search');
+    assert.ok(!content.includes('search_file_content'), 'old tool name gone');
+  });
+
+  it('OpenCode agents install as subagents', () => {
+    const target = path.join(tmpDir, 'opencode');
+    assert.equal(runInstaller(target, '--opencode').status, 0);
+    for (const f of fs.readdirSync(path.join(target, 'agents')).filter(f => f.startsWith('gsp-'))) {
+      assert.match(fs.readFileSync(path.join(target, 'agents', f), 'utf8'), /^mode: subagent$/m, f);
+    }
+  });
+});
+
+describe('Agents — only gsp-* agents ship', () => {
+  beforeEach(() => { tmpDir = makeTmp(); });
+  afterEach(() => { cleanup(tmpDir); });
+
+  it('no runtime installs agents/CLAUDE.md, and a user CLAUDE.md there survives reinstall and uninstall', () => {
+    for (const runtime of ['claude', 'opencode', 'gemini']) {
+      const target = path.join(tmpDir, runtime);
+      assert.equal(runInstaller(target, `--${runtime}`).status, 0, runtime);
+      assert.ok(!fs.existsSync(path.join(target, 'agents', 'CLAUDE.md')), `${runtime}: no CLAUDE.md in agents/`);
+      const manifest = JSON.parse(fs.readFileSync(path.join(target, 'gsp-manifest.json'), 'utf8'));
+      assert.ok(!manifest.files.includes('agents/CLAUDE.md'), `${runtime}: not in manifest`);
+      fs.writeFileSync(path.join(target, 'agents', 'CLAUDE.md'), 'mine');
+      assert.equal(runInstaller(target, `--${runtime}`).status, 0, `${runtime} reinstall`);
+      assert.equal(runInstaller(target, `--${runtime}`, '--uninstall').status, 0, `${runtime} uninstall`);
+      assert.equal(fs.readFileSync(path.join(target, 'agents', 'CLAUDE.md'), 'utf8'), 'mine', `${runtime}: user file kept`);
+    }
+  });
+
+  it('legacy (pre-manifest) cleanup keeps a user agents/CLAUDE.md', () => {
+    const target = path.join(tmpDir, 'claude');
+    fs.mkdirSync(path.join(target, 'agents'), { recursive: true });
+    fs.writeFileSync(path.join(target, 'VERSION'), '0.10.1');
+    fs.writeFileSync(path.join(target, 'agents', 'CLAUDE.md'), 'mine');
+    fs.writeFileSync(path.join(target, 'agents', 'gsp-polisher.md'), 'old gsp agent');
+    assert.equal(runInstaller(target).status, 0);
+    assert.equal(fs.readFileSync(path.join(target, 'agents', 'CLAUDE.md'), 'utf8'), 'mine');
+    assert.notEqual(fs.readFileSync(path.join(target, 'agents', 'gsp-polisher.md'), 'utf8'), 'old gsp agent', 'GSP agent replaced');
+  });
+});
+
+describe('Runtime overlap warning', () => {
+  beforeEach(() => { tmpDir = makeTmp(); });
+  afterEach(() => { cleanup(tmpDir); });
+
+  it('warns once when Gemini and Codex install in the same run', () => {
+    const r = runInstaller(path.join(tmpDir, 'both'), '--gemini', '--codex');
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.split('read each other').length - 1, 1, 'one warning');
+    assert.match(r.stdout, /Gemini also loads \.agents\/skills/);
+  });
+
+  it('warns when OpenCode joins an existing local Claude install, and not for Claude alone', () => {
+    const project = path.join(tmpDir, 'project');
+    fs.mkdirSync(project);
+    const first = runLocal(project, '--claude');
+    assert.equal(first.status, 0, first.stderr);
+    assert.doesNotMatch(first.stdout, /read each other/);
+    const r = runLocal(project, '--opencode');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /OpenCode also scans \.claude\/skills/);
   });
 });

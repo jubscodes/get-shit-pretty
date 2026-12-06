@@ -6,7 +6,7 @@ allowed-tools:
   - Read
   - Write
   - Edit
-  - Bash
+  - Bash(mkdir:*)
   - Glob
   - Grep
   - AskUserQuestion

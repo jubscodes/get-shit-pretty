@@ -16,7 +16,7 @@
 |-----------|---------|
 | `scope.md` | Screen/component list, priorities, project boundaries |
 | `target-adaptations.md` | Project-specific component adaptations from the brand system |
-| `install-manifest.md` | Install commands for needed components (conditional — shadcn/rn-reusables only) |
+| `install-manifest.md` | Component and package names to install (conditional — shadcn/rn-reusables only) |
 | `gap-analysis.md` | Components/tokens in design but not in codebase (conditional — existing target only) |
 | `file-references.md` | Paths to existing components/tokens being used (conditional — existing target only) |
 
@@ -40,7 +40,7 @@ Each chunk follows the standard chunk format. Below is the structural reference 
 - Links to brand system components: `{BRAND_PATH}/patterns/components/{name}.md`
 
 ### install-manifest.md
-- Install commands for all needed components
+- Component names (shadcn/rn-reusables) and npm package names, one per line — names only, no commands; `/gsp-scaffold` builds the install commands
 - Only produced for shadcn/rn-reusables targets
 
 ### gap-analysis.md

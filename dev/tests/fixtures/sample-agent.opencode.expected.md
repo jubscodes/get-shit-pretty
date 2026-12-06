@@ -2,6 +2,7 @@
 description: Test agent for installer unit tests
 steps: 25
 color: "#FFA500"
+mode: subagent
 tools:
   read: true
   write: true

@@ -5,7 +5,7 @@ user-invocable: true
 allowed-tools:
   - Read
   - Write
-  - Bash
+  - Bash(mkdir:*)
   - AskUserQuestion
   - Glob
 ---

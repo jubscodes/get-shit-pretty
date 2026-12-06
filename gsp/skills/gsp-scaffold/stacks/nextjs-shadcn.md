@@ -1,13 +1,13 @@
 # Stack init — Next.js + shadcn
 
-Loaded on demand by `gsp-scaffold/SKILL.md` Step 3 when `tech_stack` is Next.js + shadcn. All shell commands run in `APP_PATH` (`cd {APP_PATH} && ...`). Only create what's missing — check before overwriting.
+Loaded on demand by `gsp-scaffold/SKILL.md` Step 3 when `tech_stack` is Next.js + shadcn. All shell commands run in `APP_PATH` (`cd '{APP_PATH}' && ...`). Only create what's missing — check before overwriting.
 
 ## Greenfield
 
 First, try `create-next-app`:
 
 ```bash
-npx create-next-app@latest . --typescript --tailwind --eslint --app --src-dir --import-alias "@/*" --yes
+npx create-next-app@16.5.0 . --typescript --tailwind --eslint --app --src-dir --import-alias "@/*" --yes
 ```
 
 **If `create-next-app` fails** (e.g., directory has existing files — common when the project lives inside an existing repo), fall back to manual setup:
@@ -31,12 +31,12 @@ npm install --save-dev next react react-dom typescript @types/node @types/react 
 
 Then initialize shadcn:
 ```bash
-npx shadcn@latest init -d
+npx shadcn@4.24.1 init -d
 ```
 
 ## Existing
 
 ```bash
 # Only init shadcn if components.json doesn't exist
-npx shadcn@latest init -d
+npx shadcn@4.24.1 init -d
 ```

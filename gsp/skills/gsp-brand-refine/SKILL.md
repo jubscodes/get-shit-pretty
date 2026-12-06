@@ -7,7 +7,7 @@ allowed-tools:
   - Write
   - Edit
   - Glob
-  - Bash
+  - Bash(node "${CLAUDE_SKILL_DIR}/../gsp-brand-guidelines/bin/theme-css.js" *)
   - AskUserQuestion
   - WebFetch
 ---
@@ -127,18 +127,10 @@ Apply confirmed changes:
 After updating `{brand-name}.yml` and (if applicable) regenerating `STYLE.md`, regenerate the shadcn registry artifact:
 
 ```bash
-node ${CLAUDE_SKILL_DIR}/../gsp-brand-guidelines/bin/theme-css.js \
-  {BRAND_PATH}/patterns/{brand-name}.yml \
-  --registry \
-  --output {BRAND_PATH}/patterns/{brand-name}.theme.json
+node "${CLAUDE_SKILL_DIR}/../gsp-brand-guidelines/bin/theme-css.js" '{BRAND_PATH}/patterns/{brand-name}.yml' --registry --output '{BRAND_PATH}/patterns/{brand-name}.theme.json'
 ```
 
-Verify the file is valid JSON:
-
-```bash
-node -e "JSON.parse(require('fs').readFileSync('{BRAND_PATH}/patterns/{brand-name}.theme.json', 'utf8'))" \
-  && echo "✓ theme.json refreshed"
-```
+Run it exactly in this form (one line, quoted script path) — `allowed-tools` only permits this command. The script writes `JSON.stringify` output, so no separate JSON check is needed.
 
 If a project config exists (`.design/projects/*/config.json` with a non-empty `app_path`) AND `{app_path}/components.json` exists (a shadcn target), use `AskUserQuestion`:
 

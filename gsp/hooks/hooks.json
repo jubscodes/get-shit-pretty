@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PROJECT_ROOT}/scripts/check-runtime-edit.sh"
+            "command": "bash \"${CLAUDE_PROJECT_DIR}\"/scripts/check-runtime-edit.sh"
           }
         ]
       }
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PROJECT_ROOT}/scripts/gsp-context-recovery.sh"
+            "command": "bash \"${CLAUDE_PROJECT_DIR}\"/scripts/gsp-context-recovery.sh"
           }
         ]
       }
@@ -32,7 +32,7 @@
           },
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PROJECT_ROOT}/scripts/check-artifact-size.sh gsp-project-designer"
+            "command": "bash \"${CLAUDE_PROJECT_DIR}\"/scripts/check-artifact-size.sh gsp-project-designer"
           }
         ]
       },
@@ -41,7 +41,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PROJECT_ROOT}/scripts/check-artifact-size.sh gsp-project-researcher"
+            "command": "bash \"${CLAUDE_PROJECT_DIR}\"/scripts/check-artifact-size.sh gsp-project-researcher"
           }
         ]
       },
@@ -54,7 +54,7 @@
           },
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PROJECT_ROOT}/scripts/check-artifact-size.sh gsp-project-critic"
+            "command": "bash \"${CLAUDE_PROJECT_DIR}\"/scripts/check-artifact-size.sh gsp-project-critic"
           }
         ]
       },
@@ -85,7 +85,7 @@
           },
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PROJECT_ROOT}/scripts/check-artifact-size.sh gsp-project-builder"
+            "command": "bash \"${CLAUDE_PROJECT_DIR}\"/scripts/check-artifact-size.sh gsp-project-builder"
           }
         ]
       },
@@ -98,7 +98,7 @@
           },
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PROJECT_ROOT}/scripts/check-artifact-size.sh gsp-project-reviewer"
+            "command": "bash \"${CLAUDE_PROJECT_DIR}\"/scripts/check-artifact-size.sh gsp-project-reviewer"
           }
         ]
       },
@@ -111,7 +111,7 @@
           },
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PROJECT_ROOT}/scripts/check-artifact-size.sh gsp-accessibility-auditor"
+            "command": "bash \"${CLAUDE_PROJECT_DIR}\"/scripts/check-artifact-size.sh gsp-accessibility-auditor"
           }
         ]
       },
@@ -147,7 +147,7 @@
         "hooks": [
           {
             "type": "prompt",
-            "prompt": "The gsp-polisher agent just finished. Verify: (1) polish/findings.md was written, (2) polish/INDEX.md was written. (3) If any safe-auto fixes were applied, verify scripts/polish-safety-wrap.sh was used (look for absence of orphaned .polish-stash-ref files in the project root). (4) Confirm any rolled-back findings appear in polish/findings.md with a rollback-reason. Report any missing deliverables or orphaned stash refs."
+            "prompt": "The gsp-polisher agent just finished. Verify: (1) polish/findings.md was written, (2) polish/INDEX.md was written. (3) If any safe-auto fixes were applied, verify the polish safety wrap was used (look for absence of orphaned .polish-stash-ref files in the project root). (4) Confirm any rolled-back findings appear in polish/findings.md with a rollback-reason. Report any missing deliverables or orphaned stash refs."
           }
         ]
       },

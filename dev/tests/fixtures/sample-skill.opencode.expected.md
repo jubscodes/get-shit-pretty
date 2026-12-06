@@ -6,8 +6,8 @@ description: Test skill for installer unit tests
 
 # Test Skill
 
-Read shared prompts from `${SKILL_DIR}/../../prompts/system.md`.
-Load templates from `${SKILL_DIR}/../../templates/config.json`.
+Read shared prompts from `./../../prompts/system.md`.
+Load templates from `./../../templates/config.json`.
 
 Use the question tool to ask for project name.
 Use the skill tool to chain skills.

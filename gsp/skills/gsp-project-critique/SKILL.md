@@ -6,7 +6,6 @@ context: fork
 allowed-tools:
   - Read
   - Write
-  - Bash
   - Agent
 ---
 <context>

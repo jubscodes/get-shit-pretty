@@ -46,7 +46,7 @@ Detect and fix craft-level failures in the codebase.
 <rules>
 - Always use `AskUserQuestion` for user interaction — never prompt via plain text.
 - One decision per question — never batch multiple questions in a single message.
-- Never auto-apply a `safe-auto` fix without wrapping in `scripts/polish-safety-wrap.sh` — git stash → apply → tsc check → commit or rollback.
+- Never auto-apply a `safe-auto` fix without wrapping in the polish safety wrap (`SAFETY_WRAP`, Step 4) — backup → apply → tsc check → commit or rollback.
 - Never touch files outside the scope returned by `git diff` unless invoked with `--full`.
 - Respect escape hatches: skip any element with `data-polish-ignore` attribute or preceded by a `{/* polish-ignore */}` comment.
 - Respect brand overrides: each pattern declares which `STYLE.md` keys mute it (e.g., `constraints.never: ["soft-edges"]` mutes `mask-image-on-scrolling-text`).
@@ -102,7 +102,14 @@ If `SCOPE_FILES` is empty: output *"No relevant changes. Run /gsp-polish --full 
 
 ## Step 4: Spawn the polisher agent
 
+Read `${CLAUDE_SKILL_DIR}/methodology/gsp-polisher.md`. Include the full content as **Agent methodology** in the agent prompt.
+
+Resolve `${CLAUDE_SKILL_DIR}/bin/polish-safety-wrap.sh` to an absolute path → `SAFETY_WRAP`. The agent runs it from its own Bash, where no skill or project variable is set, so pass the absolute path.
+
 Spawn `gsp-polisher` agent with this context:
+
+- **Agent methodology** — the methodology content above
+- `SAFETY_WRAP` — absolute path of the safety-wrap script
 
 - `SCOPE_FILES` — the file list to scan
 - `PROJECT_PATH` — where to write `polish/` output

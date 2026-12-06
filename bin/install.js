@@ -302,15 +302,231 @@ function getRuntimeLabel(runtime) {
   return 'Claude Code';
 }
 
-function readSettings(settingsPath) {
-  if (fs.existsSync(settingsPath)) {
-    try { return JSON.parse(fs.readFileSync(settingsPath, 'utf8')); } catch (e) { return {}; }
+// Real path of settings.json (through a dotfiles symlink), or null when absent. A dangling symlink throws.
+function settingsRealPath(settingsPath) {
+  try { fs.lstatSync(settingsPath); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
+  try { return fs.realpathSync(settingsPath); } catch (e) {
+    throw new Error(`Could not resolve ${settingsPath}: fix or move it, then re-run (${e.message})`);
   }
-  return {};
 }
 
+// Throws instead of returning {}: a later write would otherwise wipe the user's permissions and hooks.
+function readSettings(settingsPath) {
+  const real = settingsRealPath(settingsPath);
+  if (!real) return {};
+  const raw = fs.readFileSync(real, 'utf8');
+  if (!raw.trim()) return {};
+  let parsed;
+  try { parsed = JSON.parse(raw); } catch (e) {
+    throw new Error(`Could not parse ${settingsPath}: fix or move it, then re-run (${e.message})`);
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error(`Could not parse ${settingsPath}: expected a JSON object. Fix or move it, then re-run`);
+  }
+  return parsed;
+}
+
+const backedUpSettings = new Set();
+
+// Backs up the original once per run, then writes atomically (temp file + rename).
 function writeSettings(settingsPath, settings) {
-  fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + '\n');
+  const resolved = settingsRealPath(settingsPath);
+  const exists = resolved !== null;
+  const real = resolved || settingsPath; // write through a dotfiles symlink, don't replace it
+  if (exists && !backedUpSettings.has(real)) {
+    fs.copyFileSync(real, `${settingsPath}.gsp-bak`);
+    backedUpSettings.add(real);
+  }
+  const tmp = `${real}.gsp-tmp-${process.pid}`;
+  fs.writeFileSync(tmp, JSON.stringify(settings, null, 2) + '\n', { mode: exists ? fs.statSync(real).mode : 0o644 });
+  fs.renameSync(tmp, real);
+}
+
+function getTargetDir(runtime, isGlobal) {
+  return path.resolve(isGlobal ? getGlobalDir(runtime, explicitConfigDir) : path.join(process.cwd(), getDirName(runtime)));
+}
+
+// Only Claude Code and Gemini keep GSP state (statusLine) in settings.json
+function readRuntimeSettings(targetDir, runtime) {
+  return runtime === 'claude' || runtime === 'gemini' ? readSettings(path.join(targetDir, 'settings.json')) : {};
+}
+
+function fatal(e) {
+  console.error(`\n  ${c.error}${e.message}${reset}\n`);
+  process.exit(1);
+}
+
+// ──────────────────────────────────────────────────────
+// Install manifest: <target>/gsp-manifest.json lists every path an install created,
+// so re-install and uninstall delete those and nothing else.
+// ──────────────────────────────────────────────────────
+
+const MANIFEST_FILE = 'gsp-manifest.json';
+let created = null; // absolute paths created by the running install; null when not recording (e.g. tests)
+
+function mkdirp(dir) {
+  const first = fs.mkdirSync(dir, { recursive: true });
+  if (first && created) {
+    for (let d = path.resolve(dir); ; d = path.dirname(d)) { created.add(d); if (d === path.resolve(first)) break; }
+  }
+}
+let previousFiles = new Set(); // absolute paths the previous manifest listed: GSP's own, safe to overwrite
+
+// A file already there that GSP didn't install is the user's: keep it, warn, and leave it out of the manifest.
+function claim(file) {
+  const p = path.resolve(file);
+  let exists = true;
+  try { fs.lstatSync(p); } catch { exists = false; }
+  if (exists && created && !created.has(p) && !previousFiles.has(p)) {
+    console.log(`  ${c.warning}!${c.reset} Kept your ${p.replace(os.homedir(), '~')} (GSP did not install it, so it was not overwritten)`);
+    return false;
+  }
+  if (created) created.add(p);
+  return true;
+}
+function writeOut(file, data) { if (claim(file)) fs.writeFileSync(file, data); }
+function copyOut(src, dest) { if (!claim(dest)) return false; fs.copyFileSync(src, dest); return true; }
+
+// Agent hooks call scripts as "${CLAUDE_PROJECT_DIR}"/scripts/<name>, which only exists in the GSP repo.
+// Copy installs ship them as <target>/hooks/gsp-<name> (prefixed so a user's own hooks/lint-check.sh is never touched).
+const HOOK_SCRIPTS = ['lint-check.sh'];
+let hookScriptPath = null; // name => quoted shell path of the installed script, during a copy install
+
+function rewriteHookPaths(content) {
+  if (!hookScriptPath) return content;
+  for (const s of HOOK_SCRIPTS) content = content.split(`"\${CLAUDE_PROJECT_DIR}"/scripts/${s}`).join(hookScriptPath(`gsp-${s}`));
+  return content;
+}
+
+function readManifest(targetDir) {
+  const p = path.join(targetDir, MANIFEST_FILE);
+  if (!fs.existsSync(p)) return null;
+  let m;
+  try { m = JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) {
+    throw new Error(`Could not parse ${p}: fix or move it, then re-run (${e.message})`);
+  }
+  if (!m || typeof m !== 'object' || !Array.isArray(m.files) || !m.files.every(f => typeof f === 'string')) {
+    throw new Error(`Could not parse ${p}: expected "files" to be a list of paths. Fix or move it, then re-run`);
+  }
+  return m;
+}
+
+function writeManifest(targetDir, manifest) {
+  fs.writeFileSync(path.join(targetDir, MANIFEST_FILE), JSON.stringify(manifest, null, 2) + '\n');
+}
+
+// Roots a manifest entry may resolve into: the runtime dir, plus Codex's split skills dir.
+function manifestRoots(targetDir, runtime, isGlobal) {
+  return runtime === 'codex' ? [targetDir, path.resolve(getCodexSkillsDir(isGlobal))] : [targetDir];
+}
+
+// The only paths (relative to the runtime dir) GSP ever writes. settings.json and the manifest never match.
+const OWNED_PATH = /^(?:(?:skills|agents|templates)(?:\/.*)?|VERSION|hooks|hooks\/(?:gsp-[^/]+|statusline-dispatcher\.js))$/;
+
+/** The root an absolute path belongs to if GSP may own it, else null. roots = [targetDir, codexSkillsDir?]. */
+function ownedRoot(roots, p) {
+  const [base, codexSkills] = roots;
+  if (codexSkills && p.startsWith(codexSkills + path.sep)) return codexSkills;
+  return OWNED_PATH.test(path.relative(base, p).split(path.sep).join('/')) ? base : null;
+}
+
+/** Delete manifest entries. Dirs go only when empty, so user files placed inside them survive. */
+function removeManifestEntries(targetDir, files, roots) {
+  const abs = files.map(f => path.resolve(targetDir, f))
+    .sort((a, b) => b.length - a.length); // children before parents
+  let count = 0;
+  for (const p of abs) {
+    const root = ownedRoot(roots, p);
+    let inside = false;
+    if (root) {
+      // Resolve symlinks in the parent chain: an entry must not reach outside its root through one
+      let dir, realRoot;
+      try { dir = fs.realpathSync(path.dirname(p)); realRoot = fs.realpathSync(root); } catch { continue; } // parent gone: nothing to delete
+      inside = dir === realRoot || dir.startsWith(realRoot + path.sep);
+    }
+    if (!inside) {
+      console.log(`  ${c.warning}!${c.reset} Skipped manifest entry ${p.replace(os.homedir(), '~')}: not a path GSP installs`);
+      continue;
+    }
+    try {
+      if (fs.lstatSync(p).isDirectory()) fs.rmdirSync(p); else fs.unlinkSync(p);
+      count++;
+    } catch {}
+  }
+  return count;
+}
+
+/** Delete files under destDir that also exist at the same relative path in srcDir. Never follows symlinks. */
+function removeMatchingSource(srcDir, destDir) {
+  if (!fs.existsSync(srcDir)) return 0;
+  let count = 0;
+  for (const e of fs.readdirSync(srcDir, { withFileTypes: true })) {
+    const d = path.join(destDir, e.name);
+    let st;
+    try { st = fs.lstatSync(d); } catch { continue; }
+    try {
+      if (e.isDirectory() && st.isDirectory()) {
+        count += removeMatchingSource(path.join(srcDir, e.name), d);
+        fs.rmdirSync(d);
+      } else if (!e.isDirectory() && !st.isDirectory()) {
+        fs.unlinkSync(d);
+        count++;
+      }
+    } catch {}
+  }
+  return count;
+}
+
+/**
+ * Pre-manifest installs (VERSION, no manifest): delete only paths that also exist in this
+ * package's source tree. Skills keep the old gsp-* prefix rule so skills renamed or removed
+ * since the old version still get cleaned.
+ */
+function removeLegacyInstall(targetDir, runtime, isGlobal) {
+  const gspRoot = path.join(__dirname, '..', 'gsp');
+  let count = 0;
+  const skillDirs = [path.join(targetDir, 'skills')]; // for Codex this is the pre-.agents path
+  if (runtime === 'codex') skillDirs.push(getCodexSkillsDir(isGlobal));
+  for (const dir of skillDirs) {
+    if (fs.existsSync(dir)) count += cleanStaleGspDirs(dir);
+  }
+  for (const agentsSrc of [path.join(gspRoot, 'agents'), path.join(gspRoot, 'agents', 'custom')]) {
+    if (!fs.existsSync(agentsSrc)) continue;
+    for (const file of fs.readdirSync(agentsSrc)) {
+      // gsp-* only: a pre-manifest agents/CLAUDE.md can't be told apart from the user's own
+      if (!file.endsWith('.md') || (agentsSrc === path.join(gspRoot, 'agents') && !file.startsWith('gsp-'))) continue;
+      try { fs.unlinkSync(path.join(targetDir, 'agents', file)); count++; } catch {}
+    }
+  }
+  for (const sub of ['templates', 'references', 'prompts']) {
+    const dest = path.join(targetDir, sub);
+    let st;
+    try { st = fs.lstatSync(dest); } catch { continue; }
+    if (st.isSymbolicLink()) { fs.unlinkSync(dest); count++; continue; } // dev symlink into the GSP repo
+    count += removeMatchingSource(path.join(gspRoot, sub), dest);
+    try { fs.rmdirSync(dest); } catch {}
+  }
+  for (const f of ['VERSION', 'hooks/gsp-statusline.js', 'hooks/statusline-dispatcher.js']) {
+    try { fs.unlinkSync(path.join(targetDir, f)); count++; } catch {}
+  }
+  return count;
+}
+
+/** Remove what a previous install created. Returns its manifest (null for legacy/fresh) and the count removed. */
+function removePreviousInstall(targetDir, runtime, isGlobal) {
+  const manifest = readManifest(targetDir);
+  if (manifest) {
+    return { manifest, removed: removeManifestEntries(targetDir, manifest.files || [], manifestRoots(targetDir, runtime, isGlobal)) };
+  }
+  if (fs.existsSync(path.join(targetDir, 'VERSION'))) {
+    return { manifest: null, removed: removeLegacyInstall(targetDir, runtime, isGlobal) };
+  }
+  return { manifest: null, removed: 0 };
+}
+
+function isGspStatusline(statusLine) {
+  const cmd = statusLine && statusLine.command;
+  return typeof cmd === 'string' && (cmd.includes('gsp-statusline') || cmd.includes('statusline-dispatcher'));
 }
 
 // ──────────────────────────────────────────────────────
@@ -331,7 +547,7 @@ const claudeToGeminiTools = {
   Edit: 'replace',
   Bash: 'run_shell_command',
   Glob: 'glob',
-  Grep: 'search_file_content',
+  Grep: 'grep_search',
   WebSearch: 'google_web_search',
   WebFetch: 'web_fetch',
   TodoWrite: 'write_todos',
@@ -525,6 +741,9 @@ function convertClaudeToOpencodeAgent(content) {
     if (!inAllowedTools && !inDisallowedTools) newLines.push(line);
   }
 
+  // OpenCode treats agents without a mode as primary, which skills can't spawn
+  newLines.push('mode: subagent');
+
   // Build tools map (OpenCode uses boolean map, not list)
   if (enabledTools.length > 0 || disabledTools.length > 0) {
     newLines.push('tools:');
@@ -569,8 +788,8 @@ function convertClaudeToOpencodeAgent(content) {
  */
 function convertClaudeSkillToOpencode(content, skillName) {
   let converted = applyOpencodeBodyReplacements(content);
-  // Replace CLAUDE_SKILL_DIR with OPENCODE_SKILL_DIR (or equivalent path)
-  converted = converted.replace(/\$\{CLAUDE_SKILL_DIR\}/g, '${SKILL_DIR}');
+  // OpenCode doesn't document a SKILL_DIR variable — use relative paths
+  converted = converted.replace(/\$\{CLAUDE_SKILL_DIR\}/g, '.');
 
   if (!converted.startsWith('---')) {
     return `---\nname: ${skillName}\ndescription: GSP skill\n---\n${converted}`;
@@ -892,8 +1111,7 @@ function convertClaudeSkillToCodex(content, skillName) {
  */
 function copyOpencodeSkills(srcDir, destDir, pathPrefix) {
   if (!fs.existsSync(srcDir)) return 0;
-  fs.mkdirSync(destDir, { recursive: true });
-  cleanStaleGspDirs(destDir);
+  mkdirp(destDir);
 
   let count = 0;
   const skillDirs = fs.readdirSync(srcDir, { withFileTypes: true });
@@ -904,14 +1122,15 @@ function copyOpencodeSkills(srcDir, destDir, pathPrefix) {
     if (!fs.existsSync(skillMd)) continue;
 
     const skillDest = path.join(destDir, dir.name);
-    fs.mkdirSync(skillDest, { recursive: true });
+    mkdirp(skillDest);
 
     let content = fs.readFileSync(skillMd, 'utf8');
     content = content.replace(/~\/\.claude\//g, pathPrefix);
+    content = rewriteHookPaths(content);
     content = content.replace(/\.\/\.claude\//g, './.opencode/');
     content = convertClaudeSkillToOpencode(content, dir.name);
-    fs.writeFileSync(path.join(skillDest, 'SKILL.md'), content);
-    copySiblingFiles(path.join(srcDir, dir.name), skillDest);
+    writeOut(path.join(skillDest, 'SKILL.md'), content);
+    copySiblingFiles(path.join(srcDir, dir.name), skillDest, true);
     count++;
   }
 
@@ -926,8 +1145,7 @@ function copyOpencodeSkills(srcDir, destDir, pathPrefix) {
  */
 function copyCodexSkillsFromSource(srcDir, destDir, pathPrefix) {
   if (!fs.existsSync(srcDir)) return 0;
-  fs.mkdirSync(destDir, { recursive: true });
-  cleanStaleGspDirs(destDir);
+  mkdirp(destDir);
 
   let count = 0;
   const skillDirs = fs.readdirSync(srcDir, { withFileTypes: true });
@@ -937,13 +1155,14 @@ function copyCodexSkillsFromSource(srcDir, destDir, pathPrefix) {
     if (!fs.existsSync(skillMd)) continue;
 
     const skillDest = path.join(destDir, dir.name);
-    fs.mkdirSync(skillDest, { recursive: true });
+    mkdirp(skillDest);
 
     let content = fs.readFileSync(skillMd, 'utf8');
     content = content.replace(/~\/\.claude\//g, pathPrefix);
+    content = rewriteHookPaths(content);
     content = convertClaudeSkillToCodex(content, dir.name);
-    fs.writeFileSync(path.join(skillDest, 'SKILL.md'), content);
-    copySiblingFiles(path.join(srcDir, dir.name), skillDest);
+    writeOut(path.join(skillDest, 'SKILL.md'), content);
+    copySiblingFiles(path.join(srcDir, dir.name), skillDest, true);
     count++;
   }
   return count;
@@ -957,8 +1176,7 @@ function copyCodexSkillsFromSource(srcDir, destDir, pathPrefix) {
  */
 function copyGeminiSkills(srcDir, destDir, pathPrefix) {
   if (!fs.existsSync(srcDir)) return 0;
-  fs.mkdirSync(destDir, { recursive: true });
-  cleanStaleGspDirs(destDir);
+  mkdirp(destDir);
 
   let count = 0;
   const skillDirs = fs.readdirSync(srcDir, { withFileTypes: true });
@@ -968,14 +1186,15 @@ function copyGeminiSkills(srcDir, destDir, pathPrefix) {
     if (!fs.existsSync(skillMd)) continue;
 
     const skillDest = path.join(destDir, dir.name);
-    fs.mkdirSync(skillDest, { recursive: true });
+    mkdirp(skillDest);
 
     let content = fs.readFileSync(skillMd, 'utf8');
     content = content.replace(/~\/\.claude\//g, pathPrefix);
+    content = rewriteHookPaths(content);
     content = content.replace(/\.\/\.claude\//g, './.gemini/');
     content = convertClaudeSkillToGemini(content, dir.name);
-    fs.writeFileSync(path.join(skillDest, 'SKILL.md'), content);
-    copySiblingFiles(path.join(srcDir, dir.name), skillDest);
+    writeOut(path.join(skillDest, 'SKILL.md'), content);
+    copySiblingFiles(path.join(srcDir, dir.name), skillDest, true);
     count++;
   }
   return count;
@@ -986,30 +1205,23 @@ function copyGeminiSkills(srcDir, destDir, pathPrefix) {
  * Returns count of gsp- agents installed.
  * runtime: 'claude' | 'opencode' | 'gemini'  (Codex skips agents entirely)
  */
-function copyAgents(srcDir, destDir, pathPrefix, runtime, { clean = false } = {}) {
-  fs.mkdirSync(destDir, { recursive: true });
-
-  // Remove old GSP agents before copying new ones (only when clean=true)
-  if (clean) {
-    for (const file of fs.readdirSync(destDir)) {
-      if (file.startsWith('gsp-') && file.endsWith('.md')) {
-        fs.unlinkSync(path.join(destDir, file));
-      }
-    }
-  }
+// gspOnly: the main agents dir also holds non-agent docs (CLAUDE.md), so only gsp-*.md ship from it
+function copyAgents(srcDir, destDir, pathPrefix, runtime, gspOnly = false) {
+  mkdirp(destDir);
 
   const agentEntries = fs.readdirSync(srcDir, { withFileTypes: true });
   for (const entry of agentEntries) {
-    if (entry.isFile() && entry.name.endsWith('.md')) {
+    if (entry.isFile() && entry.name.endsWith('.md') && (!gspOnly || entry.name.startsWith('gsp-'))) {
       let content = fs.readFileSync(path.join(srcDir, entry.name), 'utf8');
       content = content.replace(/~\/\.claude\//g, pathPrefix);
+      content = rewriteHookPaths(content);
 
       if (runtime === 'opencode') {
         content = convertClaudeToOpencodeAgent(content);
       } else if (runtime === 'gemini') {
         content = convertClaudeToGeminiAgent(content);
       }
-      fs.writeFileSync(path.join(destDir, entry.name), content);
+      writeOut(path.join(destDir, entry.name), content);
     }
   }
 
@@ -1043,16 +1255,21 @@ function cleanStaleGspDirs(dir) {
 /**
  * Recursively copy sibling files in a skill directory (everything except SKILL.md).
  */
-function copySiblingFiles(srcDir, destDir) {
+// skillDirAsRelative: non-Claude runtimes have no ${CLAUDE_SKILL_DIR}, so .md bodies get the same '.' rewrite as SKILL.md
+function copySiblingFiles(srcDir, destDir, skillDirAsRelative = false) {
   for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
     if (entry.name === 'SKILL.md') continue;
     const srcPath = path.join(srcDir, entry.name);
     const destPath = path.join(destDir, entry.name);
     if (entry.isDirectory()) {
-      fs.mkdirSync(destPath, { recursive: true });
-      copySiblingFiles(srcPath, destPath);
+      mkdirp(destPath);
+      copySiblingFiles(srcPath, destPath, skillDirAsRelative);
+    } else if ((hookScriptPath || skillDirAsRelative) && entry.name.endsWith('.md')) {
+      let content = rewriteHookPaths(fs.readFileSync(srcPath, 'utf8'));
+      if (skillDirAsRelative) content = content.replace(/\$\{CLAUDE_SKILL_DIR\}/g, '.');
+      writeOut(destPath, content);
     } else {
-      fs.copyFileSync(srcPath, destPath);
+      copyOut(srcPath, destPath);
     }
   }
 }
@@ -1061,8 +1278,7 @@ function copySiblingFiles(srcDir, destDir) {
  * Copy Claude Code skills (global install — no body conversion, only path replacement).
  */
 function copyClaudeSkills(srcDir, destDir, pathPrefix) {
-  fs.mkdirSync(destDir, { recursive: true });
-  cleanStaleGspDirs(destDir);
+  mkdirp(destDir);
 
   let skillCount = 0;
   for (const dir of fs.readdirSync(srcDir, { withFileTypes: true })) {
@@ -1070,10 +1286,11 @@ function copyClaudeSkills(srcDir, destDir, pathPrefix) {
     const skillMd = path.join(srcDir, dir.name, 'SKILL.md');
     if (!fs.existsSync(skillMd)) continue;
     const destSkillDir = path.join(destDir, dir.name);
-    fs.mkdirSync(destSkillDir, { recursive: true });
+    mkdirp(destSkillDir);
     let content = fs.readFileSync(skillMd, 'utf8');
     content = content.replace(/~\/\.claude\//g, pathPrefix);
-    fs.writeFileSync(path.join(destSkillDir, 'SKILL.md'), content);
+    content = rewriteHookPaths(content);
+    writeOut(path.join(destSkillDir, 'SKILL.md'), content);
     copySiblingFiles(path.join(srcDir, dir.name), destSkillDir);
     skillCount++;
   }
@@ -1086,10 +1303,7 @@ function copyClaudeSkills(srcDir, destDir, pathPrefix) {
 function copyWithPathReplacement(srcDir, destDir, pathPrefix, runtime) {
   const dirName = getDirName(runtime);
 
-  if (fs.existsSync(destDir)) {
-    fs.rmSync(destDir, { recursive: true });
-  }
-  fs.mkdirSync(destDir, { recursive: true });
+  mkdirp(destDir);
 
   const entries = fs.readdirSync(srcDir, { withFileTypes: true });
   for (const entry of entries) {
@@ -1101,6 +1315,7 @@ function copyWithPathReplacement(srcDir, destDir, pathPrefix, runtime) {
     } else if (entry.name.endsWith('.md')) {
       let content = fs.readFileSync(srcPath, 'utf8');
       content = content.replace(/~\/\.claude\//g, pathPrefix);
+      content = rewriteHookPaths(content);
       content = content.replace(/\.\/\.claude\//g, `./${dirName}/`);
 
       if (runtime === 'opencode') {
@@ -1110,9 +1325,9 @@ function copyWithPathReplacement(srcDir, destDir, pathPrefix, runtime) {
       } else if (runtime === 'codex') {
         content = applyCodexBodyReplacements(content);
       }
-      fs.writeFileSync(destPath, content);
+      writeOut(destPath, content);
     } else {
-      fs.copyFileSync(srcPath, destPath);
+      copyOut(srcPath, destPath);
     }
   }
 }
@@ -1135,6 +1350,7 @@ function isGspSourceRepo(dir) {
 function forceSymlink(target, linkPath) {
   try { fs.unlinkSync(linkPath); } catch {}
   fs.symlinkSync(target, linkPath);
+  if (created) created.add(path.resolve(linkPath));
 }
 
 /**
@@ -1156,14 +1372,7 @@ function installLocalSymlinks(targetDir, src) {
 
   // ── Agent symlinks (per-file, since agents/ dir is shared with other tools) ──
   const agentsDest = path.join(targetDir, 'agents');
-  fs.mkdirSync(agentsDest, { recursive: true });
-
-  // Clean old GSP agent files/symlinks
-  for (const file of fs.readdirSync(agentsDest)) {
-    if (file.startsWith('gsp-') && file.endsWith('.md')) {
-      fs.unlinkSync(path.join(agentsDest, file));
-    }
-  }
+  mkdirp(agentsDest);
 
   const agentsSrc = path.join(gspRoot, 'agents');
   let agentCount = 0;
@@ -1195,10 +1404,9 @@ function installLocalSymlinks(targetDir, src) {
 
   // ── Skill symlinks (per-dir, since skills/ dir is shared with other tools) ──
   const skillsDest = path.join(targetDir, 'skills');
-  fs.mkdirSync(skillsDest, { recursive: true });
+  mkdirp(skillsDest);
 
   const skillsSrc = path.join(gspRoot, 'skills');
-  cleanStaleGspDirs(skillsDest);
   let skillCount = 0;
   for (const dir of fs.readdirSync(skillsSrc, { withFileTypes: true })) {
     if (!dir.isDirectory()) continue;
@@ -1228,6 +1436,7 @@ function installLocalSymlinks(targetDir, src) {
   } else { failures.push('skills'); }
 
   // Clean up legacy commands/gsp dir (may be broken symlink)
+  // shortcut: GSP-named legacy dir, removed wholesale; fine until a user puts their own files under commands/gsp
   const legacyCommandsGsp = path.join(targetDir, 'commands', 'gsp');
   try {
     fs.lstatSync(legacyCommandsGsp);
@@ -1236,19 +1445,11 @@ function installLocalSymlinks(targetDir, src) {
   } catch {}
 
   // ── Bundle symlinks (templates → runtime root) ──
-  // Clean up legacy dirs
+  // shortcut: get-shit-pretty/ is a GSP-named legacy bundle dir, removed wholesale; revisit if users keep files in it
   const legacyBundleDest = path.join(targetDir, 'get-shit-pretty');
   if (fs.existsSync(legacyBundleDest)) {
     fs.rmSync(legacyBundleDest, { recursive: true });
     console.log(`  ${c.success}✓${c.reset} Removed legacy get-shit-pretty/ bundle`);
-  }
-  for (const legacyDir of ['prompts', 'references']) {
-    const legacyPath = path.join(targetDir, legacyDir);
-    try {
-      fs.lstatSync(legacyPath);
-      fs.rmSync(legacyPath, { recursive: true });
-      console.log(`  ${c.success}✓${c.reset} Removed legacy ${legacyDir}/`);
-    } catch {}
   }
 
   if (fs.existsSync(path.join(gspRoot, 'templates'))) {
@@ -1257,22 +1458,22 @@ function installLocalSymlinks(targetDir, src) {
   }
 
   // Write VERSION from package.json (local dev uses repo root VERSION via symlinks)
-  fs.writeFileSync(path.join(targetDir, 'VERSION'), pkg.version);
+  writeOut(path.join(targetDir, 'VERSION'), pkg.version);
   console.log(`  ${c.success}✓${c.reset} Wrote VERSION (${pkg.version})`);
 
   // ── Statusline ──
   const hooksDest = path.join(targetDir, 'hooks');
-  fs.mkdirSync(hooksDest, { recursive: true });
+  mkdirp(hooksDest);
   const statuslineSrc = path.join(src, 'scripts', 'gsp-statusline.js');
   if (fs.existsSync(statuslineSrc)) {
     let content = fs.readFileSync(statuslineSrc, 'utf8');
     content = content.replace(/'\.claude'/g, getConfigDirFromHome('claude', false));
-    fs.writeFileSync(path.join(hooksDest, 'gsp-statusline.js'), content);
+    writeOut(path.join(hooksDest, 'gsp-statusline.js'), content);
     console.log(`  ${c.success}✓${c.reset} Installed GSP statusline`);
   }
   const dispatcherSrc = path.join(src, 'scripts', 'statusline-dispatcher.js');
   if (fs.existsSync(dispatcherSrc)) {
-    fs.copyFileSync(dispatcherSrc, path.join(hooksDest, 'statusline-dispatcher.js'));
+    copyOut(dispatcherSrc, path.join(hooksDest, 'statusline-dispatcher.js'));
     console.log(`  ${c.success}✓${c.reset} Installed statusline dispatcher`);
   }
 
@@ -1328,9 +1529,7 @@ function install(isGlobal, runtime = 'claude') {
     process.exit(1);
   }
 
-  const targetDir = isGlobal
-    ? getGlobalDir(runtime, explicitConfigDir)
-    : path.join(process.cwd(), dirName);
+  const targetDir = getTargetDir(runtime, isGlobal);
 
   const locationLabel = isGlobal
     ? targetDir.replace(os.homedir(), '~')
@@ -1343,14 +1542,39 @@ function install(isGlobal, runtime = 'claude') {
   const runtimeLabel = getRuntimeLabel(runtime);
   console.log(`\n  ${c.secondary}installing for${c.reset} ${c.primary}${runtimeLabel}${c.reset} ${c.secondary}to${c.reset} ${c.primary}${locationLabel}${c.reset}\n`);
 
-  // Local Claude install in GSP source repo → use symlinks
+  const settingsPath = path.join(targetDir, 'settings.json');
+  const settings = readRuntimeSettings(targetDir, runtime);
+
+  // Remove only what the previous install created (manifest), or source-matching paths for pre-manifest installs
+  const previous = removePreviousInstall(targetDir, runtime, isGlobal);
+  const manifest = { version: pkg.version, files: [] };
+  if (previous.manifest && previous.manifest.previousStatusLine !== undefined) {
+    manifest.previousStatusLine = previous.manifest.previousStatusLine;
+  }
+  previousFiles = new Set(((previous.manifest && previous.manifest.files) || []).map(f => path.resolve(targetDir, f)));
+  created = new Set();
+  const roots = manifestRoots(targetDir, runtime, isGlobal);
+  const saveManifest = () => {
+    // Record only paths uninstall may delete (drops parent dirs like the target itself)
+    manifest.files = [...created].filter(p => ownedRoot(roots, p)).map(p => path.relative(targetDir, p).replace(/\\/g, '/')).sort();
+    created = null;
+    hookScriptPath = null;
+    writeManifest(targetDir, manifest);
+  };
+
+  // Local Claude install in GSP source repo → use symlinks (agents/skills keep repo hook paths)
   if (!isGlobal && runtime === 'claude' && installLocalSymlinks(targetDir, src)) {
     console.log(`  ${c.dim}(symlinked — edits to gsp/agents/ and gsp/skills/ are reflected immediately)${c.reset}`);
-    const settingsPath = path.join(targetDir, 'settings.json');
-    const settings = readSettings(settingsPath);
+    saveManifest();
     const statuslineCommand = `node ${dirName}/hooks/statusline-dispatcher.js`;
-    return { settingsPath, settings, statuslineCommand, runtime };
+    return { settingsPath, settings, statuslineCommand, runtime, manifest };
   }
+
+  // Local Claude: ${CLAUDE_PROJECT_DIR} (set by Claude Code for hooks) keeps a committed .claude/ working for teammates
+  const hooksDir = path.join(targetDir, 'hooks').replace(/\\/g, '/');
+  hookScriptPath = !isGlobal && runtime === 'claude'
+    ? name => `"\${CLAUDE_PROJECT_DIR}"/.claude/hooks/${name}`
+    : name => `"${hooksDir}/${name}"`;
 
   const failures = [];
 
@@ -1363,6 +1587,7 @@ function install(isGlobal, runtime = 'claude') {
     } else { failures.push('skills'); }
 
     // Clean up legacy commands from previous installs
+    // shortcut: gsp-*.md prefix rule kept for commands from pre-skills versions; a user's own gsp-* command would go too
     const commandsDir = path.join(targetDir, 'commands');
     if (fs.existsSync(commandsDir)) {
       let cleaned = 0;
@@ -1389,6 +1614,7 @@ function install(isGlobal, runtime = 'claude') {
     } else { failures.push('skills'); }
 
     // Clean up legacy TOML commands from previous installs
+    // shortcut: GSP-named legacy dir, removed wholesale; revisit if users keep files in commands/gsp
     const legacyCmds = path.join(targetDir, 'commands', 'gsp');
     if (fs.existsSync(legacyCmds)) {
       fs.rmSync(legacyCmds, { recursive: true });
@@ -1406,6 +1632,7 @@ function install(isGlobal, runtime = 'claude') {
     }
 
     // Clean up legacy commands/gsp from previous installs
+    // shortcut: GSP-named legacy dir, removed wholesale; revisit if users keep files in commands/gsp
     const legacyCmds = path.join(targetDir, 'commands', 'gsp');
     if (fs.existsSync(legacyCmds)) {
       fs.rmSync(legacyCmds, { recursive: true });
@@ -1419,7 +1646,7 @@ function install(isGlobal, runtime = 'claude') {
     const agentsSrc = path.join(gspRoot, 'agents');
     if (fs.existsSync(agentsSrc)) {
       const agentsDest = path.join(targetDir, 'agents');
-      const agentCount = copyAgents(agentsSrc, agentsDest, pathPrefix, runtime, { clean: true });
+      const agentCount = copyAgents(agentsSrc, agentsDest, pathPrefix, runtime, true);
 
       // ── Custom agents (agents/custom/) ──
       const customAgentsSrc = path.join(agentsSrc, 'custom');
@@ -1434,24 +1661,16 @@ function install(isGlobal, runtime = 'claude') {
           ? `Installed ${count} agents + ${customAgentCount} custom`
           : `Installed ${count} agents`;
         console.log(`  ${c.success}✓${c.reset} ${msg}`);
-        if (isGemini) {
-          console.log(`  ${c.dim}(agents require experimental.enableAgents: true in settings.json)${c.reset}`);
-        }
       } else { failures.push('agents'); }
     }
   }
 
   // ── Bundle: templates, references → runtime root ──
-  // Clean up legacy dirs from previous installs
+  // shortcut: get-shit-pretty/ is a GSP-named legacy bundle dir, removed wholesale; revisit if users keep files in it
   const legacyBundle = path.join(targetDir, 'get-shit-pretty');
   if (fs.existsSync(legacyBundle)) {
     fs.rmSync(legacyBundle, { recursive: true });
     console.log(`  ${c.success}✓${c.reset} Removed legacy get-shit-pretty/ bundle`);
-  }
-  const legacyPromptsDir = path.join(targetDir, 'prompts');
-  if (fs.existsSync(legacyPromptsDir)) {
-    fs.rmSync(legacyPromptsDir, { recursive: true });
-    console.log(`  ${c.success}✓${c.reset} Removed legacy prompts/`);
   }
 
   const templatesSrc = path.join(gspRoot, 'templates');
@@ -1463,30 +1682,39 @@ function install(isGlobal, runtime = 'claude') {
   }
 
   // Write VERSION file
-  fs.writeFileSync(path.join(targetDir, 'VERSION'), pkg.version);
+  writeOut(path.join(targetDir, 'VERSION'), pkg.version);
   console.log(`  ${c.success}✓${c.reset} Wrote VERSION (${pkg.version})`);
+
+  // ── Hook scripts (all runtimes: agents/skills reference them via hookScriptPath) ──
+  const hooksDest = path.join(targetDir, 'hooks');
+  mkdirp(hooksDest);
+  for (const script of HOOK_SCRIPTS) {
+    const dest = path.join(hooksDest, `gsp-${script}`);
+    if (copyOut(path.join(src, 'scripts', script), dest)) fs.chmodSync(dest, 0o755);
+  }
+  console.log(`  ${c.success}✓${c.reset} Installed ${HOOK_SCRIPTS.length} hook scripts`);
 
   // ── Statusline (Claude Code only) ──
   if (runtime === 'claude') {
-    const hooksDest = path.join(targetDir, 'hooks');
-    fs.mkdirSync(hooksDest, { recursive: true });
 
     // Copy GSP statusline
     const statuslineSrc = path.join(src, 'scripts', 'gsp-statusline.js');
     if (fs.existsSync(statuslineSrc)) {
       let content = fs.readFileSync(statuslineSrc, 'utf8');
       content = content.replace(/'\.claude'/g, getConfigDirFromHome(runtime, isGlobal));
-      fs.writeFileSync(path.join(hooksDest, 'gsp-statusline.js'), content);
+      writeOut(path.join(hooksDest, 'gsp-statusline.js'), content);
       console.log(`  ${c.success}✓${c.reset} Installed GSP statusline`);
     }
 
     // Copy dispatcher (routes to GSP or GSD based on project type)
     const dispatcherSrc = path.join(src, 'scripts', 'statusline-dispatcher.js');
     if (fs.existsSync(dispatcherSrc)) {
-      fs.copyFileSync(dispatcherSrc, path.join(hooksDest, 'statusline-dispatcher.js'));
+      copyOut(dispatcherSrc, path.join(hooksDest, 'statusline-dispatcher.js'));
       console.log(`  ${c.success}✓${c.reset} Installed statusline dispatcher`);
     }
   }
+
+  saveManifest(); // before any failure exit, so the next run can still clean up what landed
 
   if (failures.length > 0) {
     console.error(`\n  ${yellow}Installation incomplete!${reset} Failed: ${failures.join(', ')}`);
@@ -1508,15 +1736,11 @@ function install(isGlobal, runtime = 'claude') {
     }
   }
 
-  // ── Settings (Claude Code & Gemini only) ──
-  const settingsPath = path.join(targetDir, 'settings.json');
-  const settings = readSettings(settingsPath);
-
   const statuslineCommand = isGlobal
     ? `node "${targetDir.replace(/\\/g, '/')}/hooks/statusline-dispatcher.js"`
     : `node ${dirName}/hooks/statusline-dispatcher.js`;
 
-  return { settingsPath, settings, statuslineCommand, runtime };
+  return { settingsPath, settings, statuslineCommand, runtime, manifest };
 }
 
 // ──────────────────────────────────────────────────────
@@ -1524,14 +1748,7 @@ function install(isGlobal, runtime = 'claude') {
 // ──────────────────────────────────────────────────────
 
 function uninstall(isGlobal, runtime = 'claude') {
-  const isOpencode = runtime === 'opencode';
-  const isGemini = runtime === 'gemini';
-  const isCodex = runtime === 'codex';
-  const dirName = getDirName(runtime);
-
-  const targetDir = isGlobal
-    ? getGlobalDir(runtime, explicitConfigDir)
-    : path.join(process.cwd(), dirName);
+  const targetDir = getTargetDir(runtime, isGlobal);
 
   const locationLabel = isGlobal
     ? targetDir.replace(os.homedir(), '~')
@@ -1546,64 +1763,15 @@ function uninstall(isGlobal, runtime = 'claude') {
     return;
   }
 
-  let removedCount = 0;
-
-  // Remove skills
-  if (isCodex) {
-    // Codex discovers skills at .agents/skills/, NOT .codex/skills/
-    const skillsDir = getCodexSkillsDir(isGlobal);
-    if (fs.existsSync(skillsDir)) {
-      for (const entry of fs.readdirSync(skillsDir, { withFileTypes: true })) {
-        if (entry.isDirectory() && entry.name.startsWith('gsp-')) {
-          fs.rmSync(path.join(skillsDir, entry.name), { recursive: true });
-          removedCount++;
-        }
-      }
-      if (removedCount > 0) console.log(`  ${c.success}✓${c.reset} Removed GSP skills from .agents/skills/`);
-    }
-    // Migration: clean old .codex/skills/ path from pre-fix installs
-    const oldSkillsDir = path.join(targetDir, 'skills');
-    if (fs.existsSync(oldSkillsDir)) {
-      for (const entry of fs.readdirSync(oldSkillsDir, { withFileTypes: true })) {
-        if (entry.isDirectory() && entry.name.startsWith('gsp-')) {
-          fs.rmSync(path.join(oldSkillsDir, entry.name), { recursive: true });
-        }
-      }
-    }
-    // Clean up legacy agent .md files from previous installs
-    const agentsDir = path.join(targetDir, 'agents');
-    if (fs.existsSync(agentsDir)) {
-      let agentCount = 0;
-      for (const file of fs.readdirSync(agentsDir)) {
-        if (file.startsWith('gsp-') && file.endsWith('.md')) {
-          fs.unlinkSync(path.join(agentsDir, file));
-          agentCount++;
-        }
-      }
-      if (agentCount > 0) {
-        removedCount++;
-        console.log(`  ${c.success}✓${c.reset} Removed ${agentCount} legacy GSP agent files`);
-      }
-    }
-  } else {
-    // All other runtimes (including Claude): remove gsp- skill dirs
-    const skillsDir = path.join(targetDir, 'skills');
-    if (fs.existsSync(skillsDir)) {
-      let skillCount = 0;
-      for (const entry of fs.readdirSync(skillsDir, { withFileTypes: true })) {
-        if (entry.isDirectory() && (entry.name.startsWith('gsp-') || entry.name === 'get-shit-pretty')) {
-          fs.rmSync(path.join(skillsDir, entry.name), { recursive: true });
-          skillCount++;
-        }
-      }
-      if (skillCount > 0) {
-        removedCount++;
-        console.log(`  ${c.success}✓${c.reset} Removed ${skillCount} GSP skills`);
-      }
-    }
-  }
+  // Read both before deleting anything: a parse error must abort with nothing touched
+  const settingsPath = path.join(targetDir, 'settings.json');
+  const settings = readRuntimeSettings(targetDir, runtime);
+  const { manifest, removed } = removePreviousInstall(targetDir, runtime, isGlobal);
+  let removedCount = removed;
+  if (removed > 0) console.log(`  ${c.success}✓${c.reset} Removed ${removed} GSP files and dirs`);
 
   // Remove legacy commands (from previous installs)
+  // shortcut: GSP-named commands/gsp dir and gsp-*.md command files from pre-skills versions keep the prefix rule
   for (const cmdPath of [
     path.join(targetDir, 'commands', 'gsp'),
     ...(['commands', 'command'].map(d => path.join(targetDir, d)))
@@ -1626,6 +1794,7 @@ function uninstall(isGlobal, runtime = 'claude') {
   }
 
   // Remove legacy get-shit-pretty/ bundle dir (now flattened to runtime root)
+  // shortcut: GSP-named legacy bundle dir, removed wholesale; revisit if users keep files in it
   const gspDir = path.join(targetDir, 'get-shit-pretty');
   if (fs.existsSync(gspDir)) {
     fs.rmSync(gspDir, { recursive: true });
@@ -1633,69 +1802,18 @@ function uninstall(isGlobal, runtime = 'claude') {
     console.log(`  ${c.success}✓${c.reset} Removed legacy get-shit-pretty/`);
   }
 
-  // Remove flattened bundle dirs
-  for (const dir of ['prompts', 'templates', 'references']) {  // prompts included for legacy cleanup
-    const bundlePath = path.join(targetDir, dir);
-    if (fs.existsSync(bundlePath)) {
-      fs.rmSync(bundlePath, { recursive: true });
-      removedCount++;
-      console.log(`  ${c.success}✓${c.reset} Removed ${dir}/`);
-    }
-  }
-
-  // Remove VERSION file
-  const versionFile = path.join(targetDir, 'VERSION');
-  if (fs.existsSync(versionFile)) {
-    fs.unlinkSync(versionFile);
+  // Restore the statusLine GSP replaced, or drop GSP's if there was none
+  if (isGspStatusline(settings.statusLine)) {
+    const previousStatusLine = manifest && manifest.previousStatusLine;
+    if (previousStatusLine) settings.statusLine = previousStatusLine;
+    else delete settings.statusLine;
+    writeSettings(settingsPath, settings);
     removedCount++;
+    console.log(`  ${c.success}✓${c.reset} ${previousStatusLine ? 'Restored your previous statusline' : 'Removed GSP statusline from settings'}`);
   }
 
-  // Remove GSP agents (skip Codex — agents are TOML config, not .md files)
-  if (!isCodex) {
-    const agentsDir = path.join(targetDir, 'agents');
-    if (fs.existsSync(agentsDir)) {
-      let agentCount = 0;
-      for (const file of fs.readdirSync(agentsDir)) {
-        if (file.startsWith('gsp-') && file.endsWith('.md')) {
-          fs.unlinkSync(path.join(agentsDir, file));
-          agentCount++;
-        }
-      }
-      if (agentCount > 0) {
-        removedCount++;
-        console.log(`  ${c.success}✓${c.reset} Removed ${agentCount} GSP agents`);
-      }
-    }
-  }
-
-  // Remove statusline hooks
-  for (const hook of ['gsp-statusline.js', 'statusline-dispatcher.js']) {
-    const hookPath = path.join(targetDir, 'hooks', hook);
-    if (fs.existsSync(hookPath)) {
-      fs.unlinkSync(hookPath);
-      removedCount++;
-      console.log(`  ${c.success}✓${c.reset} Removed ${hook}`);
-    }
-  }
-
-  // Clean up settings.json (statusline only — no hooks to clean)
-  const settingsPath = path.join(targetDir, 'settings.json');
-  if (fs.existsSync(settingsPath)) {
-    const settings = readSettings(settingsPath);
-    let modified = false;
-
-    if (settings.statusLine && settings.statusLine.command &&
-        (settings.statusLine.command.includes('gsp-statusline') || settings.statusLine.command.includes('statusline-dispatcher'))) {
-      delete settings.statusLine;
-      modified = true;
-      console.log(`  ${c.success}✓${c.reset} Removed GSP statusline from settings`);
-    }
-
-    if (modified) {
-      writeSettings(settingsPath, settings);
-      removedCount++;
-    }
-  }
+  // Last: if restoring settings failed above, the manifest stays so a re-run can finish the job
+  try { fs.unlinkSync(path.join(targetDir, MANIFEST_FILE)); } catch {}
 
   if (removedCount === 0) {
     console.log(`  ${yellow}!${reset} No GSP files found to remove.`);
@@ -1748,12 +1866,17 @@ function handleStatusline(settings, isInteractive, callback) {
 
 let onboardingShown = false;
 
-function finishInstall(settingsPath, settings, statuslineCommand, shouldInstallStatusline, runtime = 'claude', isGlobal = true) {
+function finishInstall(settingsPath, settings, statuslineCommand, shouldInstallStatusline, runtime = 'claude', isGlobal = true, manifest = null) {
   const isOpencode = runtime === 'opencode';
   const isCodex = runtime === 'codex';
 
   // Only Claude Code and Gemini support statusline
   if (shouldInstallStatusline && !isOpencode && !isCodex) {
+    // Remember the user's own statusLine so uninstall can restore it (a re-install keeps the first one saved)
+    if (manifest && settings.statusLine != null && !isGspStatusline(settings.statusLine)) {
+      manifest.previousStatusLine = settings.statusLine;
+      writeManifest(path.dirname(settingsPath), manifest);
+    }
     settings.statusLine = {
       type: 'command',
       command: statuslineCommand
@@ -1844,7 +1967,38 @@ function promptLocation(runtimes) {
   });
 }
 
+// Fail before touching any runtime if a settings file or manifest can't be read
+function preflight(runtimes, isGlobal) {
+  try {
+    for (const runtime of runtimes) {
+      const targetDir = getTargetDir(runtime, isGlobal);
+      readRuntimeSettings(targetDir, runtime);
+      readManifest(targetDir);
+    }
+  } catch (e) { fatal(e); }
+}
+
+// Runtimes that also load another runtime's skill dir: [loader, other, what happens]
+const RUNTIME_OVERLAPS = [
+  ['gemini', 'codex', 'Gemini also loads .agents/skills (where the Codex install puts its converted GSP skills), ahead of .gemini/skills'],
+  ['opencode', 'claude', 'OpenCode also scans .claude/skills, so it sees the Claude Code GSP skills too'],
+  ['opencode', 'codex', 'OpenCode also scans .agents/skills, so it loads the Codex-converted GSP skills too'],
+];
+
+// Warn once when GSP skills for two runtimes would both load in one of them (this run, or an existing install)
+function warnRuntimeOverlap(runtimes, isGlobal) {
+  const present = r => runtimes.includes(r) || ['gsp-manifest.json', 'VERSION'].some(f =>
+    fs.existsSync(path.join(isGlobal ? getGlobalDir(r) : path.join(process.cwd(), getDirName(r)), f)));
+  const hits = RUNTIME_OVERLAPS.filter(([a, b]) => (runtimes.includes(a) || runtimes.includes(b)) && present(a) && present(b));
+  if (hits.length === 0) return;
+  console.log(`\n  ${c.warning}!${c.reset} GSP is installed for runtimes that read each other's skills, so some skills will load twice or in another runtime's format:`);
+  for (const [, , msg] of hits) console.log(`    ${c.dim}- ${msg}${c.reset}`);
+}
+
 function installAllRuntimes(runtimes, isGlobal, isInteractive) {
+  preflight(runtimes, isGlobal);
+  warnRuntimeOverlap(runtimes, isGlobal);
+
   const results = [];
   for (const runtime of runtimes) {
     results.push(install(isGlobal, runtime));
@@ -1858,12 +2012,12 @@ function installAllRuntimes(runtimes, isGlobal, isInteractive) {
     const primaryResult = claudeResult || geminiResult;
     handleStatusline(primaryResult.settings, isInteractive, (shouldInstallStatusline) => {
       for (const result of results) {
-        finishInstall(result.settingsPath, result.settings, result.statuslineCommand, shouldInstallStatusline, result.runtime, isGlobal);
+        finishInstall(result.settingsPath, result.settings, result.statuslineCommand, shouldInstallStatusline, result.runtime, isGlobal, result.manifest);
       }
     });
   } else {
     for (const result of results) {
-      finishInstall(result.settingsPath, result.settings, result.statuslineCommand, false, result.runtime, isGlobal);
+      finishInstall(result.settingsPath, result.settings, result.statuslineCommand, false, result.runtime, isGlobal, result.manifest);
     }
   }
 }
@@ -1873,6 +2027,8 @@ function installAllRuntimes(runtimes, isGlobal, isInteractive) {
 // ──────────────────────────────────────────────────────
 
 if (require.main === module) {
+  // Any failure mid install/uninstall (incl. readline callbacks) ends with a clean message and exit 1
+  process.on('uncaughtException', fatal);
   if (hasGlobal && hasLocal) {
     console.error(`  ${yellow}Cannot specify both --global and --local${reset}`);
     process.exit(1);
@@ -1885,6 +2041,7 @@ if (require.main === module) {
       process.exit(1);
     }
     const runtimes = selectedRuntimes.length > 0 ? selectedRuntimes : ['claude'];
+    preflight(runtimes, hasGlobal);
     for (const runtime of runtimes) {
       uninstall(hasGlobal, runtime);
     }
@@ -1935,6 +2092,10 @@ module.exports = {
   copyClaudeSkills,
   copyAgents,
   copyWithPathReplacement,
+  // Install safety (manifest, settings)
+  cleanStaleGspDirs,
+  readSettings,
+  writeSettings,
   // Mapping objects
   claudeToOpencodeTools,
   claudeToGeminiTools,

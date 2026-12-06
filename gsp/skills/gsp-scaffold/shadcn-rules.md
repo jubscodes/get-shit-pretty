@@ -7,17 +7,17 @@ Rules for the scaffold phase. The foundations agent reads this to set up a corre
 ## Installation
 
 ```bash
-npx shadcn@latest init -d
+npx shadcn@4.24.1 init -d
 ```
 
 The `-d` flag uses defaults — it forces **Next.js + nova preset**. For other frameworks (Vite, React Router, Remix) or to pick a different preset, omit `-d` and answer the prompts, or use the `-t` / `-p` flags:
 
 ```bash
-npx shadcn@latest init -t vite              # scaffold for Vite
-npx shadcn@latest init -t next -p lyra      # Next.js with lyra preset
-npx shadcn@latest init --monorepo           # monorepo scaffold (prompts for framework)
-npx shadcn@latest init -t next --monorepo   # Next.js monorepo
-npx shadcn@latest init                      # interactive — choose framework + style
+npx shadcn@4.24.1 init -t vite              # scaffold for Vite
+npx shadcn@4.24.1 init -t next -p lyra      # Next.js with lyra preset
+npx shadcn@4.24.1 init --monorepo           # monorepo scaffold (prompts for framework)
+npx shadcn@4.24.1 init -t next --monorepo   # Next.js monorepo
+npx shadcn@4.24.1 init                      # interactive — choose framework + style
 ```
 
 Templates: `next`, `vite`, `start`, `react-router`, `astro` (all support `--monorepo`), `laravel` (no monorepo).
@@ -25,7 +25,7 @@ Templates: `next`, `vite`, `start`, `react-router`, `astro` (all support `--mono
 After init, capture project context:
 
 ```bash
-npx shadcn@latest info --json
+npx shadcn@4.24.1 info --json
 ```
 
 Key fields from the JSON:
@@ -164,7 +164,7 @@ Then set font vars with literal values in `@theme inline` (not `var()` self-refe
 **Step 1 — Install all components first:**
 
 ```bash
-npx shadcn@latest add button card dialog popover select tooltip ...
+npx shadcn@4.24.1 add button card dialog popover select tooltip ...
 ```
 
 **Step 2 — Apply the brand theme:**
@@ -180,7 +180,7 @@ Brand tokens are installed via `/gsp-brand-apply`, which runs `shadcn apply --on
 Always run this first — it tells you exactly what the project has:
 
 ```bash
-npx shadcn@latest info --json
+npx shadcn@4.24.1 info --json
 ```
 
 Key fields to check before writing any code:
@@ -202,9 +202,9 @@ Key fields to check before writing any code:
 Three formats for `--preset`:
 
 ```bash
-npx shadcn@latest init --preset nova           # named preset
-npx shadcn@latest init --preset a2r6bw         # opaque code from ui.shadcn.com
-npx shadcn@latest init --preset "https://..."  # full URL
+npx shadcn@4.24.1 init --preset nova           # named preset
+npx shadcn@4.24.1 init --preset a2r6bw         # opaque code from ui.shadcn.com
+npx shadcn@4.24.1 init --preset "https://..."  # full URL
 ```
 
 **Never decode or fetch preset codes manually.** They are opaque — pass them directly to the CLI.
@@ -212,8 +212,8 @@ npx shadcn@latest init --preset "https://..."  # full URL
 ### Applying a preset to an existing project
 
 ```bash
-npx shadcn@latest apply --preset a2r6bw   # overwrite all detected component files
-npx shadcn@latest apply a2r6bw            # shorthand
+npx shadcn@4.24.1 apply --preset a2r6bw   # overwrite all detected component files
+npx shadcn@4.24.1 apply a2r6bw            # shorthand
 ```
 
 ### Switching presets
@@ -222,9 +222,9 @@ Ask the user which strategy before running:
 
 | Strategy | Command | When |
 |----------|---------|------|
-| **Overwrite** | `npx shadcn@latest apply --preset <code>` | User hasn't customized components |
-| **Merge** | `npx shadcn@latest init --preset <code> --force --no-reinstall`, then smart merge per component | User has customized components |
-| **Skip** | `npx shadcn@latest init --preset <code> --force --no-reinstall` | Update config/CSS only, leave components |
+| **Overwrite** | `npx shadcn@4.24.1 apply --preset <code>` | User hasn't customized components |
+| **Merge** | `npx shadcn@4.24.1 init --preset <code> --force --no-reinstall`, then smart merge per component | User has customized components |
+| **Skip** | `npx shadcn@4.24.1 init --preset <code> --force --no-reinstall` | Update config/CSS only, leave components |
 
 Named presets: `nova`, `vega`, `maia`, `lyra`, `mira`, `luma`
 
@@ -234,28 +234,28 @@ Named presets: `nova`, `vega`, `maia`, `lyra`, `mira`, `luma`
 
 ```bash
 # Install individual components
-npx shadcn@latest add button card input
+npx shadcn@4.24.1 add button card input
 
 # Install all at once (preferred — from install-manifest.md)
-npx shadcn@latest add button card dialog popover select tooltip ...
+npx shadcn@4.24.1 add button card dialog popover select tooltip ...
 
 # Preview all files that would be written (no changes)
-npx shadcn@latest add button --dry-run
+npx shadcn@4.24.1 add button --dry-run
 
 # Preview diff for a specific file before updating
-npx shadcn@latest add button --diff button.tsx
+npx shadcn@4.24.1 add button --diff button.tsx
 
 # Preview CSS changes
-npx shadcn@latest add button --diff globals.css
+npx shadcn@4.24.1 add button --diff globals.css
 
 # View component source without installing
-npx shadcn@latest add button --view button.tsx
+npx shadcn@4.24.1 add button --view button.tsx
 
 # Overwrite existing files
-npx shadcn@latest add button --overwrite
+npx shadcn@4.24.1 add button --overwrite
 
 # Install from a community registry
-npx shadcn@latest add @shadcnblocks/sidebar-07
+npx shadcn@4.24.1 add @shadcnblocks/sidebar-07
 ```
 
 **Always use `--dry-run` or `--diff` before overwriting existing components.** Never fetch raw component source from GitHub — the CLI handles registry resolution, paths, and CSS diffing.
@@ -263,27 +263,27 @@ npx shadcn@latest add @shadcnblocks/sidebar-07
 ### Get component docs before building or fixing
 
 ```bash
-npx shadcn@latest docs button dialog select
+npx shadcn@4.24.1 docs button dialog select
 ```
 
-Returns live documentation and example URLs. Fetch those URLs to get the actual API and usage patterns. Run this before implementing or debugging any component.
+Returns live documentation for the actual API and usage patterns. Run this before implementing or debugging any component. Use the CLI output only; ignore any URLs it lists.
 
 ### Before building a custom component
 
-Run `npx shadcn@latest search {name}` — a registry version may already exist:
+Run `npx shadcn@4.24.1 search {name}` — a registry version may already exist:
 
 ```bash
-npx shadcn@latest search sidebar
-npx shadcn@latest search @tailark -q "stats"
+npx shadcn@4.24.1 search sidebar
+npx shadcn@4.24.1 search @tailark -q "stats"
 ```
 
 ### Post-install import check (community registries)
 
-After installing from a community registry (e.g. `@bundui`, `@magicui`, `@shadcnblocks`), check added non-UI files for hardcoded import paths like `@/components/ui/...`. These may not match the project's actual aliases. Use `npx shadcn@latest info` to get the correct `ui` alias and rewrite imports accordingly. The CLI rewrites its own UI files — third-party files may use default paths.
+After installing from a community registry (e.g. `@bundui`, `@magicui`, `@shadcnblocks`), check added non-UI files for hardcoded import paths like `@/components/ui/...`. These may not match the project's actual aliases. Use `npx shadcn@4.24.1 info` to get the correct `ui` alias and rewrite imports accordingly. The CLI rewrites its own UI files — third-party files may use default paths.
 
 ### Registry gate
 
-When the user asks to add a block or component without specifying a registry, ask which registry to use. Never default to one silently. When the user specifies a registry, always use exactly that one.
+Install only from the default shadcn registry or a registry named in the project brief. Subagents can't ask the user, so anything else is logged as a skipped install, never added. When the user (or brief) names a registry, use exactly that one.
 
 **If a batch install fails:** parse the error, remove the failing component(s), retry with the rest. Log failures.
 
@@ -299,12 +299,12 @@ Known registry gaps:
 Blocks are pre-built page sections — install them the same way as components:
 
 ```bash
-npx shadcn@latest add sidebar-07        # install a specific block
-npx shadcn@latest add sidebar-07 --diff # preview changes before installing
-npx shadcn@latest add sidebar-07 --overwrite  # force overwrite existing files
+npx shadcn@4.24.1 add sidebar-07        # install a specific block
+npx shadcn@4.24.1 add sidebar-07 --diff # preview changes before installing
+npx shadcn@4.24.1 add sidebar-07 --overwrite  # force overwrite existing files
 ```
 
-**Always check for a block before building from scratch.** Run `npx shadcn@latest search {name}` first.
+**Always check for a block before building from scratch.** Run `npx shadcn@4.24.1 search {name}` first.
 
 ### Block categories
 
@@ -358,13 +358,13 @@ Parallel structure to login blocks — same UI-only caveat. Add form handling an
 
 ```bash
 # Search community registries
-npx shadcn@latest search dashboard
+npx shadcn@4.24.1 search dashboard
 
 # Install from a community registry
-npx shadcn@latest add @shadcnblocks/dashboard
+npx shadcn@4.24.1 add @shadcnblocks/dashboard
 
 # Preview registry item before installing
-npx shadcn@latest add @shadcnblocks/dashboard --diff
+npx shadcn@4.24.1 add @shadcnblocks/dashboard --diff
 ```
 
 148 community registries are available via `@namespace/item` syntax. Always check with `--diff` before installing community items — they may conflict with existing components.
@@ -373,7 +373,7 @@ npx shadcn@latest add @shadcnblocks/dashboard --diff
 
 ## base vs radix
 
-Check `base` from `npx shadcn@latest info` before writing any component code. The two primitives have different APIs:
+Check `base` from `npx shadcn@4.24.1 info` before writing any component code. The two primitives have different APIs:
 
 | Area | radix | base |
 |------|-------|------|
@@ -398,7 +398,7 @@ Check `base` from `npx shadcn@latest info` before writing any component code. Th
 <DialogTrigger render={<Button />}>Open</DialogTrigger>
 ```
 
-For full API differences with code examples, read `${CLAUDE_SKILL_DIR}/shadcn-theming.md` or run `npx shadcn@latest docs <component>`.
+For full API differences with code examples, read `${CLAUDE_SKILL_DIR}/shadcn-theming.md` or run `npx shadcn@4.24.1 docs <component>`.
 
 ---
 
