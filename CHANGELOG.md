@@ -20,6 +20,7 @@ All notable changes to get-shit-pretty are documented here.
 
 ### Hardening
 - **PreToolUse runtime-dir guard wired into `gsp/hooks/hooks.json`** — the `check-runtime-edit.sh` block was previously template-only. Now lives in the canonical hook contract and covers `Edit|Write|MultiEdit` (was `Edit|Write`). Edits to `.claude/`, `.opencode/`, `.gemini/`, `.codex/`, `.agents/` runtime dirs now hook-blocked, not just prose ([#230](https://github.com/jubscodes/get-shit-pretty/pull/230))
+- **Installer no longer deletes or clobbers user files** — a corrupt `settings.json` now aborts the install with a clear error instead of being overwritten with `{}`; settings writes are atomic with a one-time `settings.json.gsp-bak`. Installs record what they create in `gsp-manifest.json`, and re-install/uninstall delete only those paths, so your own `templates/`, `references/` and `gsp-*` skills survive (pre-manifest installs fall back to paths that exist in the package). Uninstall restores the statusline GSP replaced. `lint-check.sh` and `polish-safety-wrap.sh` now ship to `<config>/hooks/` and agents/skills point there instead of the non-existent `${CLAUDE_PROJECT_ROOT}/scripts/`
 - **Harness enforcement gaps closed (w4)** — 7 gaps surfaced by the harness audit, plus shellcheck cleanup across `dev/scripts/` ([#224](https://github.com/jubscodes/get-shit-pretty/pull/224))
 
 ## [0.10.1] — 2026-06-05
