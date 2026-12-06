@@ -4,7 +4,7 @@ Loaded on demand by `gsp-scaffold/SKILL.md` Step 3 when `tech_stack` is Vite + R
 
 ```bash
 # Only if no vite.config exists
-npm create vite@latest . -- --template react-ts
+npm create vite@9.4.0 . -- --template react-ts
 npm install
 npm install -D tailwindcss @tailwindcss/vite
 ```

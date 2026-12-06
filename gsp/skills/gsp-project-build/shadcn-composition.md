@@ -176,7 +176,7 @@ shadcn Form wraps react-hook-form. Always use the `<Form>` components for labele
 
 ## Server Components (RSC)
 
-Check `isRSC` from `npx shadcn@latest info --json`. If true:
+Check `isRSC` from `npx shadcn@4.24.1 info --json`. If true:
 - shadcn components work as Server Components by default
 - Only add `"use client"` when a component uses `useState`, `useEffect`, event handlers, or browser APIs
 - Prefer `onClick` on leaf elements rather than wrapping entire sections in `"use client"`

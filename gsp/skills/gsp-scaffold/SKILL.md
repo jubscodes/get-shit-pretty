@@ -57,7 +57,7 @@ Read `.design/system/stacks/{APP_NAME}.md` if it exists — this is the per-app 
 This workspace has a declared stack for this app. Enforce compliance before touching anything.
 
 1. **Read the live stack** from `components.json` (if present) and `package.json` inside `APP_PATH`:
-   - `cd {APP_PATH} && npx shadcn@latest info --json` (if shadcn target) → captures `aliases`, `tailwindVersion`, `style`, `base`, `iconLibrary`
+   - `cd {APP_PATH} && npx shadcn@4.24.1 info --json` (if shadcn target) → captures `aliases`, `tailwindVersion`, `style`, `base`, `iconLibrary`
    - `cd {APP_PATH} && node -e "console.log(require('tailwindcss/package.json').version)"` → actual Tailwind version
 
 2. **Compare against STACK.md** — flag any of these divergences:
@@ -117,10 +117,10 @@ If `shadcn info` already reports a different `iconLibrary` than the project conf
 Read `{PROJECT_PATH}/brief/install-manifest.md` if it exists.
 
 Parse the manifest for:
-1. **Component install commands** — `npx shadcn@latest add ...` or `npx @react-native-reusables/cli add ...`
+1. **Component install commands** — `npx shadcn@4.24.1 add ...` or `npx @react-native-reusables/cli@0.7.1 add ...`
 2. **Additional dependencies** — `npm install ...` commands
 
-**Use the all-in-one command** if the manifest provides one (e.g., `npx shadcn@latest add comp1 comp2 comp3`).
+**Use the all-in-one command** if the manifest provides one (e.g., `npx shadcn@4.24.1 add comp1 comp2 comp3`).
 
 **If a batch install fails** (e.g., one component doesn't exist in the registry), retry without the failing component(s):
 1. Parse the error to identify which component(s) failed
@@ -156,7 +156,7 @@ Clear any build cache first (`cd {APP_PATH} && rm -rf .next` for Next.js), then 
 
 ## Step 5.5: Capture project context (shadcn targets)
 
-If `implementation_target` is `shadcn`, run `cd {APP_PATH} && npx shadcn@latest info --json` and capture the output. This provides:
+If `implementation_target` is `shadcn`, run `cd {APP_PATH} && npx shadcn@4.24.1 info --json` and capture the output. This provides:
 - `aliases` — the actual alias prefix for imports (`@/`, `~/`)
 - `tailwindVersion` — `"v4"` (uses `@theme inline`) vs `"v3"` (uses `tailwind.config.js`)
 - `tailwindCssFile` — the global CSS file where custom properties go
@@ -212,7 +212,7 @@ Write `{PROJECT_PATH}/build/SCAFFOLD-LOG.md`:
 
 ## Project Context
 
-{If shadcn target: JSON output from `npx shadcn@latest info --json`. Otherwise: "N/A — non-shadcn target"}
+{If shadcn target: JSON output from `npx shadcn@4.24.1 info --json`. Otherwise: "N/A — non-shadcn target"}
 
 ## Issues
 

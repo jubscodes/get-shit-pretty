@@ -7,7 +7,6 @@ allowed-tools:
   - Bash
   - AskUserQuestion
   - Glob
-  - WebFetch
 ---
 <objective>
 Check for GSP updates, show what's new, and run the update if the user confirms.

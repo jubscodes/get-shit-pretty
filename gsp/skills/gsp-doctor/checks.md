@@ -225,7 +225,7 @@ Only run these checks when `.design/system/STACK.md` exists and at least one pro
 
 Read `config.json` → `preferences.app_path`. Set `APP_PATH` (default `.` if empty).
 
-Run `cd {APP_PATH} && npx shadcn@latest info --json` and extract `aliases.components`. Compare to `## Key Paths → Components` in STACK.md.
+Run `cd {APP_PATH} && npx shadcn@4.24.1 info --json` and extract `aliases.components`. Compare to `## Key Paths → Components` in STACK.md.
 
 If mismatch → FAIL: "shadcn alias drift — STACK.md declares `{declared}` but live config has `{live}`. Imports will break. Fix by updating `components.json` or `STACK.md`."
 
@@ -243,7 +243,7 @@ If mismatch → WARN: "Icon library drift — STACK.md declares `{declared}` but
 
 **Check S4: Token presence in globals.css**
 
-Find the global CSS file (from `cd {APP_PATH} && npx shadcn@latest info --json` → `tailwindCssFile`, or glob for `globals.css` inside `APP_PATH`). Check it contains `--background`, `--foreground`, `--primary` CSS custom properties.
+Find the global CSS file (from `cd {APP_PATH} && npx shadcn@4.24.1 info --json` → `tailwindCssFile`, or glob for `globals.css` inside `APP_PATH`). Check it contains `--background`, `--foreground`, `--primary` CSS custom properties.
 
 If missing → WARN: "CSS custom properties not found in `{file}`. Token integration may be incomplete. Run `/gsp-project-build` foundations phase to regenerate."
 

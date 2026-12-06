@@ -7,7 +7,7 @@ allowed-tools:
   - Write
   - Edit
   - Glob
-  - Bash
+  - Bash(node:*)
   - AskUserQuestion
   - WebFetch
 ---

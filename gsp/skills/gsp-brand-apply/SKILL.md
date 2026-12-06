@@ -145,7 +145,7 @@ if [[ -z "$PRESET_URL" || "$PRESET_URL" != http* ]]; then
 fi
 
 # Step 5: run apply (quote {TARGET} — paths may contain spaces)
-cd "{TARGET}" && npx shadcn@latest apply --only theme --preset "$PRESET_URL" --yes 2>&1
+cd "{TARGET}" && npx shadcn@4.24.1 apply --only theme --preset "$PRESET_URL" --yes 2>&1
 APPLY_EXIT=$?
 
 # Step 6: kill preset server unconditionally
