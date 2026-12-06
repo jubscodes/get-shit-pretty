@@ -5,7 +5,6 @@ user-invocable: true
 allowed-tools:
   - Read
   - Write
-  - Bash
   - Grep
   - Glob
 ---
@@ -122,7 +121,7 @@ If this project modifies components from a sibling's manifest, note provenance.
 4. **Identify adaptations** — project-specific variants, overrides, or extensions to brand components
 5. **Map to implementation target** — connect design components to target primitives (shadcn, rn-reusables, existing, code)
 6. **Gap analysis** (existing codebases) — what's in the brand system but missing from the codebase
-7. **Generate install manifest** (shadcn/rn-reusables) — install commands for needed components
+7. **Generate install manifest** (shadcn/rn-reusables) — component and package names (no commands)
 8. **Issue framing** — suggest how to break the project into bounded, shippable issues
 
 ### Quality standards
@@ -139,7 +138,7 @@ Use the brief output template from execution_context for chunk formatting.
 
 1. **`scope.md`** (~80-120 lines) — prioritized screen list, component scope, project boundaries, success criteria, dependencies, issue framing
 2. **`target-adaptations.md`** (~60-100 lines) — token overrides, component adaptations, platform considerations, implementation target mapping
-3. **`install-manifest.md`** (shadcn/rn-reusables only) — install commands for all needed components
+3. **`install-manifest.md`** (shadcn/rn-reusables only) — component and package names only, one per line (no copy-paste commands; `/gsp-scaffold` builds them)
 4. **`gap-analysis.md`** (existing target only) — components/tokens in brand system but not in codebase
 5. **`file-references.md`** (existing target only) — paths to existing components/tokens being used
 

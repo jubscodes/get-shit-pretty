@@ -225,13 +225,15 @@ Only run these checks when `.design/system/STACK.md` exists and at least one pro
 
 Read `config.json` → `preferences.app_path`. Set `APP_PATH` (default `.` if empty).
 
-Run `cd {APP_PATH} && npx shadcn@latest info --json` and extract `aliases.components`. Compare to `## Key Paths → Components` in STACK.md.
+**Validate `app_path` before any shell use:** it must be a relative path matching `^[A-Za-z0-9._/-]+$` with no `..` segment. Otherwise stop and tell the user `app_path` is invalid. Single-quote it in every command. (In doctor: report the check as FAIL with that message and skip the S-checks.)
+
+Run `cd '{APP_PATH}' && npx shadcn@4.24.1 info --json` and extract `aliases.components`. Compare to `## Key Paths → Components` in STACK.md.
 
 If mismatch → FAIL: "shadcn alias drift — STACK.md declares `{declared}` but live config has `{live}`. Imports will break. Fix by updating `components.json` or `STACK.md`."
 
 **Check S2: Tailwind version drift**
 
-Run `cd {APP_PATH} && node -e "console.log(require('tailwindcss/package.json').version)"`. Compare major version to `## Tech Stack → Styling` in STACK.md.
+Run `cd '{APP_PATH}' && node -e "console.log(require('tailwindcss/package.json').version)"`. Compare major version to `## Tech Stack → Styling` in STACK.md.
 
 If major version differs → FAIL: "Tailwind version drift — STACK.md declares `{declared}` but `{live}` is installed. Run `/gsp-scaffold` to realign or update STACK.md."
 
@@ -243,7 +245,7 @@ If mismatch → WARN: "Icon library drift — STACK.md declares `{declared}` but
 
 **Check S4: Token presence in globals.css**
 
-Find the global CSS file (from `cd {APP_PATH} && npx shadcn@latest info --json` → `tailwindCssFile`, or glob for `globals.css` inside `APP_PATH`). Check it contains `--background`, `--foreground`, `--primary` CSS custom properties.
+Find the global CSS file (from `cd '{APP_PATH}' && npx shadcn@4.24.1 info --json` → `tailwindCssFile`, or glob for `globals.css` inside `APP_PATH`). Check it contains `--background`, `--foreground`, `--primary` CSS custom properties.
 
 If missing → WARN: "CSS custom properties not found in `{file}`. Token integration may be incomplete. Run `/gsp-project-build` foundations phase to regenerate."
 

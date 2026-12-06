@@ -25,6 +25,6 @@ Enforced by audit tests C12, I19.
 
 **Templates loaded at write time.** Skills that write artifacts from templates must read templates at the point of writing, not in `execution_context`. Pattern: `Read templates from ${CLAUDE_SKILL_DIR}/../../templates/{path}/ and write artifacts`.
 
-**SubagentStop hooks for all chunk-producing agents.** Every agent that writes deliverable chunks needs a `SubagentStop` hook in `gsp/hooks/hooks.json` verifying expected outputs exist. Covered: `gsp-project-designer`, `gsp-project-critic`, `gsp-brand-creative-director`, `gsp-brand-engineer`, `gsp-project-builder`, `gsp-project-reviewer`.
+**SubagentStop hooks for all chunk-producing agents.** Every agent that writes deliverable chunks needs a `SubagentStop` hook in `gsp/hooks/hooks.json` verifying expected outputs exist. These hooks run only in this repo (or for users who opt in by copying them into their settings) — the installer does not install them, so methodologies must phrase budgets and output checks as self-checks the agent performs, never as "the hook will reject". Covered: `gsp-project-designer`, `gsp-project-critic`, `gsp-brand-creative-director`, `gsp-brand-engineer`, `gsp-project-builder`, `gsp-project-reviewer`.
 
 **Filesystem is the integration layer.** Phases consume prior-phase output from disk (`.design/`), never from conversation context. Forked phases write STATE.md and artifact files to disk.

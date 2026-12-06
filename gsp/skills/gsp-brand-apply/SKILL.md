@@ -50,10 +50,10 @@ If `THEME_JSON` does not exist → error: "Brand '{BRAND}' has no theme.json. Ru
 
 `shadcn apply --only theme` is not strictly cssVars-only. Its preflight may also bump dependency versions in `package.json` (notably `shadcn` itself and `@base-ui/react`), regenerate `package-lock.json`, and rewrite `components.json`. We don't suppress this — there's no upstream flag (see issue tracker) — but we refuse to run when those files have uncommitted work, so the user can review the dep changes via `git diff` afterward.
 
-If `{TARGET}` is inside a git repository, run:
+Resolve and validate `TARGET` (Step 1) first. If `{TARGET}` is inside a git repository, run:
 
 ```bash
-git -C {TARGET} diff --quiet -- package.json package-lock.json components.json 2>/dev/null
+git -C '{TARGET}' diff --quiet -- package.json package-lock.json components.json 2>/dev/null
 ```
 
 If the exit code is non-zero (uncommitted changes exist in any of those three files), use `AskUserQuestion`:
@@ -78,6 +78,8 @@ If no flag:
   - If zero project configs → error: "No project found. Pass `--target <path>` explicitly." Stop.
 
 Set `TARGET={app_path}` (default `.` if empty).
+
+**Validate `app_path` before any shell use:** it must be a relative path matching `^[A-Za-z0-9._/-]+$` with no `..` segment. Otherwise stop and tell the user `app_path` is invalid. Single-quote it in every command. The same rule applies to a `--target` value.
 
 Verify `{TARGET}/components.json` exists. If not → error: "{TARGET} is not a shadcn project (no components.json). Run `/gsp-scaffold` first." Stop.
 
@@ -129,7 +131,7 @@ If `CURRENT` is unrecognized or fresh, skip this confirmation and proceed silent
 
 ```bash
 # Step 4: spawn preset server, capture URL
-node ${CLAUDE_SKILL_DIR}/bin/serve-preset.js {THEME_JSON} > /tmp/preset-server-url-$$.txt 2>/dev/null &
+node "${CLAUDE_SKILL_DIR}/bin/serve-preset.js" '{THEME_JSON}' > /tmp/preset-server-url-$$.txt 2>/dev/null &
 SERVER_PID=$!
 # Wait up to 2s for the URL to be written
 for i in 1 2 3 4 5 6 7 8 9 10; do sleep 0.2; [ -s /tmp/preset-server-url-$$.txt ] && break; done
@@ -144,8 +146,8 @@ if [[ -z "$PRESET_URL" || "$PRESET_URL" != http* ]]; then
   exit 1
 fi
 
-# Step 5: run apply (quote {TARGET} — paths may contain spaces)
-cd "{TARGET}" && npx shadcn@latest apply --only theme --preset "$PRESET_URL" --yes 2>&1
+# Step 5: run apply ({TARGET} validated in Step 1, single-quoted)
+cd '{TARGET}' && npx shadcn@4.24.1 apply --only theme --preset "$PRESET_URL" --yes 2>&1
 APPLY_EXIT=$?
 
 # Step 6: kill preset server unconditionally
@@ -191,7 +193,7 @@ Append to `{BRAND_PATH}/STATE.md` under a `## Apply log` section. If the file or
 After apply, check whether `package.json`, `package-lock.json`, or `components.json` were modified by shadcn's preflight:
 
 ```bash
-cd {TARGET} && git diff --name-only -- package.json package-lock.json components.json 2>/dev/null
+cd '{TARGET}' && git diff --name-only -- package.json package-lock.json components.json 2>/dev/null
 ```
 
 If the output is non-empty, list those files in the success block under a "Review" line so the user knows to inspect them. If empty (or the target is not a git repo), omit the Review line.

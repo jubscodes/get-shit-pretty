@@ -333,6 +333,72 @@ if should_run contracts; then
   else
     pass "C14 Scaffold theme-css separation"
   fi
+
+  # C15: Web-reading skills/agents must not have unscoped Bash
+  # Prompt injection in a fetched page must not reach a shell without a prompt.
+  # Unscoped = bare `Bash`, `Bash(*)`, or an interpreter prefix (node/npx/sh/bash:*) that runs anything.
+  # Scoped `Bash(mkdir:*)` or an exact script rule is allowed. gsp/ only — dev/ doesn't ship.
+  C15_UNSCOPED='(^|[^A-Za-z])Bash([^(A-Za-z]|$)|Bash\(\*\)|Bash\((node|npx|sh|bash)[: ]\*\)'
+  # Tool list from frontmatter: inline (`key: a, b`) or YAML list (`key:` + `  - a` lines)
+  c15_tools() { awk -v k="^$2:" '$0 ~ k {f=1; print; next} f && /^[[:space:]]*-/ {print; next} {f=0}' "$1"; }
+  C15_BAD=()
+  for skill in gsp/skills/*/SKILL.md; do
+    tools=$(c15_tools "$skill" allowed-tools)
+    if echo "$tools" | grep -qE "$C15_UNSCOPED" && echo "$tools" | grep -qE 'WebFetch|WebSearch'; then
+      C15_BAD+=("$(basename "$(dirname "$skill")")")
+    fi
+  done
+  for agent in gsp/agents/*.md; do
+    tools=$(c15_tools "$agent" tools)
+    if echo "$tools" | grep -qE "$C15_UNSCOPED" && echo "$tools" | grep -qE 'WebFetch|WebSearch'; then
+      C15_BAD+=("$(basename "$agent")")
+    fi
+  done
+  if [[ ${#C15_BAD[@]} -eq 0 ]]; then
+    pass "C15 No unscoped Bash alongside WebFetch/WebSearch"
+  else
+    fail "C15 Unscoped Bash alongside WebFetch/WebSearch" "${C15_BAD[*]}"
+  fi
+
+  # C15b: Skills with any Bash must not fetch the web through the shell (bypasses C15).
+  # Scans the skill dir minus methodology/ (agents run those). Allowed: localhost preview
+  # checks, and gsp-update's changelog fetch from its own pinned tag.
+  C15B_BAD=()
+  for skill in gsp/skills/*/SKILL.md; do
+    dir=$(dirname "$skill")
+    c15_tools "$skill" allowed-tools | grep -q 'Bash' || continue
+    hits=$(grep -rniE '\bcurl\b|\bwget\b|fetch the URL' "$dir" --include='*.md' 2>/dev/null \
+      | grep -v '/methodology/' | grep -viE 'localhost|127\.0\.0\.1' \
+      | grep -v 'raw.githubusercontent.com/jubscodes/get-shit-pretty/v{latest}/')
+    [[ -n "$hits" ]] && C15B_BAD+=("$(basename "$dir")")
+  done
+  if [[ ${#C15B_BAD[@]} -eq 0 ]]; then
+    pass "C15b No shell web fetches (curl/wget) in Bash skills"
+  else
+    fail "C15b Bash skill fetches the web via shell" "${C15B_BAD[*]}"
+  fi
+
+  # C15c: Skills that put app_path/TARGET into a shell command must carry the validation rule.
+  C15C_BAD=()
+  for dir in gsp/skills/*/; do
+    dir=${dir%/}
+    grep -rqE "(cd|-C) ['\"]?\{(APP_PATH|TARGET|app_path)\}" "$dir" --include='*.md' 2>/dev/null || continue
+    # shellcheck disable=SC2016 # literal backticks/$ are the rule text being matched
+    grep -rqF '`^[A-Za-z0-9._/-]+$` with no `..` segment' "$dir" --include='*.md' 2>/dev/null || C15C_BAD+=("$(basename "$dir")")
+  done
+  if [[ ${#C15C_BAD[@]} -eq 0 ]]; then
+    pass "C15c Shell uses of app_path are validated"
+  else
+    fail "C15c app_path reaches the shell without the validation rule" "${C15C_BAD[*]}"
+  fi
+
+  # C16: No unpinned @latest in shipped files (gsp-update installs the version it resolved, not @latest)
+  C16_BAD=$(grep -rn '@latest' gsp/ 2>/dev/null)
+  if [[ -z "$C16_BAD" ]]; then
+    pass "C16 No unpinned @latest in gsp/"
+  else
+    fail "C16 Unpinned @latest in gsp/" "$(echo "$C16_BAD" | cut -d: -f1,2 | tr '\n' ' ')"
+  fi
 fi
 
 # ── I: Installer Checks ─────────────────────────────

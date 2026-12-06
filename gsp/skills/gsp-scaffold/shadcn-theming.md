@@ -222,7 +222,7 @@ module.exports = {
 }
 ```
 
-Check `tailwindVersion` from `npx shadcn@latest info` to know which to use. Always edit the file at `tailwindCssFile` from the same output — never create a new CSS file.
+Check `tailwindVersion` from `npx shadcn@4.24.1 info` to know which to use. Always edit the file at `tailwindCssFile` from the same output — never create a new CSS file.
 
 Now use `bg-warning` and `text-warning-foreground` in components.
 
@@ -234,11 +234,11 @@ The fastest way to change the full theme is via `apply`:
 
 ```bash
 # Apply a preset to an existing project (overwrites detected components, fonts, CSS vars)
-npx shadcn@latest apply --preset a2r6bw
-npx shadcn@latest apply nova              # shorthand for named preset
+npx shadcn@4.24.1 apply --preset a2r6bw
+npx shadcn@4.24.1 apply nova              # shorthand for named preset
 
 # Preserve existing components — update config and CSS only
-npx shadcn@latest init --preset nova --force --no-reinstall
+npx shadcn@4.24.1 init --preset nova --force --no-reinstall
 ```
 
 Named presets: `nova`, `vega`, `maia`, `lyra`, `mira`, `luma`
