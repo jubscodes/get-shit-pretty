@@ -245,6 +245,7 @@ Validate what was built against the original design intent. Catches drift betwee
 | `/gsp-brand-guidelines` | Build design system — tokens, STYLE.md, components |
 | `/gsp-brand-refine` | Surgical token and palette adjustments mid-project |
 | `/gsp-brand-sync` | Sync brand to match a project's shipped state |
+| `/gsp-brand-apply` | Install a brand theme into a shadcn codebase |
 
 ### Project
 
@@ -266,7 +267,7 @@ Validate what was built against the original design intent. Catches drift betwee
 | `/gsp-visuals` | Define visual direction — imagery, textures, 3D |
 | `/gsp-icons` | Design icon systems — library, sizing, custom SVG |
 | `/gsp-logo` | Design logo directions — concepts, variations, rules |
-| `/gsp-accessibility` | Quick contrast checks and token WCAG audits |
+| `/gsp-accessibility` | WCAG 2.2 AA checks and audits — contrast, tokens, screens, code, compliance statement. Picks the mode from project state |
 | `/gsp-style` | Apply a style preset — tokens without the full diamond |
 
 ### Utilities
@@ -275,8 +276,8 @@ Validate what was built against the original design intent. Catches drift betwee
 |-------|--------------|
 | `/gsp-design-system` | Scan and document existing design system state |
 | `/gsp-scaffold` | Deterministic stack setup — install deps, create configs, verify build |
-| `/gsp-accessibility-audit` | Full WCAG 2.2 AA accessibility audit |
 | `/gsp-add-reference` | Add reference material to a project |
+| `/gsp-polish` | Find and fix AI-slop craft failures — lorem placeholders, missing empty states, default chart palettes, hardcoded hex. Auto-runs after build |
 | `/gsp-doctor` | Check project health |
 | `/gsp-update` | Update GSP to latest version |
 | `/gsp-art` | Craft ASCII art interactively |
@@ -286,7 +287,7 @@ Validate what was built against the original design intent. Catches drift betwee
 
 ## Agents
 
-GSP ships 11 specialized agents, each modeled after a real design discipline:
+GSP ships 13 specialized agents, each modeled after a real design discipline:
 
 | Agent | Role |
 |-------|------|
@@ -295,12 +296,14 @@ GSP ships 11 specialized agents, each modeled after a real design discipline:
 | **Brand Engineer** | Design systems — tokens, components, foundations, guidelines |
 | **Brand Auditor** | Brand coherence assessment and evolution mapping |
 | **Brand Researcher** | Market landscape, competitor analysis, emerging patterns |
+| **Brand Coherence** | Scores brand intensity against the archetype and flags tensions between declared values and expressed output |
 | **Project Researcher** | Deep UX patterns, competitor UX, technical approaches |
 | **Project Designer** | Screen design and interaction flows following Apple HIG |
 | **Project Critic** | Structured critiques using Nielsen's 10 heuristics |
 | **Project Builder** | Designs to production-ready frontend code |
 | **Project Reviewer** | QA validation — implementation against design intent |
 | **Accessibility Auditor** | WCAG 2.2 AA compliance auditing |
+| **Polisher** | Detects and fixes AI-slop craft failures in React/Tailwind code |
 
 Agents are thin stubs (~12 lines) at session start — full methodology loads on-demand when spawned. Each agent gets its own context window for focused work.
 
@@ -398,8 +401,8 @@ GSP works across all major AI coding tools. The installer converts Claude Code's
 
 | Feature | Claude Code | OpenCode | Gemini CLI | Codex CLI |
 |---------|:-----------:|:--------:|:----------:|:---------:|
-| Skills | 34 | 34 | 34 | 34 |
-| Agents | 11 | 11 | 11 (experimental) | — |
+| Skills | 35 | 35 | 35 | 35 |
+| Agents | 13 | 13 | 13 (experimental) | — |
 | Slash syntax | `/gsp-command` | `/gsp-command` | `/gsp-command` | `$gsp-command` |
 | MCP servers | Figma + GitHub | — | — | — |
 | Statusline hooks | Yes | — | — | — |
@@ -495,9 +498,11 @@ Select individual skills to install. Works with Claude Code, Cursor, Copilot, Ge
 - Figma: `https://mcp.figma.com/mcp`
 - GitHub: `https://api.githubcopilot.com/mcp/`
 
-Releases up to 0.10.1 referenced `npx -y @anthropic/mcp-figma`, a package that does not exist, in an unclaimed npm scope. If you copied that file, replace the `figma` entry with the URL above.
+Releases up to 0.10.1 referenced `npx -y @anthropic/mcp-figma`, a package that does not exist, in an npm scope that belongs to an unrelated account, so anyone controlling that scope could publish it. If you copied that file, replace the `figma` entry with the URL above.
 
 **Token proxy (dev only, not in the npm package).** `dev/scripts/token-proxy.py` is a mitmproxy addon for measuring GSP's own token usage. You install mitmproxy yourself, start it with `dev/scripts/token-proxy-start.sh`, and point Claude Code at it with `HTTPS_PROXY=http://localhost:8080`. It listens on `127.0.0.1` only, reads only `api.anthropic.com/v1/messages` responses, and appends usage counters (token counts, model, stop reason) to `dev/reports/` (gitignored). It never logs prompts, completions or API keys, and it sends nothing anywhere. Because it intercepts TLS, run it only while benchmarking.
+
+**Tool scoping is Claude Code only.** Skill and agent restrictions (`allowed-tools`, `disallowedTools`, `permissionMode`) are enforced only by Claude Code. OpenCode, Gemini and Codex installs don't carry them, so review a skill's commands before approving them there.
 
 Report security issues at [github.com/jubscodes/get-shit-pretty/issues](https://github.com/jubscodes/get-shit-pretty/issues).
 
@@ -511,8 +516,8 @@ get-shit-pretty/
 │   └── install.js         Multi-runtime installer
 ├── scripts/               Hook scripts (statusline, lint-check, context recovery)
 ├── gsp/                   Source of truth for all content
-│   ├── agents/            11 subagents (gsp-*.md stubs + methodology in skills)
-│   ├── skills/            34 skills (*/SKILL.md + domains/ + references/ + methodology/)
+│   ├── agents/            13 subagents (gsp-*.md stubs + methodology in skills)
+│   ├── skills/            35 skills (*/SKILL.md + domains/ + references/ + methodology/)
 │   ├── hooks/             Hooks (hooks.json)
 │   └── templates/         Config, state, brief, roadmap templates
 ├── dev/                   Internal dev tools (not installed to runtimes)
@@ -535,7 +540,7 @@ GSP's architecture is designed to be approachable. Each skill is a self-containe
 - **New style presets** — add a `.yml` + `.md` to `gsp/skills/gsp-style/styles/` and register in `INDEX.yml`
 - **Expertise domain files** — expand design knowledge in `gsp/skills/gsp-color/domains/`, `gsp-typography/domains/`, etc.
 - **Runtime support** — improve installer compatibility for OpenCode, Gemini, Codex, or add new runtimes
-- **Test coverage** — the test suite has 65+ tests across 9 suites but always needs more
+- **Test coverage** — the test suite has 10 suites but always needs more
 - **Documentation** — skill descriptions, examples, tutorials
 
 ### Local development
@@ -544,7 +549,7 @@ GSP's architecture is designed to be approachable. Each skill is a self-containe
 # Clone and install with symlinks (edits to gsp/ reflect immediately)
 node bin/install.js --claude --local
 
-# Run the integrity test suite (9 suites: versions, contracts, installer, runtime, templates, prompts, unit, tokenbudget)
+# Run the integrity test suite (10 suites: versions, contracts, installer, runtime, templates, references, prompts, unit, tokenbudget, hooks)
 bash dev/scripts/audit-tests.sh
 
 # Run a single suite
