@@ -302,10 +302,19 @@ function getRuntimeLabel(runtime) {
   return 'Claude Code';
 }
 
+// Real path of settings.json (through a dotfiles symlink), or null when absent. A dangling symlink throws.
+function settingsRealPath(settingsPath) {
+  try { fs.lstatSync(settingsPath); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
+  try { return fs.realpathSync(settingsPath); } catch (e) {
+    throw new Error(`Could not resolve ${settingsPath}: fix or move it, then re-run (${e.message})`);
+  }
+}
+
 // Throws instead of returning {}: a later write would otherwise wipe the user's permissions and hooks.
 function readSettings(settingsPath) {
-  if (!fs.existsSync(settingsPath)) return {};
-  const raw = fs.readFileSync(settingsPath, 'utf8');
+  const real = settingsRealPath(settingsPath);
+  if (!real) return {};
+  const raw = fs.readFileSync(real, 'utf8');
   if (!raw.trim()) return {};
   let parsed;
   try { parsed = JSON.parse(raw); } catch (e) {
@@ -321,8 +330,9 @@ const backedUpSettings = new Set();
 
 // Backs up the original once per run, then writes atomically (temp file + rename).
 function writeSettings(settingsPath, settings) {
-  const exists = fs.existsSync(settingsPath);
-  const real = exists ? fs.realpathSync(settingsPath) : settingsPath; // write through a dotfiles symlink, don't replace it
+  const resolved = settingsRealPath(settingsPath);
+  const exists = resolved !== null;
+  const real = resolved || settingsPath; // write through a dotfiles symlink, don't replace it
   if (exists && !backedUpSettings.has(real)) {
     fs.copyFileSync(real, `${settingsPath}.gsp-bak`);
     backedUpSettings.add(real);
@@ -360,24 +370,45 @@ function mkdirp(dir) {
     for (let d = path.resolve(dir); ; d = path.dirname(d)) { created.add(d); if (d === path.resolve(first)) break; }
   }
 }
-function writeOut(file, data) { fs.writeFileSync(file, data); if (created) created.add(path.resolve(file)); }
-function copyOut(src, dest) { fs.copyFileSync(src, dest); if (created) created.add(path.resolve(dest)); }
+let previousFiles = new Set(); // absolute paths the previous manifest listed: GSP's own, safe to overwrite
+
+// A file already there that GSP didn't install is the user's: keep it, warn, and leave it out of the manifest.
+function claim(file) {
+  const p = path.resolve(file);
+  let exists = true;
+  try { fs.lstatSync(p); } catch { exists = false; }
+  if (exists && created && !created.has(p) && !previousFiles.has(p)) {
+    console.log(`  ${c.warning}!${c.reset} Kept your ${p.replace(os.homedir(), '~')} (GSP did not install it, so it was not overwritten)`);
+    return false;
+  }
+  if (created) created.add(p);
+  return true;
+}
+function writeOut(file, data) { if (claim(file)) fs.writeFileSync(file, data); }
+function copyOut(src, dest) { if (!claim(dest)) return false; fs.copyFileSync(src, dest); return true; }
 
 // Agents/skills call hook scripts as ${CLAUDE_PROJECT_ROOT}/scripts/, which only exists in the GSP repo.
-// Copy installs ship those scripts to <target>/hooks/ and point the references there.
+// Copy installs ship them as <target>/hooks/gsp-<name> (prefixed so a user's own hooks/lint-check.sh is never touched).
 const HOOK_SCRIPTS = ['lint-check.sh', 'polish-safety-wrap.sh'];
-let hookScriptsPrefix = null; // absolute '<target>/hooks/' during a copy install
+let hookScriptsPrefix = null; // '<target>/hooks/' (or the ${CLAUDE_PROJECT_DIR} form) during a copy install
 
 function rewriteHookPaths(content) {
-  return hookScriptsPrefix ? content.split('${CLAUDE_PROJECT_ROOT}/scripts/').join(hookScriptsPrefix) : content;
+  if (!hookScriptsPrefix) return content;
+  for (const s of HOOK_SCRIPTS) content = content.split(`\${CLAUDE_PROJECT_ROOT}/scripts/${s}`).join(`${hookScriptsPrefix}gsp-${s}`);
+  return content;
 }
 
 function readManifest(targetDir) {
   const p = path.join(targetDir, MANIFEST_FILE);
   if (!fs.existsSync(p)) return null;
-  try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) {
+  let m;
+  try { m = JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) {
     throw new Error(`Could not parse ${p}: fix or move it, then re-run (${e.message})`);
   }
+  if (!m || typeof m !== 'object' || !Array.isArray(m.files) || !m.files.every(f => typeof f === 'string')) {
+    throw new Error(`Could not parse ${p}: expected "files" to be a list of paths. Fix or move it, then re-run`);
+  }
+  return m;
 }
 
 function writeManifest(targetDir, manifest) {
@@ -389,13 +420,34 @@ function manifestRoots(targetDir, runtime, isGlobal) {
   return runtime === 'codex' ? [targetDir, path.resolve(getCodexSkillsDir(isGlobal))] : [targetDir];
 }
 
+// The only paths (relative to the runtime dir) GSP ever writes. settings.json and the manifest never match.
+const OWNED_PATH = /^(?:(?:skills|agents|templates)(?:\/.*)?|VERSION|hooks|hooks\/(?:gsp-[^/]+|statusline-dispatcher\.js))$/;
+
+/** The root an absolute path belongs to if GSP may own it, else null. roots = [targetDir, codexSkillsDir?]. */
+function ownedRoot(roots, p) {
+  const [base, codexSkills] = roots;
+  if (codexSkills && p.startsWith(codexSkills + path.sep)) return codexSkills;
+  return OWNED_PATH.test(path.relative(base, p).split(path.sep).join('/')) ? base : null;
+}
+
 /** Delete manifest entries. Dirs go only when empty, so user files placed inside them survive. */
 function removeManifestEntries(targetDir, files, roots) {
   const abs = files.map(f => path.resolve(targetDir, f))
-    .filter(p => roots.some(r => p.startsWith(r + path.sep)))
     .sort((a, b) => b.length - a.length); // children before parents
   let count = 0;
   for (const p of abs) {
+    const root = ownedRoot(roots, p);
+    let inside = false;
+    if (root) {
+      // Resolve symlinks in the parent chain: an entry must not reach outside its root through one
+      let dir, realRoot;
+      try { dir = fs.realpathSync(path.dirname(p)); realRoot = fs.realpathSync(root); } catch { continue; } // parent gone: nothing to delete
+      inside = dir === realRoot || dir.startsWith(realRoot + path.sep);
+    }
+    if (!inside) {
+      console.log(`  ${c.warning}!${c.reset} Skipped manifest entry ${p.replace(os.homedir(), '~')}: not a path GSP installs`);
+      continue;
+    }
     try {
       if (fs.lstatSync(p).isDirectory()) fs.rmdirSync(p); else fs.unlinkSync(p);
       count++;
@@ -1491,9 +1543,12 @@ function install(isGlobal, runtime = 'claude') {
   if (previous.manifest && previous.manifest.previousStatusLine !== undefined) {
     manifest.previousStatusLine = previous.manifest.previousStatusLine;
   }
+  previousFiles = new Set(((previous.manifest && previous.manifest.files) || []).map(f => path.resolve(targetDir, f)));
   created = new Set();
+  const roots = manifestRoots(targetDir, runtime, isGlobal);
   const saveManifest = () => {
-    manifest.files = [...created].map(p => path.relative(targetDir, p).replace(/\\/g, '/')).sort();
+    // Record only paths uninstall may delete (drops parent dirs like the target itself)
+    manifest.files = [...created].filter(p => ownedRoot(roots, p)).map(p => path.relative(targetDir, p).replace(/\\/g, '/')).sort();
     created = null;
     hookScriptsPrefix = null;
     writeManifest(targetDir, manifest);
@@ -1507,7 +1562,10 @@ function install(isGlobal, runtime = 'claude') {
     return { settingsPath, settings, statuslineCommand, runtime, manifest };
   }
 
-  hookScriptsPrefix = `${path.join(targetDir, 'hooks').replace(/\\/g, '/')}/`;
+  // Local Claude: ${CLAUDE_PROJECT_DIR} (set by Claude Code for hooks) keeps a committed .claude/ working for teammates
+  hookScriptsPrefix = !isGlobal && runtime === 'claude'
+    ? '${CLAUDE_PROJECT_DIR}/.claude/hooks/'
+    : `${path.join(targetDir, 'hooks').replace(/\\/g, '/')}/`;
 
   const failures = [];
 
@@ -1625,9 +1683,8 @@ function install(isGlobal, runtime = 'claude') {
   const hooksDest = path.join(targetDir, 'hooks');
   mkdirp(hooksDest);
   for (const script of HOOK_SCRIPTS) {
-    const dest = path.join(hooksDest, script);
-    copyOut(path.join(src, 'scripts', script), dest);
-    fs.chmodSync(dest, 0o755);
+    const dest = path.join(hooksDest, `gsp-${script}`);
+    if (copyOut(path.join(src, 'scripts', script), dest)) fs.chmodSync(dest, 0o755);
   }
   console.log(`  ${c.success}✓${c.reset} Installed ${HOOK_SCRIPTS.length} hook scripts`);
 
@@ -1706,7 +1763,6 @@ function uninstall(isGlobal, runtime = 'claude') {
   const { manifest, removed } = removePreviousInstall(targetDir, runtime, isGlobal);
   let removedCount = removed;
   if (removed > 0) console.log(`  ${c.success}✓${c.reset} Removed ${removed} GSP files and dirs`);
-  try { fs.unlinkSync(path.join(targetDir, MANIFEST_FILE)); } catch {}
 
   // Remove legacy commands (from previous installs)
   // shortcut: GSP-named commands/gsp dir and gsp-*.md command files from pre-skills versions keep the prefix rule
@@ -1749,6 +1805,9 @@ function uninstall(isGlobal, runtime = 'claude') {
     removedCount++;
     console.log(`  ${c.success}✓${c.reset} ${previousStatusLine ? 'Restored your previous statusline' : 'Removed GSP statusline from settings'}`);
   }
+
+  // Last: if restoring settings failed above, the manifest stays so a re-run can finish the job
+  try { fs.unlinkSync(path.join(targetDir, MANIFEST_FILE)); } catch {}
 
   if (removedCount === 0) {
     console.log(`  ${yellow}!${reset} No GSP files found to remove.`);
@@ -1902,11 +1961,19 @@ function promptLocation(runtimes) {
   });
 }
 
-function installAllRuntimes(runtimes, isGlobal, isInteractive) {
-  // Fail before touching any runtime if a settings file can't be parsed
+// Fail before touching any runtime if a settings file or manifest can't be read
+function preflight(runtimes, isGlobal) {
   try {
-    for (const runtime of runtimes) readRuntimeSettings(getTargetDir(runtime, isGlobal), runtime);
+    for (const runtime of runtimes) {
+      const targetDir = getTargetDir(runtime, isGlobal);
+      readRuntimeSettings(targetDir, runtime);
+      readManifest(targetDir);
+    }
   } catch (e) { fatal(e); }
+}
+
+function installAllRuntimes(runtimes, isGlobal, isInteractive) {
+  preflight(runtimes, isGlobal);
 
   const results = [];
   for (const runtime of runtimes) {
@@ -1936,6 +2003,8 @@ function installAllRuntimes(runtimes, isGlobal, isInteractive) {
 // ──────────────────────────────────────────────────────
 
 if (require.main === module) {
+  // Any failure mid install/uninstall (incl. readline callbacks) ends with a clean message and exit 1
+  process.on('uncaughtException', fatal);
   if (hasGlobal && hasLocal) {
     console.error(`  ${yellow}Cannot specify both --global and --local${reset}`);
     process.exit(1);
@@ -1948,9 +2017,7 @@ if (require.main === module) {
       process.exit(1);
     }
     const runtimes = selectedRuntimes.length > 0 ? selectedRuntimes : ['claude'];
-    try {
-      for (const runtime of runtimes) readRuntimeSettings(getTargetDir(runtime, hasGlobal), runtime);
-    } catch (e) { fatal(e); }
+    preflight(runtimes, hasGlobal);
     for (const runtime of runtimes) {
       uninstall(hasGlobal, runtime);
     }
