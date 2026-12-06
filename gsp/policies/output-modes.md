@@ -4,7 +4,7 @@ Single source of truth for **project-pipeline** output adaptation. Pipeline skil
 
 **Scope:** This policy applies to the **project pipeline only** — `gsp-project-brief`, `gsp-project-research`, `gsp-project-design`, `gsp-project-critique`, `gsp-project-build`, `gsp-project-review`. The **brand pipeline always runs at full fidelity** (brand outputs are reused across many projects; the brand is the foundation, not the variable).
 
-**Read by:** project-pipeline skills, project-pipeline agent methodologies, `scripts/check-artifact-size.sh` (SubagentStop hook).
+**Read by:** project-pipeline skills, project-pipeline agent methodologies, `scripts/check-artifact-size.sh` (SubagentStop hook, repo/opt-in only).
 
 ---
 
@@ -136,14 +136,14 @@ The project config carries several orthogonal scope axes already. `project_size`
 
 Prompt-level guidance alone is unreliable — agents have historically padded chunks despite "skip if irrelevant" guidance (per #211 issue body).
 
-Therefore: a **`SubagentStop` hook** (`scripts/check-artifact-size.sh`) runs after each project-pipeline agent completes. The hook:
+Therefore each project-pipeline agent runs a **self-check** before finishing:
 
 1. Reads `project_size` from `.design/projects/{slug}/config.json` (or fallback to `preferences.project_size` in the parent config)
 2. Counts files emitted in the relevant phase directory
 3. Compares against the mode's budget (see per-phase table above)
-4. If over budget: blocks completion, requires the agent to consolidate
+4. If over budget: consolidates before completing
 
-The hook is the only reliable enforcement layer. Skill body + agent methodology + this policy provide the contract; the hook enforces it.
+In this repo (or when a user opts in), the `SubagentStop` hook in `gsp/hooks/hooks.json` (`scripts/check-artifact-size.sh`) also checks this. The installer does not install it, so for users the self-check is the only enforcement.
 
 ---
 
