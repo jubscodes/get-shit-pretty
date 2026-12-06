@@ -302,15 +302,43 @@ function getRuntimeLabel(runtime) {
   return 'Claude Code';
 }
 
+// Throws instead of returning {}: a later write would otherwise wipe the user's permissions and hooks.
 function readSettings(settingsPath) {
-  if (fs.existsSync(settingsPath)) {
-    try { return JSON.parse(fs.readFileSync(settingsPath, 'utf8')); } catch (e) { return {}; }
+  if (!fs.existsSync(settingsPath)) return {};
+  const raw = fs.readFileSync(settingsPath, 'utf8');
+  if (!raw.trim()) return {};
+  let parsed;
+  try { parsed = JSON.parse(raw); } catch (e) {
+    throw new Error(`Could not parse ${settingsPath}: fix or move it, then re-run (${e.message})`);
   }
-  return {};
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error(`Could not parse ${settingsPath}: expected a JSON object. Fix or move it, then re-run`);
+  }
+  return parsed;
 }
 
+const backedUpSettings = new Set();
+
+// Backs up the original once per run, then writes atomically (temp file + rename).
 function writeSettings(settingsPath, settings) {
-  fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + '\n');
+  const exists = fs.existsSync(settingsPath);
+  const real = exists ? fs.realpathSync(settingsPath) : settingsPath; // write through a dotfiles symlink, don't replace it
+  if (exists && !backedUpSettings.has(real)) {
+    fs.copyFileSync(real, `${settingsPath}.gsp-bak`);
+    backedUpSettings.add(real);
+  }
+  const tmp = `${real}.gsp-tmp-${process.pid}`;
+  fs.writeFileSync(tmp, JSON.stringify(settings, null, 2) + '\n', { mode: exists ? fs.statSync(real).mode : 0o644 });
+  fs.renameSync(tmp, real);
+}
+
+function getTargetDir(runtime, isGlobal) {
+  return path.resolve(isGlobal ? getGlobalDir(runtime, explicitConfigDir) : path.join(process.cwd(), getDirName(runtime)));
+}
+
+function fatal(e) {
+  console.error(`\n  ${c.error}${e.message}${reset}\n`);
+  process.exit(1);
 }
 
 // ──────────────────────────────────────────────────────
@@ -1328,9 +1356,7 @@ function install(isGlobal, runtime = 'claude') {
     process.exit(1);
   }
 
-  const targetDir = isGlobal
-    ? getGlobalDir(runtime, explicitConfigDir)
-    : path.join(process.cwd(), dirName);
+  const targetDir = getTargetDir(runtime, isGlobal);
 
   const locationLabel = isGlobal
     ? targetDir.replace(os.homedir(), '~')
@@ -1529,9 +1555,7 @@ function uninstall(isGlobal, runtime = 'claude') {
   const isCodex = runtime === 'codex';
   const dirName = getDirName(runtime);
 
-  const targetDir = isGlobal
-    ? getGlobalDir(runtime, explicitConfigDir)
-    : path.join(process.cwd(), dirName);
+  const targetDir = getTargetDir(runtime, isGlobal);
 
   const locationLabel = isGlobal
     ? targetDir.replace(os.homedir(), '~')
@@ -1845,6 +1869,11 @@ function promptLocation(runtimes) {
 }
 
 function installAllRuntimes(runtimes, isGlobal, isInteractive) {
+  // Fail before touching any runtime if a settings file can't be parsed
+  try {
+    for (const runtime of runtimes) readSettings(path.join(getTargetDir(runtime, isGlobal), 'settings.json'));
+  } catch (e) { fatal(e); }
+
   const results = [];
   for (const runtime of runtimes) {
     results.push(install(isGlobal, runtime));
@@ -1885,6 +1914,9 @@ if (require.main === module) {
       process.exit(1);
     }
     const runtimes = selectedRuntimes.length > 0 ? selectedRuntimes : ['claude'];
+    try {
+      for (const runtime of runtimes) readSettings(path.join(getTargetDir(runtime, hasGlobal), 'settings.json'));
+    } catch (e) { fatal(e); }
     for (const runtime of runtimes) {
       uninstall(hasGlobal, runtime);
     }
