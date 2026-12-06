@@ -20,6 +20,7 @@ All notable changes to get-shit-pretty are documented here.
 
 ### Hardening
 - **PreToolUse runtime-dir guard wired into `gsp/hooks/hooks.json`** — the `check-runtime-edit.sh` block was previously template-only. Now lives in the canonical hook contract and covers `Edit|Write|MultiEdit` (was `Edit|Write`). Edits to `.claude/`, `.opencode/`, `.gemini/`, `.codex/`, `.agents/` runtime dirs now hook-blocked, not just prose ([#230](https://github.com/jubscodes/get-shit-pretty/pull/230))
+- **Supply-chain hygiene** — npm releases now publish from GitHub Actions (`publish.yml`) with trusted publishing (OIDC) and provenance, behind a maintainer-approved `npm-publish` environment; no npm token exists. Adds `SECURITY.md` (private vulnerability reporting) and Dependabot for actions and npm
 - **Harness enforcement gaps closed (w4)** — 7 gaps surfaced by the harness audit, plus shellcheck cleanup across `dev/scripts/` ([#224](https://github.com/jubscodes/get-shit-pretty/pull/224))
 
 ## [0.10.1] — 2026-06-05

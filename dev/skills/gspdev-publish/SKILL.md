@@ -1,6 +1,6 @@
 ---
 name: gspdev-publish
-description: Publish a new GSP version — bump versions, changelog, audit, tag, release, prompt npm publish
+description: Publish a new GSP version — bump versions, changelog, audit, tag, release (triggers npm publish via CI)
 allowed-tools:
   - Read
   - Write
@@ -12,7 +12,7 @@ allowed-tools:
 argument-hint: "<version> e.g. 0.5.2"
 ---
 <context>
-Dev tool for publishing a new GSP release. Orchestrates the full publish pipeline: version bump, changelog promotion, audit suite, changelog site entry, git commit, GitHub release with tag, close milestone issues, and prompt the user to run `npm publish`.
+Dev tool for publishing a new GSP release. Orchestrates the full publish pipeline: version bump, changelog promotion, audit suite, changelog site entry, git commit, GitHub release with tag, close milestone issues. Publishing the GitHub release triggers `.github/workflows/publish.yml`, which publishes to npm with trusted publishing (OIDC) and provenance once the maintainer approves the `npm-publish` environment deployment.
 
 Repository: jubscodes/get-shit-pretty
 
@@ -20,7 +20,7 @@ Version is tracked in two files that must agree:
 - `VERSION` — single version string (no `v` prefix)
 - `package.json` → `"version"`
 
-GitHub releases use `v`-prefixed tags (e.g., `v0.5.2`).
+GitHub releases use `v`-prefixed tags (e.g., `v0.5.2`). `publish.yml` fails if the tag is not `v` + the `package.json` version.
 </context>
 
 <objective>
@@ -29,7 +29,7 @@ Publish a new version of GSP with all checks passing and all artifacts updated.
 
 <rules>
 - Always use `AskUserQuestion` for user interaction — never prompt via plain text
-- Never run `npm publish` directly — prompt the user to run it themselves
+- Never run `npm publish` directly, and never tell the user to run it from their laptop — npm releases only go out through `publish.yml`
 - Never create a GitHub release without user confirmation
 - Abort on any audit failure — don't ship broken code
 - The version argument is required — ask if not provided
@@ -173,7 +173,7 @@ Fetch the milestone for this version (if one exists) to use as release context:
 gh api repos/jubscodes/get-shit-pretty/milestones --jq '.[] | select(.title | test("{version}")) | {title, number, description}'
 ```
 
-Create the GitHub release using the changelog section as the body:
+Create the GitHub release using the changelog section as the body. Publishing it starts the npm publish workflow, so the merged release commit must already be on `main`:
 
 ```bash
 gh release create v{version} --title "v{version} — {milestone title or summary}" --notes "{changelog section}"
@@ -200,7 +200,9 @@ Then close the milestone:
 gh api repos/jubscodes/get-shit-pretty/milestones/{milestone_number} -X PATCH -f state=closed
 ```
 
-## Step 10: Prompt npm publish
+## Step 10: Approve the npm publish
+
+Creating the release in Step 8 triggered `.github/workflows/publish.yml`. It waits on the `npm-publish` environment.
 
 Show the final checklist:
 
@@ -217,19 +219,20 @@ Show the final checklist:
 
 ─── npm publish ────────────────────────
 
-  Run this command to publish to npm:
-
-    npm publish
-
-  Verify on npmjs.com/package/get-shit-pretty
+  Approve the "npm-publish" deployment:
+    github.com/jubscodes/get-shit-pretty/actions/workflows/publish.yml
 ```
 
-Use `AskUserQuestion`: "Ready to publish? Run `npm publish` when you're ready. I'll wait."
+Use `AskUserQuestion`: "Approve the `npm-publish` deployment in GitHub Actions. Tell me when the workflow has finished."
 
-After the user confirms they've published, optionally verify:
+Then check the run and verify the published version and its provenance:
 
 ```bash
-npm view get-shit-pretty version
+gh run list --workflow publish.yml --limit 1
+npm view get-shit-pretty@{version} version
+npm view get-shit-pretty@{version} dist.attestations
 ```
+
+`dist.attestations` must be present. If the run failed (tag mismatch, audit failure, OIDC error), show the failing step's log with `gh run view --log-failed`. Do not fall back to a manual `npm publish`.
 
 </process>
