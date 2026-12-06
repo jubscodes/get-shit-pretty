@@ -1,6 +1,6 @@
 # Stack init — Next.js + shadcn
 
-Loaded on demand by `gsp-scaffold/SKILL.md` Step 3 when `tech_stack` is Next.js + shadcn. All shell commands run in `APP_PATH` (`cd {APP_PATH} && ...`). Only create what's missing — check before overwriting.
+Loaded on demand by `gsp-scaffold/SKILL.md` Step 3 when `tech_stack` is Next.js + shadcn. All shell commands run in `APP_PATH` (`cd '{APP_PATH}' && ...`). Only create what's missing — check before overwriting.
 
 ## Greenfield
 

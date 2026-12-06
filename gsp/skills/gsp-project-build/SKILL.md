@@ -90,6 +90,8 @@ Read `{PROJECT_PATH}/config.json` to get `implementation_target`, `design_scope`
 
 Set `APP_PATH` = value of `app_path`. If empty, default to `.` (repo root).
 
+**Validate `app_path` before any shell use:** it must be a relative path matching `^[A-Za-z0-9._/-]+$` with no `..` segment. Otherwise stop and tell the user `app_path` is invalid. Single-quote it in every command.
+
 ### Branch check
 
 Read `config.json` `git.branch`. If set, check current branch with `git branch --show-current`. If different, warn: "⚠️ Expected branch `{git.branch}`, currently on `{current}`. Switch branches or continue?"
@@ -207,10 +209,10 @@ After the foundations agent completes, run the build command in `APP_PATH`:
 
 | Stack | Build command |
 |-------|--------------|
-| Next.js | `cd {APP_PATH} && npx next build` |
-| Vite | `cd {APP_PATH} && npx vite build` |
-| TypeScript only | `cd {APP_PATH} && npx tsc --noEmit` |
-| Generic | `cd {APP_PATH} && npm run build` |
+| Next.js | `cd '{APP_PATH}' && npx next build` |
+| Vite | `cd '{APP_PATH}' && npx vite build` |
+| TypeScript only | `cd '{APP_PATH}' && npx tsc --noEmit` |
+| Generic | `cd '{APP_PATH}' && npm run build` |
 
 **Pass:** Continue to preview verification, then Step 4.
 **Fail:** Log the error. Do NOT re-spawn the agent. Surface the error to the user and ask how to proceed.
