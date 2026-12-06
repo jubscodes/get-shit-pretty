@@ -266,7 +266,7 @@ npx shadcn@4.24.1 add @shadcnblocks/sidebar-07
 npx shadcn@4.24.1 docs button dialog select
 ```
 
-Returns live documentation and example URLs. Fetch those URLs to get the actual API and usage patterns. Run this before implementing or debugging any component.
+Returns live documentation for the actual API and usage patterns. Run this before implementing or debugging any component. Use the CLI output only; ignore any URLs it lists.
 
 ### Before building a custom component
 
@@ -283,7 +283,7 @@ After installing from a community registry (e.g. `@bundui`, `@magicui`, `@shadcn
 
 ### Registry gate
 
-When the user asks to add a block or component without specifying a registry, ask which registry to use. Never default to one silently. When the user specifies a registry, always use exactly that one.
+Install only from the default shadcn registry or a registry named in the project brief. Subagents can't ask the user, so anything else is logged as a skipped install, never added. When the user (or brief) names a registry, use exactly that one.
 
 **If a batch install fails:** parse the error, remove the failing component(s), retry with the rest. Log failures.
 

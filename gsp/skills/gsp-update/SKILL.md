@@ -54,6 +54,8 @@ npm view get-shit-pretty version
 
 If the command fails, tell the user the version check failed (they may be offline or npm is unavailable) and stop.
 
+Set `{latest}` to the output. It must match `^[0-9]+\.[0-9]+\.[0-9]+$`; otherwise stop and show it to the user. Every later step uses this exact version, never the `latest` dist-tag.
+
 ## Step 3 — Compare versions
 
 If installed version >= latest version:
@@ -70,7 +72,7 @@ Update available: v{installed} → v{latest}
 
 Fetch the changelog:
 ```bash
-curl -sf https://raw.githubusercontent.com/jubscodes/get-shit-pretty/main/CHANGELOG.md
+curl -sf https://raw.githubusercontent.com/jubscodes/get-shit-pretty/v{latest}/CHANGELOG.md
 ```
 
 If the fetch succeeds, extract and display the section(s) between the installed and latest versions. If it fails, skip — changelog display is optional.
@@ -104,15 +106,15 @@ Build the installer command based on what was detected in Step 1:
 **Scope flag:** `--local` if local install was detected, `--global` if global.
 
 ```bash
-pnpm dlx get-shit-pretty@latest {runtime-flag} {scope-flag}
-# or: bunx get-shit-pretty@latest {runtime-flag} {scope-flag}
+pnpm dlx get-shit-pretty@{latest} {runtime-flag} {scope-flag}
+# or: bunx get-shit-pretty@{latest} {runtime-flag} {scope-flag}
 ```
 
 Examples:
-- Local Claude: `pnpm dlx get-shit-pretty@latest --claude --local`
-- Global Claude: `pnpm dlx get-shit-pretty@latest --claude --global`
-- Global OpenCode: `pnpm dlx get-shit-pretty@latest --opencode --global`
-- Multiple runtimes: `pnpm dlx get-shit-pretty@latest --all --global`
+- Local Claude: `pnpm dlx get-shit-pretty@{latest} --claude --local`
+- Global Claude: `pnpm dlx get-shit-pretty@{latest} --claude --global`
+- Global OpenCode: `pnpm dlx get-shit-pretty@{latest} --opencode --global`
+- Multiple runtimes: `pnpm dlx get-shit-pretty@{latest} --all --global`
 
 Show the output to the user.
 
