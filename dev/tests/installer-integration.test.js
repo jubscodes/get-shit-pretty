@@ -126,8 +126,7 @@ describe('Clean install — OpenCode', () => {
     assert.equal(count, 1);
 
     const content = fs.readFileSync(path.join(tmpDir, 'gsp-test-skill', 'SKILL.md'), 'utf8');
-    assert.ok(content.includes('${SKILL_DIR}'), 'CLAUDE_SKILL_DIR → SKILL_DIR');
-    assert.ok(!content.includes('${CLAUDE_SKILL_DIR}'), 'no CLAUDE_SKILL_DIR');
+    assert.ok(!content.includes('SKILL_DIR}'), 'CLAUDE_SKILL_DIR → relative path, no ${SKILL_DIR}');
     assert.ok(content.includes('/gsp-build'), '/gsp: → /gsp-');
     assert.ok(!content.includes('/gsp:build'), 'no /gsp:');
     assert.ok(content.includes('~/.config/opencode/'), 'opencode path');
@@ -399,6 +398,7 @@ describe('Agents — OpenCode', () => {
     assert.ok(content.includes('/gsp-build'), '/gsp: → /gsp-');
     assert.ok(content.includes('Delegate to'), 'Spawn → Delegate');
     assert.ok(content.includes('subagent_type="general"'), 'general-purpose → general');
+    assert.match(content, /^mode: subagent$/m, 'spawnable: OpenCode defaults mode-less agents to primary');
   });
 });
 
@@ -799,7 +799,7 @@ describe('Install safety — statusLine and hook scripts', () => {
     const r = runLocal(project, '--claude');
     assert.equal(r.status, 0, r.stderr);
     const content = fs.readFileSync(path.join(project, '.claude', 'agents', 'gsp-polisher.md'), 'utf8');
-    assert.ok(content.includes('command: "${CLAUDE_PROJECT_DIR}/.claude/hooks/gsp-lint-check.sh"'), 'portable hook path');
+    assert.ok(content.includes(`command: '"\${CLAUDE_PROJECT_DIR}"/.claude/hooks/gsp-lint-check.sh'`), 'portable, quoted hook path');
     assert.ok(!content.includes(project), 'no absolute project path baked in');
     assert.ok(fs.existsSync(path.join(project, '.claude', 'hooks', 'gsp-lint-check.sh')), 'hook script installed');
   });
@@ -811,14 +811,131 @@ describe('Install safety — statusLine and hook scripts', () => {
     for (const agent of ['gsp-polisher.md', 'gsp-project-builder.md']) {
       const content = fs.readFileSync(path.join(target, 'agents', agent), 'utf8');
       assert.ok(!content.includes('${CLAUDE_PROJECT_ROOT}'), `${agent} has no repo placeholder`);
-      const hookPath = content.match(/command: "([^"]+gsp-lint-check\.sh)"/)[1];
+      const hookPath = content.match(/command: '"([^"]+gsp-lint-check\.sh)"'/)[1]; // quoted for paths with spaces
       assert.ok(path.isAbsolute(hookPath), `${agent} hook path is absolute`);
       assert.ok(fs.existsSync(hookPath), `${agent} hook script exists`);
       assert.ok(fs.statSync(hookPath).mode & 0o111, `${agent} hook script is executable`);
     }
-    const methodology = fs.readFileSync(path.join(target, 'skills', 'gsp-polish', 'methodology', 'gsp-polisher.md'), 'utf8');
-    assert.ok(methodology.includes(`bash ${target}/hooks/gsp-polish-safety-wrap.sh`), 'methodology points at installed wrapper');
-    assert.ok(fs.existsSync(path.join(target, 'hooks', 'gsp-polish-safety-wrap.sh')));
-    assert.ok(manifest.files.includes('hooks/gsp-lint-check.sh') && manifest.files.includes('hooks/gsp-polish-safety-wrap.sh'), 'scripts in manifest');
+    assert.ok(manifest.files.includes('hooks/gsp-lint-check.sh'), 'hook script in manifest');
+  });
+});
+
+// ═══════════════════════════════════════════════════════════
+// RUNTIME DRIFT
+//    No unresolvable variables ship, polish's wrapper ships in the skill,
+//    and overlapping runtimes are warned about.
+// ═══════════════════════════════════════════════════════════
+
+function walkFiles(dir) {
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>
+    e.isDirectory() ? walkFiles(path.join(dir, e.name)) : [path.join(dir, e.name)]);
+}
+
+describe('Runtime drift — installed content', () => {
+  beforeEach(() => { tmpDir = makeTmp(); });
+  afterEach(() => { cleanup(tmpDir); });
+
+  it('no installed file keeps a variable its runtime cannot resolve', () => {
+    const roots = { claude: [], opencode: [], gemini: [], codex: [path.join(tmpDir, 'home', '.agents', 'skills')] };
+    for (const runtime of Object.keys(roots)) {
+      const target = path.join(tmpDir, runtime);
+      roots[runtime].push(target);
+      const r = runInstaller(target, `--${runtime}`);
+      assert.equal(r.status, 0, `${runtime}: ${r.stderr}`);
+    }
+    for (const [runtime, dirs] of Object.entries(roots)) {
+      const banned = runtime === 'claude' ? /CLAUDE_PROJECT_ROOT/ : /CLAUDE_PROJECT_ROOT|CLAUDE_SKILL_DIR|\$\{SKILL_DIR\}/;
+      const files = dirs.flatMap(walkFiles).filter(f => /\.(md|json|ya?ml|toml)$/.test(f));
+      assert.ok(files.length > 10, `${runtime}: scanned installed files`);
+      const bad = files.filter(f => banned.test(fs.readFileSync(f, 'utf8')));
+      assert.deepEqual(bad, [], `${runtime}: raw variables left`);
+    }
+  });
+
+  it('polish ships its safety wrap in the skill for every runtime, not in hooks/', () => {
+    const skillDirs = {
+      claude: path.join(tmpDir, 'claude', 'skills'),
+      opencode: path.join(tmpDir, 'opencode', 'skills'),
+      gemini: path.join(tmpDir, 'gemini', 'skills'),
+      codex: path.join(tmpDir, 'home', '.agents', 'skills'),
+    };
+    for (const [runtime, skills] of Object.entries(skillDirs)) {
+      assert.equal(runInstaller(path.join(tmpDir, runtime), `--${runtime}`).status, 0, runtime);
+      assert.ok(fs.existsSync(path.join(skills, 'gsp-polish', 'bin', 'polish-safety-wrap.sh')), `${runtime}: bin/ shipped`);
+      assert.ok(!fs.existsSync(path.join(tmpDir, runtime, 'hooks', 'gsp-polish-safety-wrap.sh')), `${runtime}: not in hooks/`);
+    }
+    const skill = fs.readFileSync(path.join(skillDirs.claude, 'gsp-polish', 'SKILL.md'), 'utf8');
+    assert.ok(skill.includes('${CLAUDE_SKILL_DIR}/bin/polish-safety-wrap.sh'), 'Claude skill resolves the wrapper');
+    assert.ok(skill.includes('methodology/gsp-polisher.md'), 'Claude skill passes the methodology');
+  });
+
+  it('Gemini agents map Grep to grep_search', () => {
+    const target = path.join(tmpDir, 'gemini');
+    assert.equal(runInstaller(target, '--gemini').status, 0);
+    const content = fs.readFileSync(path.join(target, 'agents', 'gsp-polisher.md'), 'utf8');
+    assert.ok(content.includes('grep_search'), 'grep_search');
+    assert.ok(!content.includes('search_file_content'), 'old tool name gone');
+  });
+
+  it('OpenCode agents install as subagents', () => {
+    const target = path.join(tmpDir, 'opencode');
+    assert.equal(runInstaller(target, '--opencode').status, 0);
+    for (const f of fs.readdirSync(path.join(target, 'agents')).filter(f => f.startsWith('gsp-'))) {
+      assert.match(fs.readFileSync(path.join(target, 'agents', f), 'utf8'), /^mode: subagent$/m, f);
+    }
+  });
+});
+
+describe('Agents — only gsp-* agents ship', () => {
+  beforeEach(() => { tmpDir = makeTmp(); });
+  afterEach(() => { cleanup(tmpDir); });
+
+  it('no runtime installs agents/CLAUDE.md, and a user CLAUDE.md there survives reinstall and uninstall', () => {
+    for (const runtime of ['claude', 'opencode', 'gemini']) {
+      const target = path.join(tmpDir, runtime);
+      assert.equal(runInstaller(target, `--${runtime}`).status, 0, runtime);
+      assert.ok(!fs.existsSync(path.join(target, 'agents', 'CLAUDE.md')), `${runtime}: no CLAUDE.md in agents/`);
+      const manifest = JSON.parse(fs.readFileSync(path.join(target, 'gsp-manifest.json'), 'utf8'));
+      assert.ok(!manifest.files.includes('agents/CLAUDE.md'), `${runtime}: not in manifest`);
+      fs.writeFileSync(path.join(target, 'agents', 'CLAUDE.md'), 'mine');
+      assert.equal(runInstaller(target, `--${runtime}`).status, 0, `${runtime} reinstall`);
+      assert.equal(runInstaller(target, `--${runtime}`, '--uninstall').status, 0, `${runtime} uninstall`);
+      assert.equal(fs.readFileSync(path.join(target, 'agents', 'CLAUDE.md'), 'utf8'), 'mine', `${runtime}: user file kept`);
+    }
+  });
+
+  it('legacy (pre-manifest) cleanup keeps a user agents/CLAUDE.md', () => {
+    const target = path.join(tmpDir, 'claude');
+    fs.mkdirSync(path.join(target, 'agents'), { recursive: true });
+    fs.writeFileSync(path.join(target, 'VERSION'), '0.10.1');
+    fs.writeFileSync(path.join(target, 'agents', 'CLAUDE.md'), 'mine');
+    fs.writeFileSync(path.join(target, 'agents', 'gsp-polisher.md'), 'old gsp agent');
+    assert.equal(runInstaller(target).status, 0);
+    assert.equal(fs.readFileSync(path.join(target, 'agents', 'CLAUDE.md'), 'utf8'), 'mine');
+    assert.notEqual(fs.readFileSync(path.join(target, 'agents', 'gsp-polisher.md'), 'utf8'), 'old gsp agent', 'GSP agent replaced');
+  });
+});
+
+describe('Runtime overlap warning', () => {
+  beforeEach(() => { tmpDir = makeTmp(); });
+  afterEach(() => { cleanup(tmpDir); });
+
+  it('warns once when Gemini and Codex install in the same run', () => {
+    const r = runInstaller(path.join(tmpDir, 'both'), '--gemini', '--codex');
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.split('read each other').length - 1, 1, 'one warning');
+    assert.match(r.stdout, /Gemini also loads \.agents\/skills/);
+  });
+
+  it('warns when OpenCode joins an existing local Claude install, and not for Claude alone', () => {
+    const project = path.join(tmpDir, 'project');
+    fs.mkdirSync(project);
+    const first = runLocal(project, '--claude');
+    assert.equal(first.status, 0, first.stderr);
+    assert.doesNotMatch(first.stdout, /read each other/);
+    const r = runLocal(project, '--opencode');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /OpenCode also scans \.claude\/skills/);
   });
 });
