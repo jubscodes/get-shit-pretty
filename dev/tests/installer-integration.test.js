@@ -11,6 +11,7 @@ const {
   copyClaudeSkills,
   copyAgents,
   copyWithPathReplacement,
+  cleanStaleGspDirs,
 } = require('../../bin/install.js');
 
 const FIXTURES = path.join(__dirname, 'fixtures', 'source');
@@ -210,6 +211,7 @@ describe('Upgrade — Claude (stale dirs)', () => {
     fs.mkdirSync(staleGsp, { recursive: true });
     fs.writeFileSync(path.join(staleGsp, 'SKILL.md'), 'stale');
 
+    cleanStaleGspDirs(skillsDir); // legacy (pre-manifest) migration fallback
     copyClaudeSkills(path.join(FIXTURES, 'skills'), skillsDir, './.claude/');
 
     assert.ok(!fs.existsSync(staleGsp), 'legacy gsp- dir removed');
@@ -263,6 +265,7 @@ describe('Upgrade — Claude (stale dirs)', () => {
     assert.ok(fs.lstatSync(path.join(skillsDir, 'gsp-old-symlink')).isSymbolicLink());
     assert.ok(!fs.existsSync(path.join(skillsDir, 'gsp-old-symlink')));
 
+    cleanStaleGspDirs(skillsDir); // legacy (pre-manifest) migration fallback
     copyClaudeSkills(path.join(FIXTURES, 'skills'), skillsDir, './.claude/');
 
     // Broken symlink should be gone
@@ -284,6 +287,7 @@ describe('Upgrade — OpenCode (stale dirs)', () => {
     fs.mkdirSync(staleDir, { recursive: true });
     fs.writeFileSync(path.join(staleDir, 'SKILL.md'), 'stale');
 
+    cleanStaleGspDirs(tmpDir); // legacy (pre-manifest) migration fallback
     copyOpencodeSkills(path.join(FIXTURES, 'skills'), tmpDir, '~/.config/opencode/');
 
     assert.ok(!fs.existsSync(staleDir), 'stale dir removed');
@@ -303,6 +307,7 @@ describe('Upgrade — Gemini (stale dirs)', () => {
     fs.mkdirSync(staleDir, { recursive: true });
     fs.writeFileSync(path.join(staleDir, 'SKILL.md'), 'stale');
 
+    cleanStaleGspDirs(tmpDir); // legacy (pre-manifest) migration fallback
     copyGeminiSkills(path.join(FIXTURES, 'skills'), tmpDir, '~/.gemini/');
 
     assert.ok(!fs.existsSync(staleDir), 'stale dir removed');
@@ -318,6 +323,7 @@ describe('Upgrade — Codex (stale dirs)', () => {
     fs.mkdirSync(staleDir, { recursive: true });
     fs.writeFileSync(path.join(staleDir, 'SKILL.md'), 'stale');
 
+    cleanStaleGspDirs(tmpDir); // legacy (pre-manifest) migration fallback
     copyCodexSkillsFromSource(path.join(FIXTURES, 'skills'), tmpDir, '~/.codex/');
 
     assert.ok(!fs.existsSync(staleDir), 'stale dir removed');
@@ -346,15 +352,15 @@ describe('Agents — Claude', () => {
     assert.ok(content.includes('Spawn the'), 'keeps Spawn');
   });
 
-  it('cleans stale gsp- agents, preserves user agents', () => {
+  it('never deletes existing agents (removal is manifest-driven)', () => {
     const dest = path.join(tmpDir, 'agents');
     fs.mkdirSync(dest, { recursive: true });
-    fs.writeFileSync(path.join(dest, 'gsp-old-agent.md'), 'stale');
+    fs.writeFileSync(path.join(dest, 'gsp-mine.md'), 'keep');
     fs.writeFileSync(path.join(dest, 'my-custom-agent.md'), 'keep');
 
-    copyAgents(path.join(FIXTURES, 'agents'), dest, './.claude/', 'claude', { clean: true });
+    copyAgents(path.join(FIXTURES, 'agents'), dest, './.claude/', 'claude');
 
-    assert.ok(!fs.existsSync(path.join(dest, 'gsp-old-agent.md')), 'stale removed');
+    assert.ok(fs.existsSync(path.join(dest, 'gsp-mine.md')), 'user gsp- agent survives');
     assert.ok(fs.existsSync(path.join(dest, 'my-custom-agent.md')), 'user agent survives');
     assert.ok(fs.existsSync(path.join(dest, 'gsp-test-agent.md')), 'new agent installed');
   });
