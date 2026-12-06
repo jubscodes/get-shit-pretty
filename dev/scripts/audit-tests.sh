@@ -609,6 +609,9 @@ if should_run installer; then
     # gsp-brand-refine cross-skill: ${CLAUDE_SKILL_DIR}/../gsp-brand-guidelines/bin/theme-css.js
     [[ -f "$TMPINSTALL/skills/gsp-brand-refine/../gsp-brand-guidelines/bin/theme-css.js" ]] \
       || I20_MISSING+=("gsp-brand-refine cross-skill → gsp-brand-guidelines/bin/theme-css.js")
+    # gsp-polish: ${CLAUDE_SKILL_DIR}/bin/polish-safety-wrap.sh
+    [[ -f "$TMPINSTALL/skills/gsp-polish/bin/polish-safety-wrap.sh" ]] \
+      || I20_MISSING+=("gsp-polish/bin/polish-safety-wrap.sh")
     if [[ ${#I20_MISSING[@]} -eq 0 ]]; then
       pass "I20 Bin scripts ship to installed skill paths (copy mode)"
     else
@@ -1396,8 +1399,8 @@ if should_run hooks || should_run contracts || should_run all; then
       # Strip leading 'bash ' / 'node ' / 'sh ', then take first whitespace-delimited token.
       # Use awk for portable alternation (BSD sed differs from GNU sed on -E groups).
       stripped=$(echo "$cmd" | awk '{ if ($1 == "bash" || $1 == "node" || $1 == "sh") { print $2 } else { print $1 } }')
-      # Resolve placeholder ${CLAUDE_PROJECT_ROOT}/ to repo root
-      path="${stripped/\$\{CLAUDE_PROJECT_ROOT\}\//}"
+      # Resolve "${CLAUDE_PROJECT_DIR}"/ (set by Claude Code for hooks) to repo root
+      path="${stripped/\"\$\{CLAUDE_PROJECT_DIR\}\"\//}"
       # Filter for paths we own (avoid e.g. /bin/sh)
       [[ "$path" =~ ^(scripts|dev/scripts|\.claude/hooks)/ ]] || continue
       H2_CHECKED=$((H2_CHECKED + 1))

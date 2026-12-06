@@ -10,7 +10,7 @@ hooks:
     - matcher: "Edit|Write"
       hooks:
         - type: command
-          command: "${CLAUDE_PROJECT_ROOT}/scripts/lint-check.sh"
+          command: '"${CLAUDE_PROJECT_DIR}"/scripts/lint-check.sh'
 color: cyan
 ---
 

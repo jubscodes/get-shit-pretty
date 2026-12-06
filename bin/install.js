@@ -387,14 +387,14 @@ function claim(file) {
 function writeOut(file, data) { if (claim(file)) fs.writeFileSync(file, data); }
 function copyOut(src, dest) { if (!claim(dest)) return false; fs.copyFileSync(src, dest); return true; }
 
-// Agents/skills call hook scripts as ${CLAUDE_PROJECT_ROOT}/scripts/, which only exists in the GSP repo.
+// Agent hooks call scripts as "${CLAUDE_PROJECT_DIR}"/scripts/<name>, which only exists in the GSP repo.
 // Copy installs ship them as <target>/hooks/gsp-<name> (prefixed so a user's own hooks/lint-check.sh is never touched).
-const HOOK_SCRIPTS = ['lint-check.sh', 'polish-safety-wrap.sh'];
-let hookScriptsPrefix = null; // '<target>/hooks/' (or the ${CLAUDE_PROJECT_DIR} form) during a copy install
+const HOOK_SCRIPTS = ['lint-check.sh'];
+let hookScriptPath = null; // name => quoted shell path of the installed script, during a copy install
 
 function rewriteHookPaths(content) {
-  if (!hookScriptsPrefix) return content;
-  for (const s of HOOK_SCRIPTS) content = content.split(`\${CLAUDE_PROJECT_ROOT}/scripts/${s}`).join(`${hookScriptsPrefix}gsp-${s}`);
+  if (!hookScriptPath) return content;
+  for (const s of HOOK_SCRIPTS) content = content.split(`"\${CLAUDE_PROJECT_DIR}"/scripts/${s}`).join(hookScriptPath(`gsp-${s}`));
   return content;
 }
 
@@ -493,7 +493,8 @@ function removeLegacyInstall(targetDir, runtime, isGlobal) {
   for (const agentsSrc of [path.join(gspRoot, 'agents'), path.join(gspRoot, 'agents', 'custom')]) {
     if (!fs.existsSync(agentsSrc)) continue;
     for (const file of fs.readdirSync(agentsSrc)) {
-      if (!file.endsWith('.md')) continue;
+      // gsp-* only: a pre-manifest agents/CLAUDE.md can't be told apart from the user's own
+      if (!file.endsWith('.md') || (agentsSrc === path.join(gspRoot, 'agents') && !file.startsWith('gsp-'))) continue;
       try { fs.unlinkSync(path.join(targetDir, 'agents', file)); count++; } catch {}
     }
   }
@@ -546,7 +547,7 @@ const claudeToGeminiTools = {
   Edit: 'replace',
   Bash: 'run_shell_command',
   Glob: 'glob',
-  Grep: 'search_file_content',
+  Grep: 'grep_search',
   WebSearch: 'google_web_search',
   WebFetch: 'web_fetch',
   TodoWrite: 'write_todos',
@@ -740,6 +741,9 @@ function convertClaudeToOpencodeAgent(content) {
     if (!inAllowedTools && !inDisallowedTools) newLines.push(line);
   }
 
+  // OpenCode treats agents without a mode as primary, which skills can't spawn
+  newLines.push('mode: subagent');
+
   // Build tools map (OpenCode uses boolean map, not list)
   if (enabledTools.length > 0 || disabledTools.length > 0) {
     newLines.push('tools:');
@@ -784,8 +788,8 @@ function convertClaudeToOpencodeAgent(content) {
  */
 function convertClaudeSkillToOpencode(content, skillName) {
   let converted = applyOpencodeBodyReplacements(content);
-  // Replace CLAUDE_SKILL_DIR with OPENCODE_SKILL_DIR (or equivalent path)
-  converted = converted.replace(/\$\{CLAUDE_SKILL_DIR\}/g, '${SKILL_DIR}');
+  // OpenCode doesn't document a SKILL_DIR variable — use relative paths
+  converted = converted.replace(/\$\{CLAUDE_SKILL_DIR\}/g, '.');
 
   if (!converted.startsWith('---')) {
     return `---\nname: ${skillName}\ndescription: GSP skill\n---\n${converted}`;
@@ -1126,7 +1130,7 @@ function copyOpencodeSkills(srcDir, destDir, pathPrefix) {
     content = content.replace(/\.\/\.claude\//g, './.opencode/');
     content = convertClaudeSkillToOpencode(content, dir.name);
     writeOut(path.join(skillDest, 'SKILL.md'), content);
-    copySiblingFiles(path.join(srcDir, dir.name), skillDest);
+    copySiblingFiles(path.join(srcDir, dir.name), skillDest, true);
     count++;
   }
 
@@ -1158,7 +1162,7 @@ function copyCodexSkillsFromSource(srcDir, destDir, pathPrefix) {
     content = rewriteHookPaths(content);
     content = convertClaudeSkillToCodex(content, dir.name);
     writeOut(path.join(skillDest, 'SKILL.md'), content);
-    copySiblingFiles(path.join(srcDir, dir.name), skillDest);
+    copySiblingFiles(path.join(srcDir, dir.name), skillDest, true);
     count++;
   }
   return count;
@@ -1190,7 +1194,7 @@ function copyGeminiSkills(srcDir, destDir, pathPrefix) {
     content = content.replace(/\.\/\.claude\//g, './.gemini/');
     content = convertClaudeSkillToGemini(content, dir.name);
     writeOut(path.join(skillDest, 'SKILL.md'), content);
-    copySiblingFiles(path.join(srcDir, dir.name), skillDest);
+    copySiblingFiles(path.join(srcDir, dir.name), skillDest, true);
     count++;
   }
   return count;
@@ -1201,12 +1205,13 @@ function copyGeminiSkills(srcDir, destDir, pathPrefix) {
  * Returns count of gsp- agents installed.
  * runtime: 'claude' | 'opencode' | 'gemini'  (Codex skips agents entirely)
  */
-function copyAgents(srcDir, destDir, pathPrefix, runtime) {
+// gspOnly: the main agents dir also holds non-agent docs (CLAUDE.md), so only gsp-*.md ship from it
+function copyAgents(srcDir, destDir, pathPrefix, runtime, gspOnly = false) {
   mkdirp(destDir);
 
   const agentEntries = fs.readdirSync(srcDir, { withFileTypes: true });
   for (const entry of agentEntries) {
-    if (entry.isFile() && entry.name.endsWith('.md')) {
+    if (entry.isFile() && entry.name.endsWith('.md') && (!gspOnly || entry.name.startsWith('gsp-'))) {
       let content = fs.readFileSync(path.join(srcDir, entry.name), 'utf8');
       content = content.replace(/~\/\.claude\//g, pathPrefix);
       content = rewriteHookPaths(content);
@@ -1250,16 +1255,19 @@ function cleanStaleGspDirs(dir) {
 /**
  * Recursively copy sibling files in a skill directory (everything except SKILL.md).
  */
-function copySiblingFiles(srcDir, destDir) {
+// skillDirAsRelative: non-Claude runtimes have no ${CLAUDE_SKILL_DIR}, so .md bodies get the same '.' rewrite as SKILL.md
+function copySiblingFiles(srcDir, destDir, skillDirAsRelative = false) {
   for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
     if (entry.name === 'SKILL.md') continue;
     const srcPath = path.join(srcDir, entry.name);
     const destPath = path.join(destDir, entry.name);
     if (entry.isDirectory()) {
       mkdirp(destPath);
-      copySiblingFiles(srcPath, destPath);
-    } else if (hookScriptsPrefix && entry.name.endsWith('.md')) {
-      writeOut(destPath, rewriteHookPaths(fs.readFileSync(srcPath, 'utf8')));
+      copySiblingFiles(srcPath, destPath, skillDirAsRelative);
+    } else if ((hookScriptPath || skillDirAsRelative) && entry.name.endsWith('.md')) {
+      let content = rewriteHookPaths(fs.readFileSync(srcPath, 'utf8'));
+      if (skillDirAsRelative) content = content.replace(/\$\{CLAUDE_SKILL_DIR\}/g, '.');
+      writeOut(destPath, content);
     } else {
       copyOut(srcPath, destPath);
     }
@@ -1550,7 +1558,7 @@ function install(isGlobal, runtime = 'claude') {
     // Record only paths uninstall may delete (drops parent dirs like the target itself)
     manifest.files = [...created].filter(p => ownedRoot(roots, p)).map(p => path.relative(targetDir, p).replace(/\\/g, '/')).sort();
     created = null;
-    hookScriptsPrefix = null;
+    hookScriptPath = null;
     writeManifest(targetDir, manifest);
   };
 
@@ -1563,9 +1571,10 @@ function install(isGlobal, runtime = 'claude') {
   }
 
   // Local Claude: ${CLAUDE_PROJECT_DIR} (set by Claude Code for hooks) keeps a committed .claude/ working for teammates
-  hookScriptsPrefix = !isGlobal && runtime === 'claude'
-    ? '${CLAUDE_PROJECT_DIR}/.claude/hooks/'
-    : `${path.join(targetDir, 'hooks').replace(/\\/g, '/')}/`;
+  const hooksDir = path.join(targetDir, 'hooks').replace(/\\/g, '/');
+  hookScriptPath = !isGlobal && runtime === 'claude'
+    ? name => `"\${CLAUDE_PROJECT_DIR}"/.claude/hooks/${name}`
+    : name => `"${hooksDir}/${name}"`;
 
   const failures = [];
 
@@ -1637,7 +1646,7 @@ function install(isGlobal, runtime = 'claude') {
     const agentsSrc = path.join(gspRoot, 'agents');
     if (fs.existsSync(agentsSrc)) {
       const agentsDest = path.join(targetDir, 'agents');
-      const agentCount = copyAgents(agentsSrc, agentsDest, pathPrefix, runtime);
+      const agentCount = copyAgents(agentsSrc, agentsDest, pathPrefix, runtime, true);
 
       // ── Custom agents (agents/custom/) ──
       const customAgentsSrc = path.join(agentsSrc, 'custom');
@@ -1652,9 +1661,6 @@ function install(isGlobal, runtime = 'claude') {
           ? `Installed ${count} agents + ${customAgentCount} custom`
           : `Installed ${count} agents`;
         console.log(`  ${c.success}✓${c.reset} ${msg}`);
-        if (isGemini) {
-          console.log(`  ${c.dim}(agents require experimental.enableAgents: true in settings.json)${c.reset}`);
-        }
       } else { failures.push('agents'); }
     }
   }
@@ -1679,7 +1685,7 @@ function install(isGlobal, runtime = 'claude') {
   writeOut(path.join(targetDir, 'VERSION'), pkg.version);
   console.log(`  ${c.success}✓${c.reset} Wrote VERSION (${pkg.version})`);
 
-  // ── Hook scripts (all runtimes: agents/skills reference them via hookScriptsPrefix) ──
+  // ── Hook scripts (all runtimes: agents/skills reference them via hookScriptPath) ──
   const hooksDest = path.join(targetDir, 'hooks');
   mkdirp(hooksDest);
   for (const script of HOOK_SCRIPTS) {
@@ -1972,8 +1978,26 @@ function preflight(runtimes, isGlobal) {
   } catch (e) { fatal(e); }
 }
 
+// Runtimes that also load another runtime's skill dir: [loader, other, what happens]
+const RUNTIME_OVERLAPS = [
+  ['gemini', 'codex', 'Gemini also loads .agents/skills (where the Codex install puts its converted GSP skills), ahead of .gemini/skills'],
+  ['opencode', 'claude', 'OpenCode also scans .claude/skills, so it sees the Claude Code GSP skills too'],
+  ['opencode', 'codex', 'OpenCode also scans .agents/skills, so it loads the Codex-converted GSP skills too'],
+];
+
+// Warn once when GSP skills for two runtimes would both load in one of them (this run, or an existing install)
+function warnRuntimeOverlap(runtimes, isGlobal) {
+  const present = r => runtimes.includes(r) || ['gsp-manifest.json', 'VERSION'].some(f =>
+    fs.existsSync(path.join(isGlobal ? getGlobalDir(r) : path.join(process.cwd(), getDirName(r)), f)));
+  const hits = RUNTIME_OVERLAPS.filter(([a, b]) => (runtimes.includes(a) || runtimes.includes(b)) && present(a) && present(b));
+  if (hits.length === 0) return;
+  console.log(`\n  ${c.warning}!${c.reset} GSP is installed for runtimes that read each other's skills, so some skills will load twice or in another runtime's format:`);
+  for (const [, , msg] of hits) console.log(`    ${c.dim}- ${msg}${c.reset}`);
+}
+
 function installAllRuntimes(runtimes, isGlobal, isInteractive) {
   preflight(runtimes, isGlobal);
+  warnRuntimeOverlap(runtimes, isGlobal);
 
   const results = [];
   for (const runtime of runtimes) {
