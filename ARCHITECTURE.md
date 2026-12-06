@@ -8,19 +8,19 @@ graph TB
         CLI["/gsp:start, /gsp:brand-research, ..."]
     end
 
-    subgraph "Skills Layer (34 skills)"
+    subgraph "Skills Layer (35 skills)"
         direction TB
         PS[Pipeline Skills]
         CS[Composable Skills]
         US[Utility Skills]
     end
 
-    subgraph "Agent Layer (11 agents)"
+    subgraph "Agent Layer (13 agents)"
         AG[gsp-project-designer, gsp-project-builder, gsp-project-critic, ...]
     end
 
     subgraph "Knowledge Layer"
-        PR[Methodology — 11 files in skill dirs]
+        PR[Methodology — 13 files in skill dirs]
         RF[References — domain knowledge in skill dirs]
         TM[Templates — 27 structural scaffolds]
     end
@@ -205,7 +205,7 @@ gsp/agents/gsp-project-designer.md       ← stub: tools + permissions only
 
 **Flow:** Skill reads `methodology/gsp-{agent}.md` → inlines into Agent tool prompt → agent gets clean context with full methodology.
 
-**Session-start cost:** 11 agent stubs = ~130 lines (was 1,536 lines with full definitions). Methodology loads on-demand when the skill spawns the agent.
+**Session-start cost:** 13 agent stubs = ~130 lines (was 1,536 lines with full definitions). Methodology loads on-demand when the skill spawns the agent.
 
 **Shared agents:** Secondary consumers read methodology via cross-skill path: `${CLAUDE_SKILL_DIR}/../gsp-{primary-skill}/methodology/gsp-{agent}.md`
 
@@ -328,7 +328,7 @@ gsp-brand-strategy/
     └── gsp-brand-strategist.md
 ```
 
-Examples: `gsp-brand-research`, `gsp-brand-strategy`, `gsp-brand-identity`, `gsp-brand-guidelines`, `gsp-brand-audit`, `gsp-project-research`, `gsp-project-design`, `gsp-project-critique`, `gsp-project-review`, `gsp-accessibility-audit`
+Examples: `gsp-brand-research`, `gsp-brand-strategy`, `gsp-brand-identity`, `gsp-brand-guidelines`, `gsp-brand-audit`, `gsp-project-research`, `gsp-project-design`, `gsp-project-critique`, `gsp-project-review`, `gsp-accessibility`, `gsp-polish`
 
 ### Profile 4 — Expertise skill (domains/ + references/)
 
@@ -462,7 +462,7 @@ Accessibility
 
 **Agent** — A stub markdown file (`gsp/agents/gsp-{name}.md`) defining a specialized executor's tool permissions and identity. Full methodology lives in the spawning skill's `methodology/` directory and is inlined at spawn time. Spawned by skills via the Agent tool into a fresh context. Agents receive all content inlined in their prompt — they don't re-read input files (exceptions: builder reads live codebase, reviewer uses Grep/Glob on source). Each agent is owned by one or more skills. Stubs are ~12 lines each to minimize session-start context cost.
 
-**Prompt** — (Deprecated) Agent methodology lives in skill `methodology/` directories (`gsp/skills/{skill}/methodology/gsp-{agent}.md`), not in agent definitions or prompts. The `gsp/prompts/` directory is reserved but empty.
+**Prompt** — (Deprecated) Agent methodology lives in skill `methodology/` directories (`gsp/skills/{skill}/methodology/gsp-{agent}.md`), not in agent definitions or prompts. The `gsp/prompts/` directory has been removed; the installer only deletes legacy `prompts/` dirs from older installs.
 
 **Reference** — Domain knowledge (`gsp/references/{name}.md`, 55-760 lines) that agents need for their work. Examples: Nielsen's 10 heuristics, WCAG 2.2 checklist, Apple HIG patterns, typography scale definitions, visual effects vocabulary. Loaded at spawn time via explicit Read calls, NOT in execution_context.
 

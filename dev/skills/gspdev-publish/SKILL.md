@@ -121,6 +121,14 @@ If any tests fail, show the failures and abort. The user must fix issues before 
 
 If warnings only, show them and continue.
 
+Then capture the token-budget baseline for this release (Step 3 already bumped `VERSION`, so the file is named after the new version):
+
+```bash
+bash dev/scripts/benchmark.sh release
+```
+
+This writes `dev/benchmarks/{version}.release.json`, which later `benchmark.sh compare` runs diff against. It is committed in Step 7.
+
 ## Step 6: Changelog site entry
 
 Check if `src/content/changelog/` exists. If so, create a new MDX entry:
@@ -149,7 +157,7 @@ Main is protected — all changes require a PR. Create a release branch, PR it, 
 
 ```bash
 # Stage and commit
-git add VERSION package.json CHANGELOG.md gsp/templates/branding/config.json gsp/templates/projects/config.json src/content/changelog/v{version}.mdx
+git add VERSION package.json CHANGELOG.md gsp/templates/branding/config.json gsp/templates/projects/config.json src/content/changelog/v{version}.mdx dev/benchmarks/{version}.release.json
 git commit -m "release: v{version}"
 
 # Create release branch and push

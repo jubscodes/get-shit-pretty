@@ -66,7 +66,6 @@ The filesystem is the integration layer — skills produce artifacts to `.design
 | `gsp/skills/` | 35 skills — each is a `gsp-<name>/SKILL.md` directory with optional `domains/` and `references/` siblings |
 | `gsp/agents/` | 13 subagents (`gsp-{name}.md`) |
 | `gsp/hooks/` | Hooks (`hooks.json`) |
-| `gsp/prompts/` | Reserved (agent methodology lives in skill `methodology/` directories) |
 | `gsp/templates/` | Project/brand config, state, brief, roadmap templates |
 | `.mcp.json` | Bundled MCP servers (GitHub, Figma) |
 | `scripts/` | Hook scripts and utilities (at repo root) |
@@ -94,10 +93,10 @@ Cross-references between skills use `gsp-` prefixed paths: `${CLAUDE_SKILL_DIR}/
 
 | Runtime | Skills location | Agents | Bundle location |
 |---------|-----------------|--------|-----------------|
-| Claude Code | `.claude/skills/` | `.claude/agents/` (13) | `.claude/{prompts,templates}/` |
-| OpenCode | `.opencode/skills/` | `.opencode/agents/` (13) | `.opencode/{prompts,templates}/` |
-| Gemini CLI | `.gemini/skills/` | `.gemini/agents/` (11, experimental) | `.gemini/{prompts,templates}/` |
-| Codex CLI | **`.agents/skills/`** (not `.codex/`) | **None** (not supported) | `.codex/{prompts,templates}/` |
+| Claude Code | `.claude/skills/` | `.claude/agents/` (13) | `.claude/templates/` |
+| OpenCode | `.opencode/skills/` | `.opencode/agents/` (13) | `.opencode/templates/` |
+| Gemini CLI | `.gemini/skills/` | `.gemini/agents/` (13, experimental) | `.gemini/templates/` |
+| Codex CLI | **`.agents/skills/`** (not `.codex/`) | **None** (not supported) | `.codex/templates/` |
 
 Skills are the single source for all runtimes — commands have been removed.
 
@@ -160,7 +159,7 @@ Internal development tools live in `dev/` (versioned in repo, never installed to
 |------|---------|
 | `dev/skills/gspdev-audit/` | Pipeline integrity checker — contracts, installer, runtime compat, versions, templates |
 | `dev/skills/gspdev-runtime-compat/` | Fetch live runtime docs and flag drift against GSP installer |
-| `dev/scripts/audit-tests.sh` | Automated test suite across 9 suites (versions, contracts, installer, runtime, templates, unit, prompts, tokenbudget, references) |
+| `dev/scripts/audit-tests.sh` | Automated test suite across 10 suites (versions, contracts, installer, runtime, templates, references, prompts, unit, tokenbudget, hooks) |
 | `dev/scripts/token-budget.sh` | Static token budget analyzer — scores skills by estimated API weight |
 | `dev/scripts/token-proxy-start.sh` | Live token proxy — mitmproxy addon for measuring real API usage |
 | `dev/scripts/benchmark.sh` | Token budget benchmarking — capture snapshots, compare against release baseline |
