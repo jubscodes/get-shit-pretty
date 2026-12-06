@@ -383,6 +383,7 @@ if should_run contracts; then
   for dir in gsp/skills/*/; do
     dir=${dir%/}
     grep -rqE "(cd|-C) ['\"]?\{(APP_PATH|TARGET|app_path)\}" "$dir" --include='*.md' 2>/dev/null || continue
+    # shellcheck disable=SC2016 # literal backticks/$ are the rule text being matched
     grep -rqF '`^[A-Za-z0-9._/-]+$` with no `..` segment' "$dir" --include='*.md' 2>/dev/null || C15C_BAD+=("$(basename "$dir")")
   done
   if [[ ${#C15C_BAD[@]} -eq 0 ]]; then
