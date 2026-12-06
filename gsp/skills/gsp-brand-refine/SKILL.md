@@ -136,8 +136,7 @@ node ${CLAUDE_SKILL_DIR}/../gsp-brand-guidelines/bin/theme-css.js \
 Verify the file is valid JSON:
 
 ```bash
-node -e "JSON.parse(require('fs').readFileSync('{BRAND_PATH}/patterns/{brand-name}.theme.json', 'utf8'))" \
-  && echo "✓ theme.json refreshed"
+node -e "JSON.parse(require('fs').readFileSync('{BRAND_PATH}/patterns/{brand-name}.theme.json', 'utf8')); console.log('✓ theme.json refreshed')"
 ```
 
 If a project config exists (`.design/projects/*/config.json` with a non-empty `app_path`) AND `{app_path}/components.json` exists (a shadcn target), use `AskUserQuestion`:
