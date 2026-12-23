@@ -4,7 +4,6 @@ description: Update GSP to the latest version
 user-invocable: true
 allowed-tools:
   - Read
-  - Bash
   - AskUserQuestion
   - Glob
 ---

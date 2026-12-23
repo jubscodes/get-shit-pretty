@@ -6,7 +6,8 @@ context: fork
 allowed-tools:
   - Read
   - Write
-  - Bash
+  - Bash(git diff:*)
+  - Bash(gh pr list:*)
   - Agent
   - Grep
   - Glob

@@ -5,7 +5,7 @@ user-invocable: true
 allowed-tools:
   - Read
   - Write
-  - Bash
+  - Bash(node '${CLAUDE_SKILL_DIR}/bin/theme-css.js' *)
   - Agent
   - Grep
   - Glob

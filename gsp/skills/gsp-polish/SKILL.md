@@ -5,7 +5,6 @@ user-invocable: true
 allowed-tools:
   - Read
   - Write
-  - Bash
   - Edit
   - Grep
   - Glob
@@ -145,7 +144,7 @@ If the safety wrap rolled back any auto-fix (tsc failure), it appears as flagged
 
 ## Step 6: Pipeline integration
 
-When invoked with `--pipeline` flag (from `gsp-project-build` finalize), polish runs silently — no user prompts, all fixes auto-applied where classification permits, output written to `polish/`. Build's BUILD-LOG.md gets a single line: `Polish: {N} findings, {auto} applied`.
+When invoked with `--pipeline` flag (from `gsp-project-build` finalize), polish runs silently — no `AskUserQuestion` prompts (its `git diff` scope command may still ask for permission), all fixes auto-applied where classification permits, output written to `polish/`. Build's BUILD-LOG.md gets a single line: `Polish: {N} findings, {auto} applied`.
 
 For other modes (manual user invocation), Step 5's summary is shown.
 </process>

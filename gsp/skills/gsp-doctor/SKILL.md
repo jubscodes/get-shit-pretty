@@ -6,7 +6,7 @@ allowed-tools:
   - Read
   - Glob
   - Grep
-  - Bash
+  - Bash(ls:*)
 ---
 <context>
 Diagnostic tool for GSP design projects. Pure pattern matching — no agents, no file writes.
