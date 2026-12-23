@@ -18,7 +18,8 @@ process.stdin.on('end', () => {
 
     // Pick statusline based on project type
     let script;
-    if (fs.existsSync(path.join(dir, '.design', 'STATE.md'))) {
+    // projects/ and branding/ are what the skills write; root STATE.md is the legacy layout
+    if (['projects', 'branding', 'STATE.md'].some(n => fs.existsSync(path.join(dir, '.design', n)))) {
       script = path.join(hooksDir, 'gsp-statusline.js');
     } else {
       script = path.join(hooksDir, 'gsd-statusline.js');

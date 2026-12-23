@@ -17,7 +17,7 @@ export function TerminalMock({
         "bg-card border border-border rounded-none overflow-hidden",
         className
       )}
-      role="img"
+      role="group"
       aria-label={`Terminal window showing ${title}`}
     >
       {/* Window chrome */}

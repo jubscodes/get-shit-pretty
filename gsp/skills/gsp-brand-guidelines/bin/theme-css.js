@@ -164,8 +164,8 @@ function formatValue(val) {
   // Already oklch (alpha or not) — pass through
   if (v.startsWith('oklch(')) return v;
 
-  // Hex color
-  if (/^#[0-9a-fA-F]{3,6}$/.test(v)) {
+  // Hex color: 3 or 6 digits only. Alpha hex (4/8) is valid CSS and passes through, like oklch alpha.
+  if (/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(v)) {
     return hexToOklch(v);
   }
 

@@ -122,7 +122,9 @@ cp claude-settings.template.json .claude/settings.json
 
 Hooks shipped:
 - `scripts/check-runtime-edit.sh` — blocks `Edit`/`Write` on `.claude/`, `.opencode/`, `.gemini/`, `.agents/`, `.codex/` runtime dirs
-- `scripts/check-package-deps.sh` — blocks `package.json` edits that add a production dependency
+- `scripts/lint-check.sh` — runs eslint on edited files and reports problems to the agent
+
+Zero production dependencies is enforced by CI (`dev/scripts/check-zero-prod-deps.sh`), not by a hook.
 
 ## Editing rules
 

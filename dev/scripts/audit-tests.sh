@@ -653,13 +653,17 @@ if should_run installer; then
 
   # I19: Skill converters strip model: and effort: fields
   I19_OK=true
+  # The three runtime converters share convertClaudeSkill, which does the stripping.
+  CONVERTER=$(grep -A80 "^function convertClaudeSkill(" bin/install.js)
+  for field in model: effort:; do
+    if ! echo "$CONVERTER" | grep -q "startsWith('$field')"; then
+      I19_OK=false
+    fi
+  done
   for fn in convertClaudeSkillToOpencode convertClaudeSkillToGemini convertClaudeSkillToCodex; do
-    CONVERTER=$(grep -A80 "function $fn" bin/install.js)
-    for field in model: effort:; do
-      if ! echo "$CONVERTER" | grep -q "startsWith('$field')"; then
-        I19_OK=false
-      fi
-    done
+    if ! grep -A40 "^function $fn" bin/install.js | grep -q "convertClaudeSkill("; then
+      I19_OK=false
+    fi
   done
   if $I19_OK; then
     pass "I19 Skill converters strip model: and effort: fields"
@@ -1330,6 +1334,21 @@ if should_run unit; then
     pass "U2 Installer integration tests"
   else
     fail "U2 Installer integration tests" "see output above"
+  fi
+  if node --test dev/tests/statusline.test.js 2>&1; then
+    pass "U5 Statusline tests"
+  else
+    fail "U5 Statusline tests" "see output above"
+  fi
+  if node --test dev/tests/theme-css.test.js 2>&1; then
+    pass "U6 theme-css tests"
+  else
+    fail "U6 theme-css tests" "see output above"
+  fi
+  if node --test dev/tests/polish-safety-wrap.test.js 2>&1; then
+    pass "U7 Polish safety-wrap tests"
+  else
+    fail "U7 Polish safety-wrap tests" "see output above"
   fi
 
   # U3: theme-css.js --registry produces valid registry-item.json

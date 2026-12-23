@@ -1,0 +1,15 @@
+---
+title: "v0.10.1 -- Builder theming path fix"
+date: "2026-06-05T10:00:00"
+excerpt: "One path fix: the project builder can read its shadcn theming reference again. Everything else in this cycle was internal harness work."
+tags: ["bugfix", "build"]
+slug: "v0-10-1"
+---
+
+## Builder theming reference path
+
+`gsp-project-builder` pointed at `${CLAUDE_SKILL_DIR}/../../gsp-scaffold/shadcn-theming.md` — one `../` too many. The builder silently failed to read the theming reference when building or fixing themes. It now reads `${CLAUDE_SKILL_DIR}/../gsp-scaffold/shadcn-theming.md` ([#216](https://github.com/jubscodes/get-shit-pretty/pull/216)).
+
+## Otherwise internal
+
+The rest of this cycle was harness work for the repo itself: a CI gate, ESLint, a `PreToolUse` hook template, a cross-reference sensor, and nested `CLAUDE.md` files for source authoring (PRs [#212](https://github.com/jubscodes/get-shit-pretty/pull/212)–[#216](https://github.com/jubscodes/get-shit-pretty/pull/216)). None of it changes how GSP behaves for you.

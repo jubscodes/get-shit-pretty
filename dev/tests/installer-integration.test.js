@@ -1346,7 +1346,9 @@ describe('Runtime overlap warning', () => {
   afterEach(() => { cleanup(tmpDir); });
 
   it('warns once when Gemini and Codex install in the same run', () => {
-    const r = runInstaller(path.join(tmpDir, 'both'), '--gemini', '--codex');
+    // no --config-dir: it takes one runtime, so both go to their default dirs under the temp HOME
+    const r = spawnSync(process.execPath, [INSTALLER, '--gemini', '--codex', '--global', '-q'],
+      { env: installerEnv(path.join(tmpDir, 'home')), encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
     assert.equal(r.stdout.split('read each other').length - 1, 1, 'one warning');
     assert.match(r.stdout, /Gemini also loads \.agents\/skills/);
@@ -1361,5 +1363,105 @@ describe('Runtime overlap warning', () => {
     const r = runLocal(project, '--opencode');
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /OpenCode also scans \.claude\/skills/);
+  });
+});
+
+describe('--config-dir takes one runtime', () => {
+  beforeEach(() => { tmpDir = makeTmp(); });
+  afterEach(() => { cleanup(tmpDir); });
+
+  it('refuses two runtimes or --all, on install and uninstall, and writes nothing', () => {
+    const target = path.join(tmpDir, 'shared');
+    for (const flags of [['--claude', '--gemini'], ['--all'], ['--all', '--uninstall'], ['--opencode', '--codex', '--uninstall']]) {
+      const r = spawnSync(process.execPath, [INSTALLER, ...flags, '--global', '--config-dir', target, '-q'],
+        { env: installerEnv(path.join(tmpDir, 'home')), encoding: 'utf8' });
+      assert.equal(r.status, 1, flags.join(' '));
+      assert.match(r.stderr, /--config-dir takes one runtime at a time/, flags.join(' '));
+      assert.ok(!fs.existsSync(target), `nothing written (${flags.join(' ')})`);
+    }
+    assert.ok(!fs.existsSync(path.join(tmpDir, 'home')), 'home untouched');
+  });
+
+  it('an existing single-runtime install in that dir survives the refused run', () => {
+    const target = path.join(tmpDir, 'claude');
+    assert.equal(runInstaller(target).status, 0);
+    const skills = fs.readdirSync(path.join(target, 'skills'));
+    assert.ok(skills.length > 0);
+    assert.equal(runInstaller(target, '--claude', '--opencode').status, 1);
+    assert.deepEqual(fs.readdirSync(path.join(target, 'skills')), skills);
+  });
+});
+
+describe('settings.json is written only when the statusLine changes', () => {
+  beforeEach(() => { tmpDir = makeTmp(); });
+  afterEach(() => { cleanup(tmpDir); });
+
+  it('fresh Gemini install creates no settings.json', () => {
+    const target = path.join(tmpDir, 'gemini');
+    assert.equal(runInstaller(target, '--gemini').status, 0);
+    assert.ok(fs.existsSync(path.join(target, 'VERSION')), 'installed');
+    assert.ok(!fs.existsSync(path.join(target, 'settings.json')));
+  });
+
+  it('Claude install that skips the statusline leaves settings.json byte-identical, no .gsp-bak', () => {
+    const target = path.join(tmpDir, 'claude');
+    fs.mkdirSync(target);
+    const original = '{"statusLine":{"type":"command","command":"mine"},   "x":1}';
+    fs.writeFileSync(path.join(target, 'settings.json'), original);
+    const r = runInstaller(target);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /Skipping statusline/);
+    assert.equal(fs.readFileSync(path.join(target, 'settings.json'), 'utf8'), original);
+    assert.ok(!fs.existsSync(path.join(target, 'settings.json.gsp-bak')));
+  });
+
+  it('Claude reinstall with the GSP statusLine already set does not rewrite settings.json', () => {
+    const target = path.join(tmpDir, 'claude');
+    assert.equal(runInstaller(target).status, 0);
+    const p = path.join(target, 'settings.json');
+    const reformatted = JSON.stringify(JSON.parse(fs.readFileSync(p, 'utf8'))); // user's own formatting
+    fs.writeFileSync(p, reformatted);
+    assert.equal(runInstaller(target).status, 0);
+    assert.equal(fs.readFileSync(p, 'utf8'), reformatted);
+    assert.ok(!fs.existsSync(`${p}.gsp-bak`));
+  });
+
+  it('Gemini install succeeds with an unparseable settings.json and leaves it untouched; uninstall still refuses it', () => {
+    const target = path.join(tmpDir, 'gemini');
+    fs.mkdirSync(target);
+    const unparseable = '{ // comment\n  "a": 1, }';
+    fs.writeFileSync(path.join(target, 'settings.json'), unparseable);
+    const r = runInstaller(target, '--gemini');
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(fs.readdirSync(path.join(target, 'skills')).length > 0, 'skills installed');
+    assert.equal(fs.readFileSync(path.join(target, 'settings.json'), 'utf8'), unparseable);
+    assert.ok(!fs.existsSync(path.join(target, 'settings.json.gsp-bak')));
+    const u = runInstaller(target, '--gemini', '--uninstall');
+    assert.equal(u.status, 1, 'uninstall keeps its strict read');
+    assert.match(u.stderr, /Could not parse .*settings\.json/);
+    assert.equal(fs.readFileSync(path.join(target, 'settings.json'), 'utf8'), unparseable);
+  });
+});
+
+describe('Agent count in the install summary', () => {
+  beforeEach(() => { tmpDir = makeTmp(); });
+  afterEach(() => { cleanup(tmpDir); });
+
+  it('copyAgents returns the number it copied, not the gsp-* files already in the destination', () => {
+    const dest = path.join(tmpDir, 'agents');
+    fs.mkdirSync(dest);
+    fs.writeFileSync(path.join(dest, 'gsp-mine.md'), 'keep');
+    assert.equal(copyAgents(path.join(FIXTURES, 'agents'), dest, './.claude/', 'claude'), 1);
+    const empty = path.join(tmpDir, 'custom');
+    fs.mkdirSync(empty);
+    assert.equal(copyAgents(empty, dest, './.claude/', 'claude'), 0, 'empty custom dir');
+  });
+
+  it('summary counts the shipped agents and no phantom custom ones', () => {
+    const shipped = fs.readdirSync(path.join(__dirname, '..', '..', 'gsp', 'agents')).filter(f => /^gsp-.*\.md$/.test(f)).length;
+    const custom = fs.readdirSync(path.join(__dirname, '..', '..', 'gsp', 'agents', 'custom')).filter(f => f.endsWith('.md')).length;
+    const r = runInstaller(path.join(tmpDir, 'claude'));
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(r.stdout.includes(`Installed ${shipped} agents${custom ? ` + ${custom} custom` : ''}\n`), r.stdout);
   });
 });
