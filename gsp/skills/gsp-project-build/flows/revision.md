@@ -44,10 +44,10 @@ After the revision agent completes, run the build command:
 
 | Stack | Build command |
 |-------|--------------|
-| Next.js | `npx --no-install next build` |
-| Vite | `npx --no-install vite build` |
-| TypeScript only | `npx --no-install tsc --noEmit` |
-| Generic | `npm run build` |
+| Next.js | `cd '{APP_PATH}' && npx --no-install next build` |
+| Vite | `cd '{APP_PATH}' && npx --no-install vite build` |
+| TypeScript only | `cd '{APP_PATH}' && npx --no-install tsc --noEmit` |
+| Generic | `cd '{APP_PATH}' && npm run build` |
 
 **Pass:** Continue to brand feedback check.
 **Fail:** Log the error. Surface to user: "Revision introduced build errors: {error}. Fix before finalizing?"

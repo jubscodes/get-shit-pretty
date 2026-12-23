@@ -121,17 +121,17 @@ Show the output to the user.
 
 Scan `.design/branding/` for brand directories. For each brand, if `{brand}/system/` exists but `{brand}/patterns/` does not, rename via `mv '.design/branding/{brand}/system' '.design/branding/{brand}/patterns'` and log the migration. This handles the v0.5.0 → v0.5.1 rename.
 
-**Validate the brand name before any shell use:** it must match `^[a-z0-9_-]+$`. Otherwise skip that directory and tell the user the brand name is invalid. Single-quote every path built from it in shell commands.
+**Validate the brand name before any shell use:** it must match `^[a-z0-9_-]+$` and not start with `-`. Otherwise skip that directory and tell the user the brand name is invalid. Single-quote every path built from it in shell commands.
 
 ## Step 8 — Clear update cache
 
-Remove the update cache so the statusline reflects the new state. Clear cache from the same directory where VERSION was found in Step 1:
+Remove the update cache so the statusline reflects the new state. Clear cache from the same directory where VERSION was found in Step 1, as an absolute path (expand a leading `~` yourself — the shell does not inside single quotes):
 ```bash
-rm -f {version-dir}/.update-cache.json
+rm -f '{version-dir}/.update-cache.json'
 ```
 Also clean the legacy path if it exists:
 ```bash
-rm -f {runtime-dir}/get-shit-pretty/.update-cache.json
+rm -f '{runtime-dir}/get-shit-pretty/.update-cache.json'
 ```
 
 ## Step 9 — Remind to restart

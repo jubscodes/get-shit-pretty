@@ -46,7 +46,7 @@ Extract feedback from the user's input (everything after `/gsp-brand-refine`).
 If no feedback provided, use `AskUserQuestion`: "What would you like to adjust? (e.g., 'accent is too muted', 'heading font feels too heavy', 'spacing too tight')"
 
 Resolve brand from `.design/branding/` (one → use it, multiple → ask). Set `BRAND_PATH`.
-**Validate the brand name before any shell use:** it must match `^[a-z0-9_-]+$`. Otherwise stop and tell the user the brand name is invalid. Single-quote every path built from it in shell commands.
+**Validate the brand name before any shell use:** it must match `^[a-z0-9_-]+$` and not start with `-`. Otherwise stop and tell the user the brand name is invalid. Single-quote every path built from it in shell commands.
 Find the brand's `.yml` file: scan `{BRAND_PATH}/patterns/` for a `.yml` file that is NOT in `foundations/` or `components/`. If not found: "No brand style found. Run `/gsp-brand-guidelines` first."
 
 Also check if `{BRAND_PATH}/patterns/STYLE.md` exists (will need regeneration after changes).

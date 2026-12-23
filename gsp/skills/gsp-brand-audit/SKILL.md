@@ -38,7 +38,7 @@ Audit an existing brand. Produce evolution map that guides research, strategy, a
 ## Step 1: Resolve brand
 
 Resolve brand from `.design/branding/` (one → use it, multiple → ask). Set `BRAND_PATH`.
-**Validate the brand name before any shell use:** it must match `^[a-z0-9_-]+$`. Otherwise stop and tell the user the brand name is invalid. Single-quote every path built from it in shell commands.
+**Validate the brand name before any shell use:** it must match `^[a-z0-9_-]+$` and not start with `-`. Otherwise stop and tell the user the brand name is invalid. Single-quote every path built from it in shell commands.
 
 Read `{BRAND_PATH}/BRIEF.md` for aspirational direction.
 Read `{BRAND_PATH}/config.json` to confirm `brand_mode` is `evolve`.

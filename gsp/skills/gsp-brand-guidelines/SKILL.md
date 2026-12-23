@@ -36,7 +36,7 @@ Operationalize brand identity into project-ready artifacts and complete the bran
 ## Step 0: Resolve brand
 
 Resolve brand from `.design/branding/` (one → use it, multiple → ask). Set `BRAND_PATH`.
-**Validate the brand name before any shell use:** it must match `^[a-z0-9_-]+$`. Otherwise stop and tell the user the brand name is invalid. Single-quote every path built from it in shell commands.
+**Validate the brand name before any shell use:** it must match `^[a-z0-9_-]+$` and not start with `-`. Otherwise stop and tell the user the brand name is invalid. Single-quote every path built from it in shell commands.
 If BRAND_PATH doesn't exist, tell the user to run `/gsp-start` first.
 
 ## Step 1: Load context
