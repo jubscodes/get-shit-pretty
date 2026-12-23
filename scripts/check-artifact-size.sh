@@ -17,7 +17,11 @@ if [ ! -t 0 ]; then INPUT=$(cat); fi
 if echo "$INPUT" | grep -q '"stop_hook_active"[[:space:]]*:[[:space:]]*true'; then exit 0; fi
 
 # Locate the active project: the one whose STATE.md was modified last.
-STATE=$(ls -t .design/projects/*/STATE.md 2>/dev/null | head -n 1 || true)
+STATE=""
+for f in .design/projects/*/STATE.md; do
+  [ -f "$f" ] || continue
+  if [ -z "$STATE" ] || [ "$f" -nt "$STATE" ]; then STATE="$f"; fi
+done
 if [ -z "$STATE" ]; then exit 0; fi
 PROJECT_PATH="${STATE%STATE.md}"
 
