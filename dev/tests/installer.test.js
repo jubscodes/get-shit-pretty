@@ -301,25 +301,28 @@ describe('convertClaudeToGeminiAgent', () => {
 
 // ── Skill converters (snapshot) ───────────────────────
 
+const SD = '/opt/gsp/skills/gsp-test-skill';
+
 describe('convertClaudeSkillToOpencode', () => {
   const input = read('sample-skill.claude.md');
 
   it('matches expected snapshot', () => {
     const expected = read('sample-skill.opencode.expected.md');
-    assert.equal(convertClaudeSkillToOpencode(input, 'gsp-test-skill'), expected);
+    assert.equal(convertClaudeSkillToOpencode(input, 'gsp-test-skill', SD), expected);
   });
 
   it('adds frontmatter to bare body', () => {
     const bare = 'Just instructions, no frontmatter.';
-    const result = convertClaudeSkillToOpencode(bare, 'my-skill');
+    const result = convertClaudeSkillToOpencode(bare, 'my-skill', SD);
     assert.ok(result.startsWith('---'));
     assert.ok(result.includes('name: my-skill'));
     assert.ok(result.includes('description: GSP skill'));
   });
 
-  it('replaces CLAUDE_SKILL_DIR with a relative path', () => {
-    const result = convertClaudeSkillToOpencode(input, 'gsp-test-skill');
+  it('replaces CLAUDE_SKILL_DIR with the installed skill dir', () => {
+    const result = convertClaudeSkillToOpencode(input, 'gsp-test-skill', SD);
     assert.ok(!result.includes('CLAUDE_SKILL_DIR'));
+    assert.ok(result.includes(`${SD}/../../`));
     assert.ok(!result.includes('${SKILL_DIR}'), 'not a real OpenCode variable');
   });
 });
@@ -329,24 +332,25 @@ describe('convertClaudeSkillToGemini', () => {
 
   it('matches expected snapshot', () => {
     const expected = read('sample-skill.gemini.expected.md');
-    assert.equal(convertClaudeSkillToGemini(input, 'gsp-test-skill'), expected);
+    assert.equal(convertClaudeSkillToGemini(input, 'gsp-test-skill', SD), expected);
   });
 
   it('adds frontmatter to bare body', () => {
     const bare = 'Bare body.';
-    const result = convertClaudeSkillToGemini(bare, 'test');
+    const result = convertClaudeSkillToGemini(bare, 'test', SD);
     assert.ok(result.startsWith('---'));
     assert.ok(result.includes('name: test'));
   });
 
-  it('replaces CLAUDE_SKILL_DIR with relative path', () => {
-    const result = convertClaudeSkillToGemini(input, 'gsp-test-skill');
+  it('replaces CLAUDE_SKILL_DIR with the installed skill dir', () => {
+    const result = convertClaudeSkillToGemini(input, 'gsp-test-skill', SD);
     assert.ok(!result.includes('CLAUDE_SKILL_DIR'));
-    assert.ok(result.includes('./'));
+    assert.ok(result.includes(`${SD}/../../`));
+    assert.ok(!result.includes('`./'), 'never a bare ./ a model could resolve against the project');
   });
 
   it('strips sub tags in body', () => {
-    const result = convertClaudeSkillToGemini(input, 'gsp-test-skill');
+    const result = convertClaudeSkillToGemini(input, 'gsp-test-skill', SD);
     assert.ok(result.includes('*(emphasis)*'));
     assert.ok(!result.includes('<sub>'));
   });
@@ -357,23 +361,24 @@ describe('convertClaudeSkillToCodex', () => {
 
   it('matches expected snapshot', () => {
     const expected = read('sample-skill.codex.expected.md');
-    assert.equal(convertClaudeSkillToCodex(input, 'gsp-test-skill'), expected);
+    assert.equal(convertClaudeSkillToCodex(input, 'gsp-test-skill', SD), expected);
   });
 
   it('adds frontmatter to bare body', () => {
     const bare = 'Bare body.';
-    const result = convertClaudeSkillToCodex(bare, 'test');
+    const result = convertClaudeSkillToCodex(bare, 'test', SD);
     assert.ok(result.startsWith('---'));
     assert.ok(result.includes('name: test'));
   });
 
-  it('replaces CLAUDE_SKILL_DIR with relative path', () => {
-    const result = convertClaudeSkillToCodex(input, 'gsp-test-skill');
+  it('replaces CLAUDE_SKILL_DIR with the installed skill dir', () => {
+    const result = convertClaudeSkillToCodex(input, 'gsp-test-skill', SD);
     assert.ok(!result.includes('CLAUDE_SKILL_DIR'));
+    assert.ok(result.includes(`${SD}/../../`));
   });
 
   it('converts /gsp: to $gsp-', () => {
-    const result = convertClaudeSkillToCodex(input, 'gsp-test-skill');
+    const result = convertClaudeSkillToCodex(input, 'gsp-test-skill', SD);
     assert.ok(result.includes('$gsp-build'));
     assert.ok(!result.includes('/gsp:'));
   });

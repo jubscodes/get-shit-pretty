@@ -6,8 +6,8 @@ description: Test skill for installer unit tests
 
 # Test Skill
 
-Read shared prompts from `./../../prompts/system.md`.
-Load templates from `./../../templates/config.json`.
+Read shared prompts from `/opt/gsp/skills/gsp-test-skill/../../prompts/system.md`.
+Load templates from `/opt/gsp/skills/gsp-test-skill/../../templates/config.json`.
 
 Use the question tool to ask for project name.
 Use the skill tool to chain skills.

@@ -384,7 +384,7 @@ Every phase writes structured output to `.design/`:
 
 ### Hooks and integrations
 
-- **Statusline** — live display of model, phase, prettiness score, context usage (Claude Code, Gemini). The only thing the installer wires into your settings.
+- **Statusline** — live display of model, phase, prettiness score, context usage (Claude Code). The only thing the installer wires into your settings.
 - **Hooks** (`gsp/hooks/hooks.json`, not installed, opt-in) — SessionStart context recovery, SubagentStop deliverable checks, PreToolUse runtime-dir guard
 - **Figma MCP** (`.mcp.json`, opt-in) — Figma's official remote server, read designs into your pipeline
 - **GitHub MCP** (`.mcp.json`, opt-in) — issues and PRs accessible from within the pipeline

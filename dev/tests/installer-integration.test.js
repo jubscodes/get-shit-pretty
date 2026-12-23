@@ -818,6 +818,23 @@ describe('Install safety — statusLine and hook scripts', () => {
     }
     assert.ok(manifest.files.includes('hooks/gsp-lint-check.sh'), 'hook script in manifest');
   });
+
+  it('Gemini install writes no statusLine (the dispatcher is Claude-only)', () => {
+    const target = path.join(tmpDir, 'gemini');
+    assert.equal(runInstaller(target, '--gemini', '--force-statusline').status, 0);
+    assert.ok(!('statusLine' in readSettings(path.join(target, 'settings.json'))), 'no statusLine');
+    assert.ok(!fs.existsSync(path.join(target, 'hooks', 'statusline-dispatcher.js')));
+  });
+
+  it('refuses an install path with a quote, $, backtick or newline before writing anything', () => {
+    for (const ch of ["'", '"', '$', '`', '\n']) {
+      const target = path.join(tmpDir, `bad${ch}dir`);
+      const r = runInstaller(target, '--claude');
+      assert.equal(r.status, 1, JSON.stringify(ch));
+      assert.match(r.stderr, /can't put in shell commands safely/);
+      assert.ok(!fs.existsSync(target), `${JSON.stringify(ch)}: nothing written`);
+    }
+  });
 });
 
 // ═══════════════════════════════════════════════════════════
@@ -868,6 +885,30 @@ describe('Runtime drift — installed content', () => {
     const skill = fs.readFileSync(path.join(skillDirs.claude, 'gsp-polish', 'SKILL.md'), 'utf8');
     assert.ok(skill.includes('${CLAUDE_SKILL_DIR}/bin/polish-safety-wrap.sh'), 'Claude skill resolves the wrapper');
     assert.ok(skill.includes('methodology/gsp-polisher.md'), 'Claude skill passes the methodology');
+  });
+
+  it('non-Claude runtimes get the installed skill dir for ${CLAUDE_SKILL_DIR}, never "."', () => {
+    const globalSkills = {
+      opencode: path.join(tmpDir, 'opencode', 'skills'),
+      gemini: path.join(tmpDir, 'gemini', 'skills'),
+      codex: path.join(tmpDir, 'home', '.agents', 'skills'),
+    };
+    for (const [runtime, skills] of Object.entries(globalSkills)) {
+      assert.equal(runInstaller(path.join(tmpDir, runtime), `--${runtime}`).status, 0, runtime);
+      const skill = fs.readFileSync(path.join(skills, 'gsp-polish', 'SKILL.md'), 'utf8');
+      assert.ok(skill.includes(`${path.resolve(skills)}/gsp-polish/bin/polish-safety-wrap.sh`), `${runtime}: absolute in global install`);
+      assert.ok(!skill.includes('`./bin/'), `${runtime}: no bare ./`);
+    }
+    const project = path.join(tmpDir, 'project');
+    fs.mkdirSync(project);
+    const localSkills = { opencode: '.opencode/skills', gemini: '.gemini/skills', codex: '.agents/skills' };
+    for (const [runtime, rel] of Object.entries(localSkills)) {
+      assert.equal(runLocal(project, `--${runtime}`).status, 0, runtime);
+      const skill = fs.readFileSync(path.join(project, rel, 'gsp-polish', 'SKILL.md'), 'utf8');
+      assert.ok(skill.includes(`\`${rel}/gsp-polish/bin/polish-safety-wrap.sh\``), `${runtime}: project-relative in local install`);
+      const method = fs.readFileSync(path.join(project, rel, 'gsp-polish', 'methodology', 'gsp-polisher.md'), 'utf8');
+      assert.ok(!method.includes('CLAUDE_SKILL_DIR'), `${runtime}: siblings rewritten too`);
+    }
   });
 
   it('Gemini agents map Grep to grep_search', () => {
