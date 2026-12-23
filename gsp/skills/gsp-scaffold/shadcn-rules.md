@@ -253,9 +253,6 @@ npx shadcn@4.24.1 add button --view button.tsx
 
 # Overwrite existing files
 npx shadcn@4.24.1 add button --overwrite
-
-# Install from a community registry
-npx shadcn@4.24.1 add @shadcnblocks/sidebar-07
 ```
 
 **Always use `--dry-run` or `--diff` before overwriting existing components.** Never fetch raw component source from GitHub — the CLI handles registry resolution, paths, and CSS diffing.
@@ -274,16 +271,11 @@ Run `npx shadcn@4.24.1 search {name}` — a registry version may already exist:
 
 ```bash
 npx shadcn@4.24.1 search sidebar
-npx shadcn@4.24.1 search @tailark -q "stats"
 ```
-
-### Post-install import check (community registries)
-
-After installing from a community registry (e.g. `@bundui`, `@magicui`, `@shadcnblocks`), check added non-UI files for hardcoded import paths like `@/components/ui/...`. These may not match the project's actual aliases. Use `npx shadcn@4.24.1 info` to get the correct `ui` alias and rewrite imports accordingly. The CLI rewrites its own UI files — third-party files may use default paths.
 
 ### Registry gate
 
-Install only from the default shadcn registry or a registry named in the project brief. Subagents can't ask the user, so anything else is logged as a skipped install, never added. When the user (or brief) names a registry, use exactly that one.
+Install only from the default shadcn registry. Every component name must match `^(@[a-z0-9-]+/)?[a-z0-9][a-z0-9._-]*$`, must not be `.` or `..`, and must have no `@namespace/` prefix (that would be another registry). Anything else — community registries (`@namespace/item`), URLs, names that fail the check — is logged as a skipped install for the main session or the user to install, never added by a subagent.
 
 **If a batch install fails:** parse the error, remove the failing component(s), retry with the rest. Log failures.
 
@@ -356,18 +348,7 @@ Parallel structure to login blocks — same UI-only caveat. Add form handling an
 
 ### Community registries
 
-```bash
-# Search community registries
-npx shadcn@4.24.1 search dashboard
-
-# Install from a community registry
-npx shadcn@4.24.1 add @shadcnblocks/dashboard
-
-# Preview registry item before installing
-npx shadcn@4.24.1 add @shadcnblocks/dashboard --diff
-```
-
-148 community registries are available via `@namespace/item` syntax. Always check with `--diff` before installing community items — they may conflict with existing components.
+Community registries (`@namespace/item`) are not installed by subagents — see Registry gate. Log them as skipped installs for the main session or the user.
 
 ---
 

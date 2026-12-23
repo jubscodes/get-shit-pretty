@@ -18,7 +18,7 @@ Polish phase. Sits between `gsp-project-build` (writes code) and `gsp-project-re
 Operates on actual code, not on design specs. Pattern-matches against a curated library of mechanically-detectable anti-patterns. Each pattern is a self-contained file in `patterns/` describing symptom, detection rule, fix, and classification.
 
 Two tiers of fix:
-- **`safe-auto`** — fix is purely additive/reversible (e.g., add `mask-image` className). Applied automatically, wrapped in a git stash safety net + `tsc --noEmit` check; rolled back if either fails.
+- **`safe-auto`** — fix is purely additive/reversible (e.g., add `mask-image` className). Applied automatically, wrapped in a file-backup safety net + `tsc --noEmit` check; rolled back if either fails.
 - **`propose-diff`** / **`flag-only`** — fix is contextual or requires human input. Surfaced in `polish/proposed-fixes.md` for review.
 
 The skill does **not** overlap with:

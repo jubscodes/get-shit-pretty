@@ -86,7 +86,7 @@ Only check phases that are `complete`. All paths relative to the project instanc
 - If none found → WARN: "Strategy is `extend` but system output lacks component audit table. Re-run `/gsp-brand-guidelines`."
 
 **When `implementation_target` is `shadcn`:**
-- If brief phase is complete, check brief/ output for "shadcn" or "npx shadcn"
+- If brief phase is complete, check brief/ output for "shadcn" or an `install-manifest.md` with a `## Components` section
 - If not found → WARN: "Target is `shadcn` but brief doesn't reference shadcn components."
 
 **When `implementation_target` is `rn-reusables`:**

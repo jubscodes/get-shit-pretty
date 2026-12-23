@@ -393,6 +393,8 @@ Log: "  ✓ screens complete — {N} screens, build compiles"
 
 Update `{PROJECT_PATH}/STATE.md` `## Screen Build Status` table — set completed screens to `complete`.
 
+If any merged log has a `## Pending style decisions` section (agents can't ask the user), ask about each with `AskUserQuestion`: **Update brand style** (run `/gsp-brand-refine {feedback}`, then re-apply tokens) or **Just this screen**.
+
 ## Step 5.5: Extraction review (lightweight)
 
 Read `${CLAUDE_SKILL_DIR}/extraction-review.md` for the full procedure. Quick post-build sanity check: hardcoded values + duplicated patterns. If issues found, AskUserQuestion (Fix inline / Continue to Step 6).
@@ -435,7 +437,7 @@ Update `{PROJECT_PATH}/STATE.md`:
 
 ### Polish pass
 
-Auto-invoke `/gsp-polish --pipeline` via the Skill tool. Polish scans the `git diff` produced by the build (changed `.tsx`/`.jsx`/`.ts`/`.js` files), applies safe-auto craft fixes wrapped in a git-stash safety net, and writes proposed fixes for review-required findings to `{PROJECT_PATH}/polish/`.
+Auto-invoke `/gsp-polish --pipeline` via the Skill tool. Polish scans the `git diff` produced by the build (changed `.tsx`/`.jsx`/`.ts`/`.js` files), applies safe-auto craft fixes wrapped in a file-backup safety net, and writes proposed fixes for review-required findings to `{PROJECT_PATH}/polish/`.
 
 Polish is **opt-out**, not opt-in. If `preferences.skip_polish` is `true` in `config.json`, or the user passed `--skip-polish` to `/gsp-project-build`, skip this step and add a one-line note to BUILD-LOG.md.
 

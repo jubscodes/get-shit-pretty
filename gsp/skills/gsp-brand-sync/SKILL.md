@@ -44,6 +44,7 @@ Compare a project's shipped state against its source brand across all dimensions
 ## Step 0: Resolve brand and project
 
 Resolve brand from `.design/branding/` (one → use it, multiple → ask). Set `BRAND_PATH`.
+**Validate the brand name before any shell use:** it must match `^[a-z0-9_-]+$`. Otherwise stop and tell the user the brand name is invalid. Single-quote every path built from it in shell commands.
 Check that the brand has at least one of: `patterns/{brand-name}.yml`, `strategy/`, `identity/`. If none exist, tell the user: "No brand system found. Run `/gsp-brand-guidelines` first."
 
 Verify the project codebase has shipped output — source files with components, copy, or styles.
@@ -51,7 +52,7 @@ Verify the project codebase has shipped output — source files with components,
 ## Step 1: Analyze divergences
 
 ```bash
-mkdir -p {BRAND_PATH}/sync
+mkdir -p '{BRAND_PATH}/sync'
 ```
 
 Run 4-dimension analysis directly. Read brand files first: `{BRAND_PATH}/patterns/{brand-name}.yml`, strategy chunks, identity chunks.

@@ -160,5 +160,7 @@ Update `{PROJECT_PATH}/STATE.md`:
 ## Step 5: Phase transition output
 
 Invoke `/gsp-phase-transition` with phase `design` and output directory `{PROJECT_PATH}/design/`.
+
+If `design/INDEX.md` has a `## Pending style decisions` section, list each decision and its options in your final output so the main session asks the user (this skill runs forked and can't ask).
 </process>
 </output>

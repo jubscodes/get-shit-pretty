@@ -95,9 +95,7 @@ When the user gives feedback during a build, classify it:
 - **Screen-level** — "make this hero image bigger", "swap the CTA position" → apply directly to the current screen. No style update needed.
 - **Style-level** — "make buttons rounder", "less motion everywhere", "I want warmer colors", "the shadows feel too harsh" → this changes the brand's design language, not just one screen.
 
-**When you detect style-level feedback**, pause and ask via `AskUserQuestion`:
-- **Update brand style** — "This changes the brand. Run `/gsp-brand-refine {feedback}` to update the `.yml` and STYLE.md, then I'll re-apply the updated tokens to code I've already written."
-- **Just this screen** — "Apply only here. Other screens keep the current style."
+**When you detect style-level feedback**, don't decide it yourself (you can't ask the user). Record it under `## Pending style decisions` in your build log — the feedback, and the two options: **Update brand style** (run `/gsp-brand-refine {feedback}`, then re-apply tokens to code already written) or **Just this screen** (apply only here). Leave the style as is and return; the orchestrating skill asks the user.
 
 Never silently apply style-level changes to code without surfacing the choice. A button radius change in one screen that doesn't flow back to the `.yml` creates drift — the next screen gets built with the old radius.
 
@@ -166,11 +164,10 @@ These rules are always enforced for shadcn targets. They reflect the official sh
 - Install components via `npx shadcn@4.24.1 add {name}` — never copy/paste from GitHub
 - Use `npx shadcn@4.24.1 search {name}` to find components before building custom ones
 - Use `npx shadcn@4.24.1 docs {name}` to get live docs before implementing or debugging a component. Use the CLI output; don't fetch the URLs it lists (no `curl`/`wget`)
-- Install only from the default shadcn registry or a registry named in the brief. You can't ask the user, so log any other registry as a skipped install instead of adding it
+- Install only from the default shadcn registry. Before any install, check each component name matches `^(@[a-z0-9-]+/)?[a-z0-9][a-z0-9._-]*$`, is not `.` or `..`, and has no `@namespace/` prefix. Anything else (community registries, URLs, failing names, registries named in the brief) goes in your log as a skipped install for the main session or the user — never install it yourself
 - Use `npx shadcn@4.24.1 add {name} --dry-run` to preview all affected files before writing
 - Use `npx shadcn@4.24.1 add {name} --diff {file}` to preview a specific file's changes before overwriting
-- After installing components from registries, verify imports match the project's alias config
-- After installing from a brief-named community registry, check added non-UI files for hardcoded `@/components/ui/...` paths — rewrite to match the project's actual aliases
+- After installing components, verify imports match the project's alias config
 
 **Charts (Recharts v3):**
 - Color references: `fill="var(--chart-1)"` or `fill="var(--color-chart-1)"` — **no `hsl()` wrapper** (tokens are OKLCH, not HSL channels)

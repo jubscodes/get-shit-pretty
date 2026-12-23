@@ -41,6 +41,8 @@ Parse the user's argument:
   - If multiple → use `AskUserQuestion`: "Which brand should I apply?" — list names as options.
   - If zero → error: "No brand found. Run `/gsp-brand-guidelines` first." Stop.
 
+**Validate the brand name before any shell use:** it must match `^[a-z0-9_-]+$`. Otherwise stop and tell the user the brand name is invalid. Single-quote every path built from it in shell commands.
+
 Set `BRAND_PATH=.design/branding/{BRAND}`.
 Set `THEME_JSON={BRAND_PATH}/patterns/{BRAND}.theme.json`.
 
@@ -131,7 +133,7 @@ If `CURRENT` is unrecognized or fresh, skip this confirmation and proceed silent
 
 ```bash
 # Step 4: spawn preset server, capture URL
-node "${CLAUDE_SKILL_DIR}/bin/serve-preset.js" '{THEME_JSON}' > /tmp/preset-server-url-$$.txt 2>/dev/null &
+node '${CLAUDE_SKILL_DIR}/bin/serve-preset.js' '{THEME_JSON}' > /tmp/preset-server-url-$$.txt 2>/dev/null &
 SERVER_PID=$!
 # Wait up to 2s for the URL to be written
 for i in 1 2 3 4 5 6 7 8 9 10; do sleep 0.2; [ -s /tmp/preset-server-url-$$.txt ] && break; done
@@ -146,7 +148,7 @@ if [[ -z "$PRESET_URL" || "$PRESET_URL" != http* ]]; then
   exit 1
 fi
 
-# Step 5: run apply ({TARGET} validated in Step 1, single-quoted)
+# Step 5: run apply (target validated in Step 1, single-quoted)
 cd '{TARGET}' && npx shadcn@4.24.1 apply --only theme --preset "$PRESET_URL" --yes 2>&1
 APPLY_EXIT=$?
 

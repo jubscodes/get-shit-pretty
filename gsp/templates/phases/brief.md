@@ -40,7 +40,9 @@ Each chunk follows the standard chunk format. Below is the structural reference 
 - Links to brand system components: `{BRAND_PATH}/patterns/components/{name}.md`
 
 ### install-manifest.md
-- Component names (shadcn/rn-reusables) and npm package names, one per line — names only, no commands; `/gsp-scaffold` builds the install commands
+- Two headed sections, names only, one per line, no commands (`/gsp-scaffold` builds the install commands):
+  - `## Components` — shadcn or rn-reusables component names
+  - `## Packages` — npm package names
 - Only produced for shadcn/rn-reusables targets
 
 ### gap-analysis.md

@@ -10,6 +10,7 @@ allowed-tools:
   - WebFetch
   - Grep
   - Glob
+  - AskUserQuestion
 ---
 <context>
 Phase 2 of the GSP project diamond. Deep research phase that investigates UX patterns, competitor experiences, technical approaches, accessibility strategies, and content patterns specific to what this project is building.
@@ -31,6 +32,11 @@ Deep research into UX patterns, competitor experiences, and technical approaches
 <execution_context>
 @${CLAUDE_SKILL_DIR}/../../templates/phases/research.md
 </execution_context>
+
+<rules>
+- Always use `AskUserQuestion` for user-facing questions — never raw text prompts
+- One decision per question — never batch multiple questions in a single message
+</rules>
 
 <process>
 ## Step 0: Resolve project and brand
@@ -87,7 +93,12 @@ Read:
 
 ## Step 1.75: Pre-fetch references
 
-If competitor URLs or reference sites are mentioned in BRIEF.md or `{PROJECT_PATH}/references/`, use `WebFetch` to pre-fetch them. This warms content for the researcher agent.
+If competitor URLs or reference sites are mentioned in BRIEF.md or `{PROJECT_PATH}/references/`, list them (within the caps below), then use `AskUserQuestion`:
+- **Fetch these** — "Pre-fetch the listed URLs"
+- **Adjust** — "I want to remove or add URLs"
+- **Skip** — "Don't fetch anything"
+
+Use `WebFetch` only on the URLs the user confirmed. This warms content for the researcher agent.
 
 **Caps:** max 5 competitor URLs per project, max 3 doc URLs per technical area. Pre-fetched content is inlined into the agent prompt; the agent uses WebSearch only for targeted gaps that content doesn't cover.
 
