@@ -4,7 +4,6 @@ description: Audits existing brand identities for evolution. Spawned by /gsp-bra
 tools: Read, Write, Grep, Glob, WebSearch, WebFetch
 disallowedTools: Edit, Bash
 maxTurns: 40
-permissionMode: acceptEdits
 color: magenta
 ---
 

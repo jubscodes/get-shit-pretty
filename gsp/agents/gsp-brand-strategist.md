@@ -4,7 +4,6 @@ description: Develops brand strategy, voice, and messaging. Spawned by /gsp-bran
 tools: Read, Write, Grep, Glob, WebSearch, WebFetch
 disallowedTools: Edit, Bash
 maxTurns: 40
-permissionMode: acceptEdits
 color: magenta
 ---
 

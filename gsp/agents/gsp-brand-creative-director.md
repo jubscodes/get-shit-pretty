@@ -4,7 +4,6 @@ description: Creative director — makes visual identity decisions (logo, color,
 tools: Read, Write, Edit, Grep, Glob, WebFetch
 disallowedTools: Bash
 maxTurns: 30
-permissionMode: acceptEdits
 color: magenta
 ---
 

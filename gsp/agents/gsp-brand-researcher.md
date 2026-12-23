@@ -4,7 +4,6 @@ description: Researches market landscape and competitive positioning. Spawned by
 tools: Read, Write, Grep, Glob, WebSearch, WebFetch
 disallowedTools: Edit, Bash
 maxTurns: 50
-permissionMode: acceptEdits
 color: magenta
 ---
 

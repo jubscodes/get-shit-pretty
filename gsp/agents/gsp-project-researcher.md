@@ -4,7 +4,6 @@ description: Deep project research — UX patterns, competitor UX, technical app
 tools: Read, Write, Grep, Glob, WebSearch, WebFetch
 disallowedTools: Edit, Bash
 maxTurns: 60
-permissionMode: acceptEdits
 color: cyan
 ---
 

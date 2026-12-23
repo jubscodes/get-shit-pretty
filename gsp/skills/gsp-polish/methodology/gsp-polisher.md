@@ -52,7 +52,7 @@ For each pattern in INDEX.yml:
 
 Group all safe-auto findings by file. For each file:
 
-1. Call `bash "{SAFETY_WRAP}" begin {file-path}` — this backs up the file to `{file-path}.polish-backup`
+1. Call `bash "{SAFETY_WRAP}" begin '{file-path}'` (path single-quoted) — this backs up the file to `{file-path}.polish-backup`. If the path contains a `'`, do not auto-apply to that file: demote its safe-auto findings to `proposed-fixes.md`
 2. Apply all safe-auto fixes for that file via `Edit` (one Edit per finding)
 3. Call `bash "{SAFETY_WRAP}" check` — runs `tsc --noEmit` on the project
 4. If tsc passes: `bash "{SAFETY_WRAP}" commit` — deletes the backup

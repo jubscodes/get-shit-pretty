@@ -27,7 +27,7 @@ npm install --save-dev next react react-dom typescript @types/node @types/react 
    - `src/app/page.tsx` — placeholder page
    - `src/app/globals.css` — Tailwind import (see `postcss-and-tailwind.md` for v4 source scoping)
 
-4. Run `npx next build` to verify the base stack compiles before proceeding.
+4. Run `npx --no-install next build` to verify the base stack compiles before proceeding.
 
 Then initialize shadcn:
 ```bash

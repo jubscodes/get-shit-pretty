@@ -213,7 +213,7 @@ Check `{runtime-dir}/VERSION` exists and contains a valid semver string.
 Check if `~/.claude/skills/` contains `gsp-*` directories when running from a local install. These cause duplicates between global and local.
 - Run: `ls ~/.claude/skills/ | grep '^gsp-'`
 - No matches → PASS
-- Matches found → FAIL: "Found {N} stale GSP skills in ~/.claude/skills/. Fix: run `pnpm dlx get-shit-pretty --claude --local` (or `bunx get-shit-pretty --claude --local`) to reinstall (the installer cleans stale globals automatically), or manually remove: `rm -rf ~/.claude/skills/gsp-*`"
+- Matches found → FAIL: "Found {N} stale GSP skills in ~/.claude/skills/. Fix: run `pnpm dlx get-shit-pretty --claude --local` (or `bunx get-shit-pretty --claude --local`) to reinstall (the installer cleans stale globals automatically), or uninstall the global copy: `pnpm dlx get-shit-pretty --claude --global --uninstall`"
 
 ## Stack Compliance Checks (shadcn targets)
 

@@ -16,6 +16,7 @@
     "scripts",
     "gsp",
     "!gsp/**/CLAUDE.md",
+    "!gsp/hooks/hooks.json",
     "!scripts/check-runtime-edit.sh",
     "!scripts/check-package-deps.sh"
   ],
