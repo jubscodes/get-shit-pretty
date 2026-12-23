@@ -55,6 +55,7 @@ Skill names are left-padded with 4 spaces. Descriptions start at column 27 (4 in
     /gsp-project-build     implement designs in the codebase
     /gsp-project-review    QA validate implementation against designs
     /gsp-add-reference     add reference material to a project
+    /gsp-design-inspiration  find references, build a moodboard
 
   ─── Expertise ───────────────────────
 

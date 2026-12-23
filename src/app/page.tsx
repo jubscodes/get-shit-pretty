@@ -110,6 +110,7 @@ export default function Home() {
               { cmd: "/gsp-project-critique", desc: "Nielsen's heuristics + WCAG 2.2 AA audit", tag: "project" },
               { cmd: "/gsp-project-build", desc: "Parallel agents build to production code", tag: "project" },
               { cmd: "/gsp-project-review", desc: "QA validation against design intent", tag: "project" },
+              { cmd: "/gsp-design-inspiration", desc: "Curated moodboards from Pinterest, Behance, Dribbble", tag: "project" },
               { cmd: "/gsp-color", desc: "OKLCH palettes, contrast, semantic mapping, dark mode", tag: "expertise" },
               { cmd: "/gsp-typography", desc: "Fluid type scales, pairing, vertical rhythm", tag: "expertise" },
               { cmd: "/gsp-visuals", desc: "Imagery, 3D, textures, surface treatments", tag: "expertise" },

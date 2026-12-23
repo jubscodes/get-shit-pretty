@@ -70,7 +70,7 @@ The researcher's chunks should consult the canonical owners rather than re-deriv
 
 ### Custom references
 
-If `{PROJECT_PATH}/references/INDEX.md` exists, load relevant references (competitor screenshots, brand guidelines, design specs). Pass to the researcher agent for context.
+If `{PROJECT_PATH}/references/INDEX.md` exists, load relevant references (competitor screenshots, brand guidelines, design specs, moodboard `manifest.json` files — never the moodboard HTML). Pass to the researcher agent for context.
 
 ### Project context
 

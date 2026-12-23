@@ -277,6 +277,7 @@ Validate what was built against the original design intent. Catches drift betwee
 | `/gsp-scaffold` | Deterministic stack setup — install deps, create configs, verify build |
 | `/gsp-accessibility-audit` | Full WCAG 2.2 AA accessibility audit |
 | `/gsp-add-reference` | Add reference material to a project |
+| `/gsp-design-inspiration` | Find visual references (Pinterest, Behance, Dribbble, Awwwards) and build an offline HTML moodboard, video included |
 | `/gsp-doctor` | Check project health |
 | `/gsp-update` | Update GSP to latest version |
 | `/gsp-art` | Craft ASCII art interactively |
@@ -491,7 +492,7 @@ get-shit-pretty/
 ├── scripts/               Hook scripts (statusline, lint-check, context recovery)
 ├── gsp/                   Source of truth for all content
 │   ├── agents/            11 subagents (gsp-*.md stubs + methodology in skills)
-│   ├── skills/            34 skills (*/SKILL.md + domains/ + references/ + methodology/)
+│   ├── skills/            36 skills (*/SKILL.md + domains/ + references/ + methodology/)
 │   ├── hooks/             Hooks (hooks.json)
 │   └── templates/         Config, state, brief, roadmap templates
 ├── dev/                   Internal dev tools (not installed to runtimes)

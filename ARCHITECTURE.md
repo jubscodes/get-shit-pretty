@@ -8,7 +8,7 @@ graph TB
         CLI["/gsp:start, /gsp:brand-research, ..."]
     end
 
-    subgraph "Skills Layer (34 skills)"
+    subgraph "Skills Layer (36 skills)"
         direction TB
         PS[Pipeline Skills]
         CS[Composable Skills]
@@ -291,7 +291,7 @@ gsp-start/
 └── SKILL.md
 ```
 
-Examples: `gsp-start`, `gsp-doctor`, `gsp-progress`, `gsp-help`, `gsp-phase-transition`, `gsp-add-reference`, `gsp-update`, `gsp-pretty`, `gsp-design-system`, `gsp-brand-refine`, `gsp-project-brief`, `gsp-brand-brief`
+Examples: `gsp-start`, `gsp-doctor`, `gsp-progress`, `gsp-help`, `gsp-phase-transition`, `gsp-add-reference`, `gsp-design-inspiration`, `gsp-update`, `gsp-pretty`, `gsp-design-system`, `gsp-brand-refine`, `gsp-project-brief`, `gsp-brand-brief`
 
 ### Profile 2 — Inline skill with references (no agent)
 

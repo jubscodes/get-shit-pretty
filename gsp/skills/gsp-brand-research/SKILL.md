@@ -88,4 +88,6 @@ Update `{BRAND_PATH}/STATE.md`: set Phase 1 (Discover) to `complete`.
 ## Step 5: Phase transition
 
 Invoke `/gsp-phase-transition` with phase `discover` and output directory `{BRAND_PATH}/discover/`.
+
+Mention that `/gsp-design-inspiration` can turn `mood-board-direction.md` into a visual board of real references before strategy. It's optional; identity picks the board up if one exists.
 </process>

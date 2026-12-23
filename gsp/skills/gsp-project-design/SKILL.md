@@ -61,7 +61,7 @@ Check `{PROJECT_PATH}/STATE.md` for design status. If status is `needs-revision`
 
 ### Custom references
 
-If `{PROJECT_PATH}/references/` exists, scan for files (images, PDFs, markdown, URLs). Pass any found references to the designer agent as additional context.
+If `{PROJECT_PATH}/references/` exists, scan for files (images, PDFs, markdown, URLs). Pass any found references to the designer agent as additional context. For `moodboard-*/` folders from `/gsp-design-inspiration`, pass `manifest.json` (groups and `why` lines), never the HTML.
 
 ### Brand patterns (chunk-first)
 

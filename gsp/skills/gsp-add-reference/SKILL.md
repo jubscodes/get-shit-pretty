@@ -13,6 +13,8 @@ allowed-tools:
 Adds reference material (screenshots, wireframes, brand guidelines, competitor examples, design specs, URLs) to a project's `references/` directory for use by all downstream agents.
 
 References are loaded by design, build, and research commands and passed to their agents as additional context.
+
+This skill attaches material the user already has. To go out and find references, use `/gsp-design-inspiration`.
 </context>
 
 <objective>
