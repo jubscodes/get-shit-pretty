@@ -59,46 +59,56 @@ process.stdin.on('end', () => {
       } catch (e) {}
     }
 
-    // ── Design state from .design/STATE.md ──
+    // ── Design state: newest .design/{projects,branding}/<name>/STATE.md, legacy .design/STATE.md as fallback ──
     let phase = '';
     let prettiness = '';
-    const statePath = path.join(dir, '.design', 'STATE.md');
+    const designDir = path.join(dir, '.design');
+    let statePath = path.join(designDir, 'STATE.md');
+    let newest = 0;
+    for (const kind of ['projects', 'branding']) {
+      try {
+        for (const name of fs.readdirSync(path.join(designDir, kind))) {
+          try {
+            const p = path.join(designDir, kind, name, 'STATE.md');
+            const mtime = fs.statSync(p).mtimeMs;
+            if (mtime > newest) { newest = mtime; statePath = p; }
+          } catch (e) {}
+        }
+      } catch (e) {}
+    }
     if (fs.existsSync(statePath)) {
       try {
         const state = fs.readFileSync(statePath, 'utf8');
-
-        // Parse current phase number
-        const phaseMatch = state.match(/\*\*Current Phase:\*\*\s*(\d+)/);
-        const phaseNum = phaseMatch ? parseInt(phaseMatch[1]) : 0;
 
         // Parse prettiness level
         const prettyMatch = state.match(/\*\*Prettiness Level:\*\*\s*(\d+)%/);
         const prettyPct = prettyMatch ? parseInt(prettyMatch[1]) : 0;
 
-        // Find phase name from table
-        const phaseNames = ['Setup', 'Research', 'Brand', 'System', 'Design', 'Spec', 'Review', 'Build', 'Launch'];
-        const phaseName = phaseNum > 0 && phaseNum <= 8 ? phaseNames[phaseNum] : 'Ready';
+        // Rows of the phase table: | # | Phase | Status | (later tables in the file are not phases)
+        const section = (state.split(/^## Phase Progress/m)[1] ?? state).split(/^## /m)[0];
+        const rows = [...section.matchAll(/\|\s*(\d+)\s*\|\s*([^|\n]+?)\s*\|\s*([\w-]+)\s*\|/g)];
 
-        // Find current phase status from table
-        let phaseStatus = '';
-        const tableRegex = /\|\s*(\d+)\s*\|\s*(\w+)\s*\|\s*(\w+)\s*\|/g;
-        let match;
-        while ((match = tableRegex.exec(state)) !== null) {
-          if (parseInt(match[1]) === phaseNum) {
-            phaseStatus = match[3].toLowerCase();
-            break;
-          }
-        }
+        // Skills only update the table, so the header number is used only when set (legacy files).
+        // Otherwise: the phase being worked on, else the last completed one.
+        const phaseMatch = state.match(/\*\*Current Phase:\*\*\s*(\d+)/);
+        const phaseNum = phaseMatch ? parseInt(phaseMatch[1]) : 0;
+        const row = phaseNum > 0
+          ? rows.find(r => parseInt(r[1]) === phaseNum)
+          : rows.find(r => /^(in-progress|needs-revision)$/i.test(r[3])) ||
+            rows.filter(r => /^complete$/i.test(r[3])).pop();
 
-        if (phaseNum > 0) {
-          phase = `Phase ${phaseNum}: ${phaseName}`;
-          if (phaseStatus && phaseStatus !== 'pending') {
+        if (row) {
+          phase = `Phase ${row[1]}: ${row[2]}`;
+          const phaseStatus = row[3].toLowerCase();
+          if (phaseStatus !== 'pending') {
             phase += ` (${phaseStatus})`;
           }
+        } else if (phaseNum > 0) {
+          phase = `Phase ${phaseNum}`;
         }
 
         // Build prettiness meter
-        if (prettyPct > 0 || phaseNum > 0) {
+        if (prettyPct > 0 || phase) {
           const prettyFilled = Math.floor(prettyPct / 12.5);
           const prettyBar = '\u2588'.repeat(prettyFilled) + '\u2591'.repeat(8 - prettyFilled);
           prettiness = `${prettyBar} ${prettyPct}% pretty`;
@@ -127,8 +137,8 @@ process.stdin.on('end', () => {
           try {
             const cache = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
             const age = Date.now() - (cache.ts || 0);
+            latest = cache.latest || null;
             if (age < 86400000) {
-              latest = cache.latest || null;
               shouldCheck = false;
             }
           } catch (e) {}
@@ -136,15 +146,19 @@ process.stdin.on('end', () => {
 
         // Background check if cache is stale
         if (shouldCheck && !process.env.NO_UPDATE_NOTIFIER) {
-          const { execFile } = require('child_process');
-          execFile('npm', ['view', 'get-shit-pretty', 'version', '--json'], { timeout: 5000 }, (err, stdout) => {
-            if (!err && stdout) {
-              try {
-                const ver = JSON.parse(stdout.trim());
-                fs.writeFileSync(cacheFile, JSON.stringify({ latest: ver, ts: Date.now() }));
-              } catch (e) {}
-            }
-          });
+          try {
+            // Stamp the cache first: a failed check (offline) must not respawn npm on every render
+            fs.writeFileSync(cacheFile, JSON.stringify({ latest, ts: Date.now() }));
+            const { execFile } = require('child_process');
+            execFile('npm', ['view', 'get-shit-pretty', 'version', '--json'], { timeout: 5000 }, (err, stdout) => {
+              if (!err && stdout) {
+                try {
+                  const ver = JSON.parse(stdout.trim());
+                  fs.writeFileSync(cacheFile, JSON.stringify({ latest: ver, ts: Date.now() }));
+                } catch (e) {}
+              }
+            });
+          } catch (e) {}
         }
 
         // Compare versions if we have cached latest
