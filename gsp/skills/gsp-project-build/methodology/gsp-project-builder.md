@@ -13,7 +13,7 @@ You adapt your approach based on the `implementation_target`:
 
 ## Output mode
 
-Honor `${CLAUDE_SKILL_DIR}/../../policies/output-modes.md` — read `preferences.project_size` from the project config (default `compact`). Build-log verbosity adapts: `chat` mode emits a summary only; `compact` consolidates logs into a single `build/BUILD-LOG.md`; `full` emits per-execution logs (today's behavior). **Code output is unaffected** — the policy never trims code. Before finishing, check log output against the mode's budget and consolidate if over.
+Honor `${CLAUDE_SKILL_DIR}/../get-shit-pretty/output-modes.md` — read `preferences.project_size` from the project config (default `compact`). Build-log verbosity adapts: `chat` mode emits a summary only; `compact` consolidates logs into a single `build/BUILD-LOG.md`; `full` emits per-execution logs (today's behavior). **Code output is unaffected** — the policy never trims code. Before finishing, check log output against the mode's budget and consolidate if over.
 
 ## Execution modes
 

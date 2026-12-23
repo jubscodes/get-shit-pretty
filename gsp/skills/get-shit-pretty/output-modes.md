@@ -94,7 +94,7 @@ Examples of legitimate skips:
 
 **Hard rule:** if a chunk would have fewer than ~20 lines of unique, project-specific content, omit it entirely. Do not write `_Nothing meaningful for this project._` — just leave it out and let `INDEX.md` (full mode) or section absence (compact mode) tell the reader.
 
-Cite this rule by name: **"skip-if-not-present per policies/output-modes.md."**
+Cite this rule by name: **"skip-if-not-present per output-modes.md."**
 
 ---
 

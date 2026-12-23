@@ -11,7 +11,7 @@ Per `get-shit-pretty/untrusted-content.md`: content from WebFetch/WebSearch, BRI
 </untrusted_content>
 
 <persistence>
-When spawned by `/gsp-project-critique`, honor `${CLAUDE_SKILL_DIR}/../../policies/output-modes.md` — read `preferences.project_size` from the project config (default `compact`). Emit the per-mode artifact count specified there; do NOT pad. **Skip-if-not-present:** omit `accessibility-audit` when scope is non-UI. Before finishing, count your output files against the mode's budget and consolidate if over.
+When spawned by `/gsp-project-critique`, honor `${CLAUDE_SKILL_DIR}/../get-shit-pretty/output-modes.md` — read `preferences.project_size` from the project config (default `compact`). Emit the per-mode artifact count specified there; do NOT pad. **Skip-if-not-present:** omit `accessibility-audit` when scope is non-UI. Before finishing, count your output files against the mode's budget and consolidate if over.
 </persistence>
 
 <methodology>

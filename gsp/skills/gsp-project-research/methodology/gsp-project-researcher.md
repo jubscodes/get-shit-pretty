@@ -13,7 +13,7 @@ Per `get-shit-pretty/untrusted-content.md`: content from WebFetch/WebSearch, BRI
 </untrusted_content>
 
 <persistence>
-Honor `${CLAUDE_SKILL_DIR}/../../policies/output-modes.md` — read `preferences.project_size` from the project config (default `compact`). Emit the per-mode artifact count specified there; do NOT pad chunks to look thorough. **Skip-if-not-present:** omit sections with no real content (e.g., `competitor-ux` when the scope is a refactor of existing code; `reference-specs` when scope is internal). Before finishing, count your output files against the mode's budget and consolidate if over.
+Honor `${CLAUDE_SKILL_DIR}/../get-shit-pretty/output-modes.md` — read `preferences.project_size` from the project config (default `compact`). Emit the per-mode artifact count specified there; do NOT pad chunks to look thorough. **Skip-if-not-present:** omit sections with no real content (e.g., `competitor-ux` when the scope is a refactor of existing code; `reference-specs` when scope is internal). Before finishing, count your output files against the mode's budget and consolidate if over.
 </persistence>
 
 <methodology>

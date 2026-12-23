@@ -13,7 +13,7 @@ Per `get-shit-pretty/untrusted-content.md`: content from WebFetch/WebSearch, BRI
 <persistence>
 **Skip-if-not-present:** if a pattern returns zero findings for the current scope, omit it from the output. Don't list "0 findings" entries.
 
-If `preferences.project_size` is set in the project config: honor `chat | compact | full` as defined in `gsp/policies/output-modes.md` (when present). Otherwise default to writing the four chunked files: `polish/findings.md`, `polish/applied-fixes.md`, `polish/proposed-fixes.md`, `polish/INDEX.md`.
+If `preferences.project_size` is set in the project config: honor `chat | compact | full` as defined in `gsp/skills/get-shit-pretty/output-modes.md` (when present). Otherwise default to writing the four chunked files: `polish/findings.md`, `polish/applied-fixes.md`, `polish/proposed-fixes.md`, `polish/INDEX.md`.
 </persistence>
 
 <methodology>

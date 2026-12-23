@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SubagentStop hook — verify a project-pipeline agent's output respects the project's
-# declared output mode (chat | compact | full). See gsp/policies/output-modes.md.
+# declared output mode (chat | compact | full). See gsp/skills/get-shit-pretty/output-modes.md.
 #
 # Usage: check-artifact-size.sh <agent-name>
 # Exit 0 if within budget (or skip cases); exit 1 with stdout message if over budget.
@@ -45,7 +45,7 @@ esac
 PHASE_PATH="${PROJECT_PATH}${PHASE_DIR}"
 if [ ! -d "$PHASE_PATH" ]; then exit 0; fi
 
-# Per-mode budget. See gsp/policies/output-modes.md for the canonical table.
+# Per-mode budget. See gsp/skills/get-shit-pretty/output-modes.md for the canonical table.
 case "$MODE" in
   chat)
     MAX_FILES=1
@@ -84,7 +84,7 @@ Phase directory: ${PHASE_PATH}
 Files emitted:   ${FILE_COUNT} (budget: ${MAX_FILES})
 Total lines:     ${TOTAL_LINES} (budget: ${MAX_LINES})
 
-Per gsp/policies/output-modes.md, "${MODE}" mode requires consolidated output. Ask the agent to:
+Per gsp/skills/get-shit-pretty/output-modes.md, "${MODE}" mode requires consolidated output. Ask the agent to:
 1. Consolidate the per-chunk files into a single ${PHASE_DIR}/PHASE.md with H2 sections matching the chunk vocabulary
 2. Delete the redundant chunk files
 3. Update ${PHASE_DIR}/INDEX.md to reflect the consolidated structure
