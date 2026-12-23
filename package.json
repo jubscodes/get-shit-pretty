@@ -14,7 +14,10 @@
     ".mcp.json",
     "bin",
     "scripts",
-    "gsp"
+    "gsp",
+    "!gsp/**/CLAUDE.md",
+    "!scripts/check-runtime-edit.sh",
+    "!scripts/check-package-deps.sh"
   ],
   "keywords": [
     "design",
