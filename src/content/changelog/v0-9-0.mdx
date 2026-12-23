@@ -43,12 +43,12 @@ Both behaviors are documented as known limitations in the changelog and tracked 
 
 ## Pipeline mental model after this release
 
-| Skill | Owns |
-|---|---|
-| `/gsp-scaffold` | Stack only — init, components.json, build verify |
-| `/gsp-brand-guidelines` | Emit brand spec + prompt to install |
-| `/gsp-brand-apply` | Install theme into a shadcn codebase |
-| `/gsp-brand-refine` | Refine tokens + prompt to re-install |
-| `/gsp-project-build` | Layout primitives + screens (verifies tokens, never pastes) |
+What each skill owns:
+
+- `/gsp-scaffold` — stack only: init, components.json, build verify
+- `/gsp-brand-guidelines` — emit brand spec + prompt to install
+- `/gsp-brand-apply` — install theme into a shadcn codebase
+- `/gsp-brand-refine` — refine tokens + prompt to re-install
+- `/gsp-project-build` — layout primitives + screens (verifies tokens, never pastes)
 
 Each phase has one responsibility, and theme installation is its own concern that anyone can re-run on demand.

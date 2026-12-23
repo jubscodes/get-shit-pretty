@@ -386,8 +386,8 @@ Every phase writes structured output to `.design/`:
 
 - **Statusline** — live display of model, phase, prettiness score, context usage (Claude Code). The only thing the installer wires into your settings.
 - **Hooks** (`gsp/hooks/hooks.json`, this repo's development hooks, from a clone only) — SessionStart context recovery, SubagentStop deliverable checks, PreToolUse runtime-dir guard
-- **Figma MCP** (`.mcp.json` in the GitHub repo, opt-in) — Figma's official remote server, read designs into your pipeline
-- **GitHub MCP** (`.mcp.json` in the GitHub repo, opt-in) — issues and PRs accessible from within the pipeline
+- **Figma MCP** (`.mcp.json` in the GitHub repo, opt-in) — Figma's official remote server. No GSP skill calls it; use it alongside GSP from your client
+- **GitHub MCP** (`.mcp.json` in the GitHub repo, opt-in) — GitHub's official remote server. No GSP skill calls it; `/gsp-project-brief` reads a GitHub issue through the `gh` CLI instead
 
 See [Security](#security) for exactly what runs.
 
@@ -491,7 +491,7 @@ Select individual skills to install. Works with Claude Code, Cursor, Copilot, Ge
 
 **What the installer writes.** `bin/install.js` uses only Node builtins: no network, no child processes, no `postinstall` script, zero production dependencies. It copies skills, agents and templates into the runtime directory you choose (see the table above), plus, for Claude Code, `hooks/gsp-statusline.js` and `hooks/statusline-dispatcher.js` (no other hook script), a `gsp-manifest.json` listing what it created, and a one-time `settings.json.gsp-bak` before it first changes your `settings.json`. The only key it writes to `settings.json` is `statusLine`, and if you already have one it asks first (non-interactive installs keep yours unless you pass `--force-statusline`). `--uninstall` removes it.
 
-**Which hooks run.** Only the statusline, on each render. It reads `.design/` state and the client's stdin JSON locally. `gsp/hooks/hooks.json`, `claude-settings.template.json` and the scripts they call are not in the npm package. They are this repo's development hooks (local `bash` scripts: a runtime-dir edit guard, a production-dependency guard, eslint on edited files, deliverable-size checks). They are available from a clone of the repo only.
+**Which hooks run.** Only the statusline, on each render. It reads `.design/` state and the client's stdin JSON locally. `gsp/hooks/hooks.json`, `claude-settings.template.json` and the scripts they call are not in the npm package. They are this repo's development hooks (local `bash` scripts: a runtime-dir edit guard, eslint on edited files, deliverable-size checks). They are available from a clone of the repo only.
 
 **Network calls.** One: the statusline runs `npm view get-shit-pretty version` at most once every 24 hours to show an update hint. Set `NO_UPDATE_NOTIFIER=1` to turn it off. Nothing else in the package makes network calls or sends data anywhere.
 

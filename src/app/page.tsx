@@ -138,7 +138,7 @@ export default function Home() {
               </div>
             ))}
             <div className="border-t border-border px-6 py-3 text-muted-foreground/50 text-center">
-              + 19 more skills — /gsp-help to see all
+              + 18 more skills — /gsp-help to see all
             </div>
           </div>
 
@@ -188,7 +188,7 @@ export default function Home() {
                   "MIT licensed. Inspect every prompt, every agent, every skill. Zero production dependencies. Fork it, extend it, make it yours.",
               },
               {
-                title: "11 specialized agents",
+                title: "13 specialized agents",
                 description:
                   "Brand strategist, creative director, project designer, accessibility auditor — real design roles, not generic assistants.",
               },
@@ -205,7 +205,7 @@ export default function Home() {
               {
                 title: "Figma + GitHub",
                 description:
-                  "MCP servers bundled. Read designs from Figma, track issues on GitHub — directly from your pipeline.",
+                  "Optional, never bundled. Add the Figma or GitHub MCP server yourself and use it alongside GSP from your client. /gsp-project-brief can read a GitHub issue through the gh CLI.",
               },
             ].map((feature) => (
               <div

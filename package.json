@@ -17,7 +17,6 @@
     "!gsp/**/CLAUDE.md",
     "!gsp/hooks/hooks.json",
     "!scripts/check-runtime-edit.sh",
-    "!scripts/check-package-deps.sh",
     "!scripts/lint-check.sh",
     "!scripts/check-artifact-size.sh",
     "!scripts/gsp-context-recovery.sh"

@@ -11,10 +11,6 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PROJECT_DIR}\"/scripts/check-runtime-edit.sh"
-          },
-          {
-            "type": "command",
-            "command": "bash \"${CLAUDE_PROJECT_DIR}\"/scripts/check-package-deps.sh"
           }
         ]
       }

@@ -3,24 +3,23 @@
 # declared output mode (chat | compact | full). See gsp/skills/get-shit-pretty/output-modes.md.
 #
 # Usage: check-artifact-size.sh <agent-name>
-# Exit 0 if within budget (or skip cases); exit 1 with stdout message if over budget.
+# Reads the hook JSON on stdin. Exit 0 if within budget (or skip cases). Over budget:
+# message on stderr and exit 2, which keeps the subagent working and shows it the message.
 
 set -euo pipefail
 
 AGENT="${1:-}"
 if [ -z "$AGENT" ]; then exit 0; fi
 
-# Locate the active project (first one under .design/projects/ with a STATE.md).
-PROJECT_PATH=""
-if [ -d ".design/projects" ]; then
-  for dir in .design/projects/*/; do
-    if [ -f "${dir}STATE.md" ]; then
-      PROJECT_PATH="$dir"
-      break
-    fi
-  done
-fi
-if [ -z "$PROJECT_PATH" ]; then exit 0; fi
+# Already continuing because of this hook: don't block again (no loop).
+INPUT=""
+if [ ! -t 0 ]; then INPUT=$(cat); fi
+if echo "$INPUT" | grep -q '"stop_hook_active"[[:space:]]*:[[:space:]]*true'; then exit 0; fi
+
+# Locate the active project: the one whose STATE.md was modified last.
+STATE=$(ls -t .design/projects/*/STATE.md 2>/dev/null | head -n 1 || true)
+if [ -z "$STATE" ]; then exit 0; fi
+PROJECT_PATH="${STATE%STATE.md}"
 
 CONFIG="${PROJECT_PATH}config.json"
 if [ ! -f "$CONFIG" ]; then exit 0; fi
@@ -28,7 +27,7 @@ if [ ! -f "$CONFIG" ]; then exit 0; fi
 # Extract project_size. Cheap grep/sed — avoids a jq dependency since the npm package
 # ships zero prod deps.
 MODE=$(grep -o '"project_size"[[:space:]]*:[[:space:]]*"[^"]*"' "$CONFIG" \
-  | sed 's/.*"\([^"]*\)"$/\1/' | head -n 1)
+  | sed 's/.*"\([^"]*\)"$/\1/' | head -n 1 || true)
 if [ -z "$MODE" ]; then MODE="compact"; fi
 
 # Agent → phase directory mapping.
@@ -65,7 +64,8 @@ case "$MODE" in
     ;;
 esac
 
-FILE_COUNT=$(find "$PHASE_PATH" -maxdepth 2 -name "*.md" -type f 2>/dev/null | wc -l | tr -d ' ')
+# INDEX.md is the map of the files, not a deliverable: it does not count against the file budget.
+FILE_COUNT=$(find "$PHASE_PATH" -maxdepth 2 -name "*.md" ! -name INDEX.md -type f 2>/dev/null | wc -l | tr -d ' ')
 TOTAL_LINES=$(find "$PHASE_PATH" -maxdepth 2 -name "*.md" -type f -exec cat {} \; 2>/dev/null | wc -l | tr -d ' ')
 
 OVER_FILES=0
@@ -77,14 +77,14 @@ if [ "$OVER_FILES" -eq 0 ] && [ "$OVER_LINES" -eq 0 ]; then
   exit 0
 fi
 
-cat <<EOF
+cat >&2 <<EOF
 Output mode violation — agent "${AGENT}" exceeded the budget for project_size="${MODE}".
 
 Phase directory: ${PHASE_PATH}
 Files emitted:   ${FILE_COUNT} (budget: ${MAX_FILES})
 Total lines:     ${TOTAL_LINES} (budget: ${MAX_LINES})
 
-Per gsp/skills/get-shit-pretty/output-modes.md, "${MODE}" mode requires consolidated output. Ask the agent to:
+Per gsp/skills/get-shit-pretty/output-modes.md, "${MODE}" mode requires consolidated output. Before finishing:
 1. Consolidate the per-chunk files into a single ${PHASE_DIR}/PHASE.md with H2 sections matching the chunk vocabulary
 2. Delete the redundant chunk files
 3. Update ${PHASE_DIR}/INDEX.md to reflect the consolidated structure
@@ -92,4 +92,4 @@ Per gsp/skills/get-shit-pretty/output-modes.md, "${MODE}" mode requires consolid
 Skip-if-not-present: omit sections that have no real content for this project. Do not pad.
 EOF
 
-exit 1
+exit 2

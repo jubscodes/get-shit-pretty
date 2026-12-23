@@ -1,0 +1,80 @@
+---
+title: "v0.11.0 -- Security hardening + a safer installer"
+date: "2026-12-22T10:00:00"
+excerpt: "A security release. The Figma MCP entry no longer names a package someone else could publish, skills stop pre-approving shell commands, and the installer only removes files it created. Read the upgrade notes before updating."
+tags: ["security", "installer", "accessibility"]
+slug: "v0-11-0"
+---
+
+## Upgrading
+
+Six things to know before you update:
+
+- **If you copied the old `.mcp.json` into a project**, replace its `figma` entry with the http form: `"figma": { "type": "http", "url": "https://mcp.figma.com/mcp" }`. The installer never copied that file, so this only applies if you copied it by hand.
+- **Your own `gsp-*` skills are safe.** The upgrade removes only skills GSP shipped. Any `gsp-*` skill folder you made yourself is kept and listed as "Kept your …".
+- **A corrupt `settings.json` now stops the install** instead of being overwritten. Fix or move the file and run the installer again. Before GSP first changes a valid `settings.json`, it saves a one-time copy as `settings.json.gsp-bak`.
+- **`/gsp-accessibility-audit` is now `/gsp-accessibility`.**
+- **`/gsp-pretty` now asks before running shell commands.**
+- **Build checks need your project's dependencies installed.** They run `npx --no-install`, so run your package manager's install first.
+
+## Security
+
+### The Figma MCP entry
+
+The repo's `.mcp.json` ran `npx -y @anthropic/mcp-figma`. That package does not exist on npm and the name is not one GSP controls, so if anyone ever published it, it would run on your machine. The entry now points at Figma's official remote server, `https://mcp.figma.com/mcp` — OAuth in your client, no local process, no token in the file ([#237](https://github.com/jubscodes/get-shit-pretty/pull/237)).
+
+The npm package no longer ships `.mcp.json` at all. The Figma and GitHub MCP servers are optional and you add them yourself. Versions 0.10.0 and older are deprecated on npm, and the README has a new Security section covering what the installer writes, which hooks run, and the one network call GSP makes (the statusline's daily npm version check, which now honours `NO_UPDATE_NOTIFIER=1`).
+
+### Skills stop pre-approving shell commands
+
+No skill carries a bare `Bash` permission anymore. Research, strategy, identity, design and critique skills lost shell access entirely. The rest are scoped to the one command they need, or go through your normal permission prompt for builds, installs, `npx`, `git`, `rm`/`mv` and the updater.
+
+Along the same line:
+
+- `.design/` files and fetched web pages are treated as untrusted data, never as instructions. Fetched pages are wrapped in `<fetched_content>`, and `/gsp-project-research` lists the URLs it found and asks before fetching them.
+- `/gsp-scaffold` no longer runs commands from `install-manifest.md`. It reads component and package names, validates each one, builds the command from a pinned template and confirms before installing.
+- Brand names, app paths, preset names and `--scope` values are validated and single-quoted before they reach a shell.
+- Scaffold CLIs are pinned to exact versions (`shadcn@4.24.1`, `create-next-app@16.5.0`, `create vite@9.4.0`, `@react-native-reusables/cli@0.7.1`) instead of `@latest`.
+- Builders install only from the default shadcn registry and log anything else as a skipped install for you to run.
+- Subagents no longer ask you questions directly — they record decisions and the orchestrating skill asks.
+
+### The installer no longer deletes or clobbers your files
+
+Installs now record what they create in `gsp-manifest.json`, and re-install and uninstall delete only those paths. From 0.11.0 on, only GSP's own files are removed.
+
+The first upgrade from 0.10.1 or earlier has no manifest yet, so that one run falls back to the legacy cleanup. That cleanup now removes skills only by exact shipped name, never by `gsp-` prefix, and inside a skill folder GSP still ships it deletes only the files the package also has.
+
+Settings writes are atomic and never go through a symlink. Uninstall restores the statusline GSP replaced.
+
+### Hooks and runtimes
+
+- The lint-check hook is removed from the builder and polisher agents — it executed your project's eslint config with no prompt. The installer copies no hook script besides the two statusline files.
+- On OpenCode, Gemini and Codex, `${CLAUDE_SKILL_DIR}` now resolves to the installed skill's own directory, never `.`, which a model could resolve against a cloned project and run that project's scripts.
+- OpenCode agents install as `mode: subagent` so skills can spawn them. Gemini maps Grep to `grep_search` and no longer gets a Claude-only `statusLine`.
+- Only `gsp-*` agents are installed, so the repo's `agents/CLAUDE.md` no longer lands in your `agents/` folder.
+- The installer refuses a target directory containing quotes, `$`, a backtick or a newline.
+
+### Supply chain
+
+npm releases now publish from GitHub Actions with trusted publishing (OIDC) and provenance, behind a maintainer-approved environment. No npm token exists. The repo gains `SECURITY.md` for private vulnerability reports and Dependabot for actions and npm. The package no longer ships contributor docs, `gsp/hooks/hooks.json`, `.mcp.json` or the repo-only hook scripts.
+
+## New: `/gsp-polish`
+
+Detects and fixes AI-slop craft failures in your codebase — scrolling text without a fade mask, default chart palettes, lorem placeholders, missing empty states, hardcoded hex outside tokens. It runs automatically after build and you can invoke it anytime ([#222](https://github.com/jubscodes/get-shit-pretty/pull/222)).
+
+## Output modes for the project pipeline
+
+Set `preferences.project_size` to `chat`, `compact` or `full` to cap how many chunks each project-phase agent writes ([#221](https://github.com/jubscodes/get-shit-pretty/pull/221)).
+
+## One accessibility skill
+
+`gsp-accessibility-audit` merged into `gsp-accessibility`. One skill, six modes (`check`, `validate`, `tokens`, `design`, `code`, `statement`), and it picks the right mode from project state when you pass no flags ([#228](https://github.com/jubscodes/get-shit-pretty/pull/228)).
+
+`/gsp-accessibility --validate` also appends a timestamped pass/fail block to `wcag-validate.log` next to the tokens file, so the brand-guidelines WCAG gate can be audited after the fact ([#225](https://github.com/jubscodes/get-shit-pretty/pull/225)).
+
+## Smaller changes
+
+- Twelve skill descriptions now list `use when:` triggers, so natural phrasing routes to the right skill ([#229](https://github.com/jubscodes/get-shit-pretty/pull/229)).
+- The four brand-phase skills open with a `**Prerequisites:**` line naming the upstream phases they need.
+- `output-modes.md` now reaches installed users. It lived in a folder that shipped but was never installed, so every reference to it dangled.
+- `gsp-doctor` body trimmed 400L → 149L and `gsp-scaffold` 316L → 236L, with the detail moved into files loaded on demand ([#226](https://github.com/jubscodes/get-shit-pretty/pull/226), [#227](https://github.com/jubscodes/get-shit-pretty/pull/227)).

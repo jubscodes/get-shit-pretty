@@ -85,6 +85,7 @@ function useShimmer(
   useEffect(() => {
     const pre = preRef.current;
     if (!pre) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     const charMap = buildCharMap(lines);
     const textNodes: { node: Text; start: number }[] = [];
