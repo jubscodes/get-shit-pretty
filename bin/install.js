@@ -130,6 +130,8 @@ function parseConfigDirArg() {
   return null;
 }
 const explicitConfigDir = parseConfigDirArg();
+// Every runtime would land in that one dir, each deleting the previous one's files through its manifest
+const CONFIG_DIR_ONE_RUNTIME = '--config-dir takes one runtime at a time: run once per runtime (e.g. --claude --config-dir <dir>), each with its own directory';
 
 // Taglines
 const taglines = [
@@ -355,9 +357,9 @@ function isGlobalTarget(runtime) {
     || (runtime === 'codex' && real(getCodexSkillsDir(false)) === real(getCodexSkillsDir(true)));
 }
 
-// Claude Code keeps GSP's statusLine in settings.json; Gemini is read so uninstall drops one older versions wrote
-function readRuntimeSettings(targetDir, runtime) {
-  return runtime === 'claude' || runtime === 'gemini' ? readSettings(path.join(targetDir, 'settings.json')) : {};
+// Claude Code keeps GSP's statusLine in settings.json; Gemini's is read on uninstall only, to drop one older versions wrote
+function readRuntimeSettings(targetDir, runtime, uninstalling = false) {
+  return runtime === 'claude' || (uninstalling && runtime === 'gemini') ? readSettings(path.join(targetDir, 'settings.json')) : {};
 }
 
 function fatal(e) {
@@ -394,7 +396,7 @@ function claim(file) {
   if (created) created.add(p);
   return true;
 }
-function writeOut(file, data) { if (claim(file)) fs.writeFileSync(file, data); }
+function writeOut(file, data) { if (!claim(file)) return false; fs.writeFileSync(file, data); return true; }
 function copyOut(src, dest) { if (!claim(dest)) return false; fs.copyFileSync(src, dest); return true; }
 
 function readManifest(targetDir) {
@@ -865,9 +867,10 @@ function convertClaudeToOpencodeAgent(content) {
  *
  * Body: path refs and tool names are converted.
  */
-function convertClaudeSkillToOpencode(content, skillName, skillDir) {
-  let converted = applyOpencodeBodyReplacements(content);
-  // OpenCode doesn't document a SKILL_DIR variable — use the installed skill dir
+// One converter for the three runtimes: applyBody is the runtime's body replacements, finishBody a last pass over the body
+function convertClaudeSkill(content, skillName, skillDir, applyBody, finishBody = b => b) {
+  let converted = applyBody(content);
+  // None of these runtimes documents a SKILL_DIR variable — use the installed skill dir
   converted = converted.replace(/\$\{CLAUDE_SKILL_DIR\}/g, () => skillDir);
 
   if (!converted.startsWith('---')) {
@@ -916,7 +919,11 @@ function convertClaudeSkillToOpencode(content, skillName, skillDir) {
   if (!hasName) newLines.unshift(`name: ${skillName}`);
   if (!hasDescription) newLines.splice(1, 0, 'description: GSP skill');
 
-  return `---\n${newLines.join('\n').trim()}\n---${body}`;
+  return `---\n${newLines.join('\n').trim()}\n---${finishBody(body)}`;
+}
+
+function convertClaudeSkillToOpencode(content, skillName, skillDir) {
+  return convertClaudeSkill(content, skillName, skillDir, applyOpencodeBodyReplacements);
 }
 
 /**
@@ -1049,53 +1056,7 @@ function convertClaudeToGeminiAgent(content) {
  * and apply body replacements.
  */
 function convertClaudeSkillToGemini(content, skillName, skillDir) {
-  let converted = applyGeminiBodyReplacements(content);
-  // Gemini doesn't document a SKILL_DIR variable — use the installed skill dir
-  converted = converted.replace(/\$\{CLAUDE_SKILL_DIR\}/g, () => skillDir);
-
-  if (!converted.startsWith('---')) {
-    return `---\nname: ${skillName}\ndescription: GSP skill\n---\n${converted}`;
-  }
-  const endIndex = converted.indexOf('---', 3);
-  if (endIndex === -1) {
-    return `---\nname: ${skillName}\ndescription: GSP skill\n---\n${converted}`;
-  }
-
-  const frontmatter = converted.substring(3, endIndex).trim();
-  const body = converted.substring(endIndex + 3);
-  const newLines = [];
-  let hasName = false;
-  let hasDescription = false;
-  let inList = false;
-
-  for (const line of frontmatter.split('\n')) {
-    const trimmed = line.trim();
-    if (trimmed.startsWith('name:')) {
-      newLines.push(`name: ${skillName}`);
-      hasName = true; inList = false; continue;
-    }
-    if (trimmed.startsWith('description:')) { newLines.push(line); hasDescription = true; inList = false; continue; }
-    // Drop Claude-only fields
-    if (trimmed.startsWith('allowed-tools:')) { inList = true; continue; }
-    if (trimmed.startsWith('disable-model-invocation:')) { inList = false; continue; }
-    if (trimmed.startsWith('user-invocable:')) { inList = false; continue; }
-    if (trimmed.startsWith('argument-hint:')) { inList = false; continue; }
-    if (trimmed.startsWith('color:')) { inList = false; continue; }
-    if (trimmed.startsWith('context:')) { inList = false; continue; }
-    if (trimmed.startsWith('agent:')) { inList = false; continue; }
-    if (trimmed.startsWith('model:')) { inList = false; continue; }
-    if (trimmed.startsWith('effort:')) { inList = false; continue; }
-    if (inList) {
-      if (trimmed.startsWith('- ')) continue;
-      else if (trimmed && !trimmed.startsWith('-')) inList = false;
-    }
-    if (!inList) newLines.push(line);
-  }
-
-  if (!hasName) newLines.unshift(`name: ${skillName}`);
-  if (!hasDescription) newLines.splice(1, 0, 'description: GSP skill');
-
-  return `---\n${newLines.join('\n').trim()}\n---${stripSubTags(body)}`;
+  return convertClaudeSkill(content, skillName, skillDir, applyGeminiBodyReplacements, stripSubTags);
 }
 
 /**
@@ -1128,53 +1089,7 @@ function applyCodexBodyReplacements(content) {
  * Strips Claude-only fields, applies body replacements.
  */
 function convertClaudeSkillToCodex(content, skillName, skillDir) {
-  let converted = applyCodexBodyReplacements(content);
-  // Codex doesn't have a SKILL_DIR variable — use the installed skill dir
-  converted = converted.replace(/\$\{CLAUDE_SKILL_DIR\}/g, () => skillDir);
-
-  if (!converted.startsWith('---')) {
-    return `---\nname: ${skillName}\ndescription: GSP skill\n---\n${converted}`;
-  }
-  const endIndex = converted.indexOf('---', 3);
-  if (endIndex === -1) {
-    return `---\nname: ${skillName}\ndescription: GSP skill\n---\n${converted}`;
-  }
-
-  const frontmatter = converted.substring(3, endIndex).trim();
-  const body = converted.substring(endIndex + 3);
-  const newLines = [];
-  let hasName = false;
-  let hasDescription = false;
-  let inList = false;
-
-  for (const line of frontmatter.split('\n')) {
-    const trimmed = line.trim();
-    if (trimmed.startsWith('name:')) {
-      newLines.push(`name: ${skillName}`);
-      hasName = true; inList = false; continue;
-    }
-    if (trimmed.startsWith('description:')) { newLines.push(line); hasDescription = true; inList = false; continue; }
-    // Drop Claude-only fields
-    if (trimmed.startsWith('allowed-tools:')) { inList = true; continue; }
-    if (trimmed.startsWith('disable-model-invocation:')) { inList = false; continue; }
-    if (trimmed.startsWith('user-invocable:')) { inList = false; continue; }
-    if (trimmed.startsWith('argument-hint:')) { inList = false; continue; }
-    if (trimmed.startsWith('color:')) { inList = false; continue; }
-    if (trimmed.startsWith('context:')) { inList = false; continue; }
-    if (trimmed.startsWith('agent:')) { inList = false; continue; }
-    if (trimmed.startsWith('model:')) { inList = false; continue; }
-    if (trimmed.startsWith('effort:')) { inList = false; continue; }
-    if (inList) {
-      if (trimmed.startsWith('- ')) continue;
-      else if (trimmed && !trimmed.startsWith('-')) inList = false;
-    }
-    if (!inList) newLines.push(line);
-  }
-
-  if (!hasName) newLines.unshift(`name: ${skillName}`);
-  if (!hasDescription) newLines.splice(1, 0, 'description: GSP skill');
-
-  return `---\n${newLines.join('\n').trim()}\n---${body}`;
+  return convertClaudeSkill(content, skillName, skillDir, applyCodexBodyReplacements);
 }
 
 // ──────────────────────────────────────────────────────
@@ -1195,7 +1110,8 @@ function installedSkillDir(skillDest, isGlobal) {
  * YAML frontmatter with name (required, must match dir), description (required).
  * Also copies any sibling files in the skill directory (scripts, references, assets).
  */
-function copyOpencodeSkills(srcDir, destDir, pathPrefix, isGlobal = true) {
+// convert: the runtime's skill converter. localDir: what ./.claude/ becomes (Codex leaves it).
+function copyConvertedSkills(srcDir, destDir, pathPrefix, isGlobal, convert, localDir) {
   if (!fs.existsSync(srcDir)) return 0;
   mkdirp(destDir);
 
@@ -1212,15 +1128,19 @@ function copyOpencodeSkills(srcDir, destDir, pathPrefix, isGlobal = true) {
 
     let content = fs.readFileSync(skillMd, 'utf8');
     content = content.replace(/~\/\.claude\//g, pathPrefix);
-    content = content.replace(/\.\/\.claude\//g, './.opencode/');
+    if (localDir) content = content.replace(/\.\/\.claude\//g, localDir);
     const skillDir = installedSkillDir(skillDest, isGlobal);
-    content = convertClaudeSkillToOpencode(content, dir.name, skillDir);
+    content = convert(content, dir.name, skillDir);
     writeOut(path.join(skillDest, 'SKILL.md'), content);
     copySiblingFiles(path.join(srcDir, dir.name), skillDest, skillDir);
     count++;
   }
 
   return count;
+}
+
+function copyOpencodeSkills(srcDir, destDir, pathPrefix, isGlobal = true) {
+  return copyConvertedSkills(srcDir, destDir, pathPrefix, isGlobal, convertClaudeSkillToOpencode, './.opencode/');
 }
 
 /**
@@ -1230,28 +1150,7 @@ function copyOpencodeSkills(srcDir, destDir, pathPrefix, isGlobal = true) {
  * Codex expects: .agents/skills/<name>/SKILL.md with YAML frontmatter (name + description).
  */
 function copyCodexSkillsFromSource(srcDir, destDir, pathPrefix, isGlobal = true) {
-  if (!fs.existsSync(srcDir)) return 0;
-  mkdirp(destDir);
-
-  let count = 0;
-  const skillDirs = fs.readdirSync(srcDir, { withFileTypes: true });
-  for (const dir of skillDirs) {
-    if (!dir.isDirectory()) continue;
-    const skillMd = path.join(srcDir, dir.name, 'SKILL.md');
-    if (!fs.existsSync(skillMd)) continue;
-
-    const skillDest = path.join(destDir, dir.name);
-    mkdirp(skillDest);
-
-    let content = fs.readFileSync(skillMd, 'utf8');
-    content = content.replace(/~\/\.claude\//g, pathPrefix);
-    const skillDir = installedSkillDir(skillDest, isGlobal);
-    content = convertClaudeSkillToCodex(content, dir.name, skillDir);
-    writeOut(path.join(skillDest, 'SKILL.md'), content);
-    copySiblingFiles(path.join(srcDir, dir.name), skillDest, skillDir);
-    count++;
-  }
-  return count;
+  return copyConvertedSkills(srcDir, destDir, pathPrefix, isGlobal, convertClaudeSkillToCodex);
 }
 
 /**
@@ -1261,40 +1160,19 @@ function copyCodexSkillsFromSource(srcDir, destDir, pathPrefix, isGlobal = true)
  * Gemini expects: .gemini/skills/<name>/SKILL.md with YAML frontmatter (name + description).
  */
 function copyGeminiSkills(srcDir, destDir, pathPrefix, isGlobal = true) {
-  if (!fs.existsSync(srcDir)) return 0;
-  mkdirp(destDir);
-
-  let count = 0;
-  const skillDirs = fs.readdirSync(srcDir, { withFileTypes: true });
-  for (const dir of skillDirs) {
-    if (!dir.isDirectory()) continue;
-    const skillMd = path.join(srcDir, dir.name, 'SKILL.md');
-    if (!fs.existsSync(skillMd)) continue;
-
-    const skillDest = path.join(destDir, dir.name);
-    mkdirp(skillDest);
-
-    let content = fs.readFileSync(skillMd, 'utf8');
-    content = content.replace(/~\/\.claude\//g, pathPrefix);
-    content = content.replace(/\.\/\.claude\//g, './.gemini/');
-    const skillDir = installedSkillDir(skillDest, isGlobal);
-    content = convertClaudeSkillToGemini(content, dir.name, skillDir);
-    writeOut(path.join(skillDest, 'SKILL.md'), content);
-    copySiblingFiles(path.join(srcDir, dir.name), skillDest, skillDir);
-    count++;
-  }
-  return count;
+  return copyConvertedSkills(srcDir, destDir, pathPrefix, isGlobal, convertClaudeSkillToGemini, './.gemini/');
 }
 
 /**
  * Copy agents from source to dest with runtime conversion.
- * Returns count of gsp- agents installed.
+ * Returns the number of agents copied.
  * runtime: 'claude' | 'opencode' | 'gemini'  (Codex skips agents entirely)
  */
 // gspOnly: the main agents dir also holds non-agent docs (CLAUDE.md), so only gsp-*.md ship from it
 function copyAgents(srcDir, destDir, pathPrefix, runtime, gspOnly = false) {
   mkdirp(destDir);
 
+  let count = 0;
   const agentEntries = fs.readdirSync(srcDir, { withFileTypes: true });
   for (const entry of agentEntries) {
     if (entry.isFile() && entry.name.endsWith('.md') && (!gspOnly || entry.name.startsWith('gsp-'))) {
@@ -1306,11 +1184,11 @@ function copyAgents(srcDir, destDir, pathPrefix, runtime, gspOnly = false) {
       } else if (runtime === 'gemini') {
         content = convertClaudeToGeminiAgent(content);
       }
-      writeOut(path.join(destDir, entry.name), content);
+      if (writeOut(path.join(destDir, entry.name), content)) count++;
     }
   }
 
-  return fs.readdirSync(destDir).filter(f => f.startsWith('gsp-')).length;
+  return count;
 }
 
 /**
@@ -1693,7 +1571,7 @@ function install(isGlobal, runtime = 'claude') {
     const agentsSrc = path.join(gspRoot, 'agents');
     if (fs.existsSync(agentsSrc)) {
       const agentsDest = path.join(targetDir, 'agents');
-      copyAgents(agentsSrc, agentsDest, pathPrefix, runtime, true);
+      const count = copyAgents(agentsSrc, agentsDest, pathPrefix, runtime, true);
 
       // ── Custom agents (agents/custom/) ──
       const customAgentsSrc = path.join(agentsSrc, 'custom');
@@ -1703,7 +1581,6 @@ function install(isGlobal, runtime = 'claude') {
       }
 
       if (verifyInstalled(agentsDest, 'agents')) {
-        const count = fs.readdirSync(agentsDest).filter(f => f.startsWith('gsp-')).length;
         const msg = customAgentCount > 0
           ? `Installed ${count} agents + ${customAgentCount} custom`
           : `Installed ${count} agents`;
@@ -1799,7 +1676,7 @@ function uninstall(isGlobal, runtime = 'claude') {
 
   // Read both before deleting anything: a parse error must abort with nothing touched
   const settingsPath = path.join(targetDir, 'settings.json');
-  const settings = readRuntimeSettings(targetDir, runtime);
+  const settings = readRuntimeSettings(targetDir, runtime, true);
   const { manifest, removed, skipped } = removePreviousInstall(targetDir, runtime, isGlobal);
   let removedCount = removed;
   if (removed > 0) console.log(`  ${c.success}✓${c.reset} Removed ${removed} GSP files and dirs`);
@@ -1878,7 +1755,6 @@ function handleStatusline(settings, targetDir, isInteractive, callback) {
 let onboardingShown = false;
 
 function finishInstall(settingsPath, settings, statuslineCommand, shouldInstallStatusline, runtime = 'claude', isGlobal = true, manifest = null) {
-  const isOpencode = runtime === 'opencode';
   const isCodex = runtime === 'codex';
 
   // Only Claude Code gets the statusline dispatcher, so only Claude Code gets a statusLine
@@ -1888,16 +1764,14 @@ function finishInstall(settingsPath, settings, statuslineCommand, shouldInstallS
       manifest.previousStatusLine = settings.statusLine;
       writeManifest(path.dirname(settingsPath), manifest);
     }
+    const before = JSON.stringify(settings.statusLine);
     settings.statusLine = {
       type: 'command',
       command: statuslineCommand
     };
+    // Written only when the statusLine changed: an untouched settings.json is never rewritten or backed up
+    if (JSON.stringify(settings.statusLine) !== before) writeSettings(settingsPath, settings);
     console.log(`  ${c.success}✓${c.reset} Configured statusline`);
-  }
-
-  // Write settings for Claude/Gemini (they use settings.json)
-  if (!isOpencode && !isCodex) {
-    writeSettings(settingsPath, settings);
   }
 
   const runtimeLabel = getRuntimeLabel(runtime);
@@ -1979,15 +1853,16 @@ function promptLocation(runtimes) {
 }
 
 // Fail before touching any runtime if a settings file or manifest can't be read
-function preflight(runtimes, isGlobal) {
+function preflight(runtimes, isGlobal, uninstalling = false) {
   try {
+    if (isGlobal && explicitConfigDir && runtimes.length > 1) throw new Error(CONFIG_DIR_ONE_RUNTIME);
     for (const runtime of runtimes) {
       const targetDir = getTargetDir(runtime, isGlobal);
       // Hook commands and rewritten skill paths embed these dirs in shell strings
       for (const dir of runtime === 'codex' ? [targetDir, getCodexSkillsDir(isGlobal)] : [targetDir]) {
         if (/['"$`\n\r]/.test(dir)) throw new Error(`Install path contains a quote, $, backtick or newline, which GSP can't put in shell commands safely: ${JSON.stringify(dir)}`);
       }
-      readRuntimeSettings(targetDir, runtime);
+      readRuntimeSettings(targetDir, runtime, uninstalling);
       readManifest(targetDir);
     }
   } catch (e) { fatal(e); }
@@ -2052,13 +1927,16 @@ if (require.main === module) {
   } else if (explicitConfigDir && hasLocal) {
     console.error(`  ${yellow}Cannot use --config-dir with --local${reset}`);
     process.exit(1);
+  } else if (explicitConfigDir && selectedRuntimes.length > 1) {
+    console.error(`  ${yellow}${CONFIG_DIR_ONE_RUNTIME}${reset}`);
+    process.exit(1);
   } else if (hasUninstall) {
     if (!hasGlobal && !hasLocal) {
       console.error(`  ${yellow}--uninstall requires --global or --local${reset}`);
       process.exit(1);
     }
     const runtimes = selectedRuntimes.length > 0 ? selectedRuntimes : ['claude'];
-    preflight(runtimes, hasGlobal);
+    preflight(runtimes, hasGlobal, true);
     for (const runtime of runtimes) {
       uninstall(hasGlobal, runtime);
     }
