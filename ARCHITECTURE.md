@@ -468,7 +468,7 @@ Accessibility
 
 **Template** — Structural scaffolding (`gsp/templates/`) for files that skills write to `.design/`. Two categories: (1) phase output templates (`phases/*.md`) define the shape of each phase's deliverables, (2) project/brand scaffolds (`projects/`, `branding/`) define initial BRIEF.md, STATE.md, config.json, ROADMAP.md. Read at the moment of writing, not loaded upfront.
 
-**Hook** — A lifecycle callback defined in `gsp/hooks/hooks.json`. Runs automatically at specific events: `SessionStart` (context recovery after compaction), `SubagentStop` (verify agent wrote its expected deliverables), `PostToolUse` (lint files after Edit/Write). Hooks are prompt-type (inject verification instructions) or command-type (run a shell script).
+**Hook** — A lifecycle callback defined in `gsp/hooks/hooks.json` (this repo's development hooks, available from a clone only; the npm package does not ship them). Runs automatically at specific events: `SessionStart` (context recovery after compaction), `SubagentStop` (verify agent wrote its expected deliverables), `PostToolUse` (lint files after Edit/Write). Hooks are prompt-type (inject verification instructions) or command-type (run a shell script).
 
 **Script** — Shell or JS utilities in `scripts/` invoked by hooks or the installer. `gsp-context-recovery.sh` rebuilds `.design/` context after compaction. `lint-check.sh` lints edited files in this repo's development setup (wired by `claude-settings.template.json`; no agent runs it). `gsp-statusline.js` + `statusline-dispatcher.js` power the terminal status display.
 

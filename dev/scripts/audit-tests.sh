@@ -387,7 +387,7 @@ if should_run contracts; then
   # Removes every '...' span from the line, then fails if a placeholder is left. Comment lines skipped.
   # shellcheck disable=SC2016 # perl source, not shell
   C15C_BAD=$(find gsp -name '*.md' -print0 | xargs -0 perl -ne '
-    BEGIN { $ph = qr/\{(?:APP_PATH|TARGET|app_path|BRAND|BRAND_PATH|brand-name|THEME_JSON)\}/;
+    BEGIN { $ph = qr/\{(?:APP_PATH|TARGET|app_path|BRAND|BRAND_PATH|brand-name|THEME_JSON|preset-name|SAFETY_WRAP|scope-path)\}/;
             $cmd = qr/^(?:cd|git|node|npx|npm|rm|bash)\b/ }
     if (/^\s*```(\w*)/) { if ($f) { $f = $b = 0 } else { $f = 1; $b = ($1 =~ /^(?:bash|sh|shell|zsh)$/) } }
     elsif (($b && !/^\s*#/) || (s/^\s*(?:[-*>]\s+|\d+\.\s+)?`?//r =~ $cmd) || grep { $_ =~ $cmd } /`([^`]+)`/g) {

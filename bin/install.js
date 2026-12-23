@@ -397,17 +397,6 @@ function claim(file) {
 function writeOut(file, data) { if (claim(file)) fs.writeFileSync(file, data); }
 function copyOut(src, dest) { if (!claim(dest)) return false; fs.copyFileSync(src, dest); return true; }
 
-// Agent hooks call scripts as "${CLAUDE_PROJECT_DIR}"/scripts/<name>, which only exists in the GSP repo.
-// Copy installs ship them as <target>/hooks/gsp-<name> (prefixed so a user's own hooks/lint-check.sh is never touched).
-const HOOK_SCRIPTS = ['lint-check.sh'];
-let hookScriptPath = null; // name => quoted shell path of the installed script, during a copy install
-
-function rewriteHookPaths(content) {
-  if (!hookScriptPath) return content;
-  for (const s of HOOK_SCRIPTS) content = content.split(`"\${CLAUDE_PROJECT_DIR}"/scripts/${s}`).join(hookScriptPath(`gsp-${s}`));
-  return content;
-}
-
 function readManifest(targetDir) {
   const p = path.join(targetDir, MANIFEST_FILE);
   if (!fs.existsSync(p)) return null;
@@ -1223,7 +1212,6 @@ function copyOpencodeSkills(srcDir, destDir, pathPrefix, isGlobal = true) {
 
     let content = fs.readFileSync(skillMd, 'utf8');
     content = content.replace(/~\/\.claude\//g, pathPrefix);
-    content = rewriteHookPaths(content);
     content = content.replace(/\.\/\.claude\//g, './.opencode/');
     const skillDir = installedSkillDir(skillDest, isGlobal);
     content = convertClaudeSkillToOpencode(content, dir.name, skillDir);
@@ -1257,7 +1245,6 @@ function copyCodexSkillsFromSource(srcDir, destDir, pathPrefix, isGlobal = true)
 
     let content = fs.readFileSync(skillMd, 'utf8');
     content = content.replace(/~\/\.claude\//g, pathPrefix);
-    content = rewriteHookPaths(content);
     const skillDir = installedSkillDir(skillDest, isGlobal);
     content = convertClaudeSkillToCodex(content, dir.name, skillDir);
     writeOut(path.join(skillDest, 'SKILL.md'), content);
@@ -1289,7 +1276,6 @@ function copyGeminiSkills(srcDir, destDir, pathPrefix, isGlobal = true) {
 
     let content = fs.readFileSync(skillMd, 'utf8');
     content = content.replace(/~\/\.claude\//g, pathPrefix);
-    content = rewriteHookPaths(content);
     content = content.replace(/\.\/\.claude\//g, './.gemini/');
     const skillDir = installedSkillDir(skillDest, isGlobal);
     content = convertClaudeSkillToGemini(content, dir.name, skillDir);
@@ -1314,7 +1300,6 @@ function copyAgents(srcDir, destDir, pathPrefix, runtime, gspOnly = false) {
     if (entry.isFile() && entry.name.endsWith('.md') && (!gspOnly || entry.name.startsWith('gsp-'))) {
       let content = fs.readFileSync(path.join(srcDir, entry.name), 'utf8');
       content = content.replace(/~\/\.claude\//g, pathPrefix);
-      content = rewriteHookPaths(content);
 
       if (runtime === 'opencode') {
         content = convertClaudeToOpencodeAgent(content);
@@ -1374,10 +1359,8 @@ function copySiblingFiles(srcDir, destDir, skillDir = null) {
     if (entry.isDirectory()) {
       mkdirp(destPath);
       copySiblingFiles(srcPath, destPath, skillDir);
-    } else if ((hookScriptPath || skillDir) && entry.name.endsWith('.md')) {
-      let content = rewriteHookPaths(fs.readFileSync(srcPath, 'utf8'));
-      if (skillDir) content = content.replace(/\$\{CLAUDE_SKILL_DIR\}/g, () => skillDir);
-      writeOut(destPath, content);
+    } else if (skillDir && entry.name.endsWith('.md')) {
+      writeOut(destPath, fs.readFileSync(srcPath, 'utf8').replace(/\$\{CLAUDE_SKILL_DIR\}/g, () => skillDir));
     } else {
       copyOut(srcPath, destPath);
     }
@@ -1399,7 +1382,6 @@ function copyClaudeSkills(srcDir, destDir, pathPrefix) {
     mkdirp(destSkillDir);
     let content = fs.readFileSync(skillMd, 'utf8');
     content = content.replace(/~\/\.claude\//g, pathPrefix);
-    content = rewriteHookPaths(content);
     writeOut(path.join(destSkillDir, 'SKILL.md'), content);
     copySiblingFiles(path.join(srcDir, dir.name), destSkillDir);
     skillCount++;
@@ -1425,7 +1407,6 @@ function copyWithPathReplacement(srcDir, destDir, pathPrefix, runtime) {
     } else if (entry.name.endsWith('.md')) {
       let content = fs.readFileSync(srcPath, 'utf8');
       content = content.replace(/~\/\.claude\//g, pathPrefix);
-      content = rewriteHookPaths(content);
       content = content.replace(/\.\/\.claude\//g, `./${dirName}/`);
 
       if (runtime === 'opencode') {
@@ -1658,23 +1639,16 @@ function install(isGlobal, runtime = 'claude') {
     // Record only paths uninstall may delete (drops parent dirs like the target itself)
     manifest.files = [...created].filter(p => ownedRoot(roots, p)).map(p => path.relative(targetDir, p).replace(/\\/g, '/')).sort();
     created = null;
-    hookScriptPath = null;
     writeManifest(targetDir, manifest);
   };
 
-  // Local Claude install in GSP source repo → use symlinks (agents/skills keep repo hook paths)
+  // Local Claude install in GSP source repo → use symlinks
   if (!isGlobal && runtime === 'claude' && installLocalSymlinks(targetDir, src)) {
     console.log(`  ${c.dim}(symlinked — edits to gsp/agents/ and gsp/skills/ are reflected immediately)${c.reset}`);
     saveManifest();
     const statuslineCommand = `node ${dirName}/hooks/statusline-dispatcher.js`;
     return { settingsPath, settings, statuslineCommand, runtime, manifest };
   }
-
-  // Local Claude: ${CLAUDE_PROJECT_DIR} (set by Claude Code for hooks) keeps a committed .claude/ working for teammates
-  const hooksDir = path.join(targetDir, 'hooks').replace(/\\/g, '/');
-  hookScriptPath = !isGlobal && runtime === 'claude'
-    ? name => `"\${CLAUDE_PROJECT_DIR}"/.claude/hooks/${name}`
-    : name => `"${hooksDir}/${name}"`;
 
   const failures = [];
 
@@ -1751,17 +1725,10 @@ function install(isGlobal, runtime = 'claude') {
   writeOut(path.join(targetDir, 'VERSION'), pkg.version);
   console.log(`  ${c.success}✓${c.reset} Wrote VERSION (${pkg.version})`);
 
-  // ── Hook scripts (all runtimes: agents/skills reference them via hookScriptPath) ──
-  const hooksDest = path.join(targetDir, 'hooks');
-  mkdirp(hooksDest);
-  for (const script of HOOK_SCRIPTS) {
-    const dest = path.join(hooksDest, `gsp-${script}`);
-    if (copyOut(path.join(src, 'scripts', script), dest)) fs.chmodSync(dest, 0o755);
-  }
-  console.log(`  ${c.success}✓${c.reset} Installed ${HOOK_SCRIPTS.length} hook scripts`);
-
   // ── Statusline (Claude Code only) ──
   if (runtime === 'claude') {
+    const hooksDest = path.join(targetDir, 'hooks');
+    mkdirp(hooksDest);
 
     // Copy GSP statusline
     const statuslineSrc = path.join(src, 'scripts', 'gsp-statusline.js');
