@@ -512,7 +512,7 @@ describe('Bundle copy — integrity', () => {
 // ═══════════════════════════════════════════════════════════
 // 6. INSTALL SAFETY (CLI end-to-end, temp --config-dir and HOME)
 //    Settings are never clobbered, only manifest paths get deleted,
-//    the user's statusLine comes back, hook scripts ship.
+//    the user's statusLine comes back.
 // ═══════════════════════════════════════════════════════════
 
 const { spawnSync } = require('child_process');
@@ -685,7 +685,6 @@ describe('Install safety — manifest', () => {
     assert.match(r.stdout, /Kept your .*templates\/changelog\.md/);
     const manifest = JSON.parse(fs.readFileSync(path.join(target, 'gsp-manifest.json'), 'utf8'));
     for (const rel of Object.keys(user)) assert.ok(!manifest.files.includes(rel), `${rel} not in manifest`);
-    assert.ok(fs.existsSync(path.join(target, 'hooks', 'gsp-lint-check.sh')), 'GSP hook installed under its own name');
     assertUserFiles(target, user, 'install');
     assert.equal(runInstaller(target).status, 0);
     assertUserFiles(target, user, 'reinstall');
@@ -743,7 +742,7 @@ describe('Install safety — manifest', () => {
   });
 });
 
-describe('Install safety — statusLine and hook scripts', () => {
+describe('Install safety — statusLine and hook paths', () => {
   beforeEach(() => { tmpDir = makeTmp(); });
   afterEach(() => { cleanup(tmpDir); });
 
@@ -805,10 +804,10 @@ describe('Install safety — statusLine and hook scripts', () => {
     const content = fs.readFileSync(path.join(project, '.claude', 'agents', 'gsp-polisher.md'), 'utf8');
     assert.ok(!content.includes('/scripts/lint-check.sh'), 'no hook path that only exists in the GSP repo');
     assert.ok(!content.includes(project), 'no absolute project path baked in');
-    assert.ok(fs.existsSync(path.join(project, '.claude', 'hooks', 'gsp-lint-check.sh')), 'hook script installed');
+    assert.ok(!fs.existsSync(path.join(project, '.claude', 'hooks', 'gsp-lint-check.sh')), 'no hook script installed');
   });
 
-  it('polisher and project-builder agents carry no repo-only hook path; the hook script ships executable', () => {
+  it('polisher and project-builder agents carry no repo-only hook path', () => {
     const target = path.join(tmpDir, 'claude');
     assert.equal(runInstaller(target).status, 0);
     const manifest = JSON.parse(fs.readFileSync(path.join(target, 'gsp-manifest.json'), 'utf8'));
@@ -817,8 +816,7 @@ describe('Install safety — statusLine and hook scripts', () => {
       assert.ok(!content.includes('${CLAUDE_PROJECT_ROOT}'), `${agent} has no repo placeholder`);
       assert.ok(!content.includes('/scripts/lint-check.sh'), `${agent} has no repo-only hook path`);
     }
-    assert.ok(fs.statSync(path.join(target, 'hooks', 'gsp-lint-check.sh')).mode & 0o111, 'hook script is executable');
-    assert.ok(manifest.files.includes('hooks/gsp-lint-check.sh'), 'hook script in manifest');
+    assert.ok(!manifest.files.includes('hooks/gsp-lint-check.sh'), 'no hook script in manifest');
   });
 
   it('Gemini install writes no statusLine (the dispatcher is Claude-only)', () => {

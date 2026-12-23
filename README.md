@@ -385,9 +385,9 @@ Every phase writes structured output to `.design/`:
 ### Hooks and integrations
 
 - **Statusline** — live display of model, phase, prettiness score, context usage (Claude Code). The only thing the installer wires into your settings.
-- **Hooks** (`gsp/hooks/hooks.json`, not installed, opt-in) — SessionStart context recovery, SubagentStop deliverable checks, PreToolUse runtime-dir guard
-- **Figma MCP** (`.mcp.json`, opt-in) — Figma's official remote server, read designs into your pipeline
-- **GitHub MCP** (`.mcp.json`, opt-in) — issues and PRs accessible from within the pipeline
+- **Hooks** (`gsp/hooks/hooks.json`, this repo's development hooks, from a clone only) — SessionStart context recovery, SubagentStop deliverable checks, PreToolUse runtime-dir guard
+- **Figma MCP** (`.mcp.json` in the GitHub repo, opt-in) — Figma's official remote server, read designs into your pipeline
+- **GitHub MCP** (`.mcp.json` in the GitHub repo, opt-in) — issues and PRs accessible from within the pipeline
 
 See [Security](#security) for exactly what runs.
 
@@ -489,13 +489,13 @@ Select individual skills to install. Works with Claude Code, Cursor, Copilot, Ge
 
 ## Security
 
-**What the installer writes.** `bin/install.js` uses only Node builtins: no network, no child processes, no `postinstall` script, zero production dependencies. It copies skills, agents and templates into the runtime directory you choose (see the table above), plus `hooks/gsp-statusline.js` and `hooks/statusline-dispatcher.js`. The only key it writes to `settings.json` is `statusLine`, and if you already have one it asks first (non-interactive installs keep yours unless you pass `--force-statusline`). `--uninstall` removes it.
+**What the installer writes.** `bin/install.js` uses only Node builtins: no network, no child processes, no `postinstall` script, zero production dependencies. It copies skills, agents and templates into the runtime directory you choose (see the table above), plus, for Claude Code, `hooks/gsp-statusline.js` and `hooks/statusline-dispatcher.js` (no other hook script), a `gsp-manifest.json` listing what it created, and a one-time `settings.json.gsp-bak` before it first changes your `settings.json`. The only key it writes to `settings.json` is `statusLine`, and if you already have one it asks first (non-interactive installs keep yours unless you pass `--force-statusline`). `--uninstall` removes it.
 
-**Which hooks run.** Only the statusline, on each render. It reads `.design/` state and the client's stdin JSON locally. `gsp/hooks/hooks.json` and `claude-settings.template.json` are not installed. They are this repo's development hooks (local `bash` scripts: a runtime-dir edit guard, a production-dependency guard, eslint on edited files, deliverable-size checks). Wire them yourself only if you want them.
+**Which hooks run.** Only the statusline, on each render. It reads `.design/` state and the client's stdin JSON locally. `gsp/hooks/hooks.json`, `claude-settings.template.json` and the scripts they call are not in the npm package. They are this repo's development hooks (local `bash` scripts: a runtime-dir edit guard, a production-dependency guard, eslint on edited files, deliverable-size checks). They are available from a clone of the repo only.
 
 **Network calls.** One: the statusline runs `npm view get-shit-pretty version` at most once every 24 hours to show an update hint. Set `NO_UPDATE_NOTIFIER=1` to turn it off. Nothing else in the package makes network calls or sends data anywhere.
 
-**MCP servers.** `.mcp.json` ships in the package, but the installer never copies or registers it. If you add it to your project yourself, both servers are official remote endpoints that authenticate with OAuth in your client, with no local process and no token in the file:
+**MCP servers.** `.mcp.json` is in the GitHub repo, not in the npm package, and the installer never copies or registers it. If you copy it into your project yourself, both servers are official remote endpoints that authenticate with OAuth in your client, with no local process and no token in the file:
 
 - Figma: `https://mcp.figma.com/mcp`
 - GitHub: `https://api.githubcopilot.com/mcp/`
@@ -516,11 +516,11 @@ Report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md). Do
 get-shit-pretty/
 ├── bin/
 │   └── install.js         Multi-runtime installer
-├── scripts/               Hook scripts (statusline, lint-check, context recovery)
+├── scripts/               Statusline (shipped) + repo-only dev hook scripts
 ├── gsp/                   Source of truth for all content
 │   ├── agents/            13 subagents (gsp-*.md stubs + methodology in skills)
 │   ├── skills/            35 skills (*/SKILL.md + domains/ + references/ + methodology/)
-│   ├── hooks/             Hooks (hooks.json)
+│   ├── hooks/             Repo-only dev hooks (hooks.json)
 │   └── templates/         Config, state, brief, roadmap templates
 ├── dev/                   Internal dev tools (not installed to runtimes)
 │   ├── skills/            Dev skills (gspdev-audit, gspdev-benchmark, gspdev-publish, ...)

@@ -90,7 +90,7 @@ Read `{PROJECT_PATH}/config.json` to get `implementation_target`, `design_scope`
 
 Set `APP_PATH` = value of `app_path`. If empty, default to `.` (repo root).
 
-**Validate `app_path` before any shell use:** it must be a relative path matching `^[A-Za-z0-9._/-]+$` with no `..` segment. Otherwise stop and tell the user `app_path` is invalid. Single-quote it in every command.
+**Validate `app_path` before any shell use:** it must be a relative path matching `^[A-Za-z0-9._/-]+$` with no `..` segment, and not start with `-`. Otherwise stop and tell the user `app_path` is invalid. Single-quote it in every command.
 
 ### Branch check
 

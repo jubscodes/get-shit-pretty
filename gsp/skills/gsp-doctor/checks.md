@@ -225,7 +225,7 @@ Only run these checks when `.design/system/STACK.md` exists and at least one pro
 
 Read `config.json` → `preferences.app_path`. Set `APP_PATH` (default `.` if empty).
 
-**Validate `app_path` before any shell use:** it must be a relative path matching `^[A-Za-z0-9._/-]+$` with no `..` segment. Otherwise stop and tell the user `app_path` is invalid. Single-quote it in every command. (In doctor: report the check as FAIL with that message and skip the S-checks.)
+**Validate `app_path` before any shell use:** it must be a relative path matching `^[A-Za-z0-9._/-]+$` with no `..` segment, and not start with `-`. Otherwise stop and tell the user `app_path` is invalid. Single-quote it in every command. (In doctor: report the check as FAIL with that message and skip the S-checks.)
 
 Run `cd '{APP_PATH}' && npx shadcn@4.24.1 info --json` and extract `aliases.components`. Compare to `## Key Paths → Components` in STACK.md.
 

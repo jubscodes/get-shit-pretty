@@ -4,7 +4,7 @@ Single source of truth for **project-pipeline** output adaptation. Pipeline skil
 
 **Scope:** This policy applies to the **project pipeline only** — `gsp-project-brief`, `gsp-project-research`, `gsp-project-design`, `gsp-project-critique`, `gsp-project-build`, `gsp-project-review`. The **brand pipeline always runs at full fidelity** (brand outputs are reused across many projects; the brand is the foundation, not the variable).
 
-**Read by:** project-pipeline skills, project-pipeline agent methodologies, `scripts/check-artifact-size.sh` (SubagentStop hook, repo/opt-in only).
+**Read by:** project-pipeline skills, project-pipeline agent methodologies, `scripts/check-artifact-size.sh` (SubagentStop hook, GSP repo only).
 
 ---
 
@@ -143,7 +143,7 @@ Therefore each project-pipeline agent runs a **self-check** before finishing:
 3. Compares against the mode's budget (see per-phase table above)
 4. If over budget: consolidates before completing
 
-In this repo (or when a user opts in), the `SubagentStop` hook in `gsp/hooks/hooks.json` (`scripts/check-artifact-size.sh`) also checks this. The installer does not install it, so for users the self-check is the only enforcement.
+In the GSP repo (from a clone), the `SubagentStop` hook in `gsp/hooks/hooks.json` (`scripts/check-artifact-size.sh`) also checks this. The installer does not install it, so for users the self-check is the only enforcement.
 
 ---
 

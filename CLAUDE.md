@@ -19,7 +19,7 @@ Design engineering system for Claude Code, OpenCode, Gemini, and Codex.
 
 This repo is **both**:
 
-- **Source and npm package** — where the GSP agentic framework is built, versioned, and published via `npm publish`. The `package.json` `files` field controls what ships: `.mcp.json`, `bin`, `scripts`, `gsp`.
+- **Source and npm package** — where the GSP agentic framework is built, versioned, and published via `npm publish`. The `package.json` `files` field controls what ships: `bin`, `gsp` and the two statusline files in `scripts`.
 - **GSP consumer** — GSP is installed here too (e.g. `.claude/` symlinks). You can run GSP workflows in this workspace while developing the framework.
 
 Edit source under `gsp/`; the installer keeps runtimes in sync. Never edit inside `.claude/` (or other runtime dirs) directly — they point at or are populated from source.
@@ -65,10 +65,10 @@ The filesystem is the integration layer — skills produce artifacts to `.design
 |-----------|----------|
 | `gsp/skills/` | 35 skills — each is a `gsp-<name>/SKILL.md` directory with optional `domains/` and `references/` siblings |
 | `gsp/agents/` | 13 subagents (`gsp-{name}.md`) |
-| `gsp/hooks/` | Hooks (`hooks.json`) |
+| `gsp/hooks/` | This repo's development hooks (`hooks.json`), clone only, not in the npm package |
 | `gsp/templates/` | Project/brand config, state, brief, roadmap templates |
-| `.mcp.json` | Bundled MCP servers (GitHub, Figma) |
-| `scripts/` | Hook scripts and utilities (at repo root) |
+| `.mcp.json` | MCP servers (GitHub, Figma), in the repo only, not in the npm package |
+| `scripts/` | Statusline scripts (shipped) and repo-only hook scripts (at repo root) |
 
 ### Skill naming
 

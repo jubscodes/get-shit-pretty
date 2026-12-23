@@ -12,7 +12,7 @@ Only the latest minor release gets security fixes.
 
 - The installer (`bin/install.js`)
 - The skills, agents and hooks shipped in the npm package
-- `.mcp.json`
+- `.mcp.json` (in the repo; not in the npm package)
 
 ## Response
 

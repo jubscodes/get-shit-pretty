@@ -41,7 +41,7 @@ Parse the user's argument:
   - If multiple → use `AskUserQuestion`: "Which brand should I apply?" — list names as options.
   - If zero → error: "No brand found. Run `/gsp-brand-guidelines` first." Stop.
 
-**Validate the brand name before any shell use:** it must match `^[a-z0-9_-]+$`. Otherwise stop and tell the user the brand name is invalid. Single-quote every path built from it in shell commands.
+**Validate the brand name before any shell use:** it must match `^[a-z0-9_-]+$` and not start with `-`. Otherwise stop and tell the user the brand name is invalid. Single-quote every path built from it in shell commands.
 
 Set `BRAND_PATH=.design/branding/{BRAND}`.
 Set `THEME_JSON={BRAND_PATH}/patterns/{BRAND}.theme.json`.
@@ -81,7 +81,7 @@ If no flag:
 
 Set `TARGET={app_path}` (default `.` if empty).
 
-**Validate `app_path` before any shell use:** it must be a relative path matching `^[A-Za-z0-9._/-]+$` with no `..` segment. Otherwise stop and tell the user `app_path` is invalid. Single-quote it in every command. The same rule applies to a `--target` value.
+**Validate `app_path` before any shell use:** it must be a relative path matching `^[A-Za-z0-9._/-]+$` with no `..` segment, and not start with `-`. Otherwise stop and tell the user `app_path` is invalid. Single-quote it in every command. The same rule applies to a `--target` value.
 
 Verify `{TARGET}/components.json` exists. If not → error: "{TARGET} is not a shadcn project (no components.json). Run `/gsp-scaffold` first." Stop.
 
@@ -132,16 +132,17 @@ If `CURRENT` is unrecognized or fresh, skip this confirmation and proceed silent
 **Run Steps 4 through 6 as a single Bash call.** `SERVER_PID`, `PRESET_URL`, and `APPLY_EXIT` are shell variables — they do not survive across separate Bash tool invocations.
 
 ```bash
-# Step 4: spawn preset server, capture URL
-node '${CLAUDE_SKILL_DIR}/bin/serve-preset.js' '{THEME_JSON}' > /tmp/preset-server-url-$$.txt 2>/dev/null &
+# Step 4: spawn preset server, capture URL in a private temp file
+URL_FILE=$(mktemp) || exit 1
+node '${CLAUDE_SKILL_DIR}/bin/serve-preset.js' '{THEME_JSON}' > "$URL_FILE" 2>/dev/null &
 SERVER_PID=$!
 # Wait up to 2s for the URL to be written
-for i in 1 2 3 4 5 6 7 8 9 10; do sleep 0.2; [ -s /tmp/preset-server-url-$$.txt ] && break; done
-PRESET_URL=$(head -1 /tmp/preset-server-url-$$.txt 2>/dev/null)
-rm -f /tmp/preset-server-url-$$.txt
+for i in 1 2 3 4 5 6 7 8 9 10; do sleep 0.2; [ -s "$URL_FILE" ] && break; done
+PRESET_URL=$(head -1 "$URL_FILE" 2>/dev/null)
+rm -f "$URL_FILE"
 
-# Bail if the server didn't print a URL
-if [[ -z "$PRESET_URL" || "$PRESET_URL" != http* ]]; then
+# Bail unless the server printed its own loopback URL
+if [[ ! "$PRESET_URL" =~ ^http://127\.0\.0\.1:[0-9]+/ ]]; then
   kill "$SERVER_PID" 2>/dev/null
   wait "$SERVER_PID" 2>/dev/null
   echo "ERROR: preset server failed to start — serve-preset.js executable? Node available?"

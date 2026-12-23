@@ -61,7 +61,7 @@ Detect and fix craft-level failures in the codebase.
 | `/gsp-polish` (no args) | Default — scan `git diff`, apply safe-auto, propose review-required |
 | `/gsp-polish --scan` | Scan only — produce findings.md, no fixes |
 | `/gsp-polish --full` | Scan entire project (not just diff) |
-| `/gsp-polish --scope <path>` | Limit scope to a directory or glob |
+| `/gsp-polish --scope <path>` | Limit scope to a relative path (directory or file) |
 | `/gsp-polish --no-fix` | Scan + propose, never auto-apply |
 | `/gsp-polish --pipeline` | Internal — invoked by `gsp-project-build` finalize |
 | `/gsp-polish --list-patterns` | Display the pattern library and exit |
@@ -95,7 +95,9 @@ SCOPE_FILES=$(git diff --name-only HEAD -- '*.tsx' '*.jsx' '*.ts' '*.js' '*.mdx'
   | head -200)
 ```
 
-For `--full`: replace with `find` over the entire project. For `--scope`: limit to the path. Cap at 200 files per run (perf guardrail).
+For `--full`: replace with `find` over the entire project. For `--scope`: limit to the path, single-quoted in the command (`find '{scope-path}' …`, or the `git diff` pathspec `-- '{scope-path}'`). Cap at 200 files per run (perf guardrail).
+
+**Validate the `--scope` path before any shell use:** it must be a relative path matching `^[A-Za-z0-9._/-]+$` with no `..` segment, and not start with `-`. Otherwise stop and tell the user the `--scope` path is invalid. Single-quote it in every command.
 
 If `SCOPE_FILES` is empty: output *"No relevant changes. Run /gsp-polish --full to scan the project."* and exit.
 

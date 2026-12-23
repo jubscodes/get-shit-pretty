@@ -5,6 +5,7 @@ user-invocable: true
 allowed-tools:
   - Read
   - Write
+  - Bash(node '${CLAUDE_SKILL_DIR}/../gsp-brand-guidelines/bin/theme-css.js' *)
   - AskUserQuestion
   - Glob
   - Grep
@@ -127,7 +128,9 @@ Copy the preset `.yml` to the output path as the brand's style source:
 
 If a `.yml` already exists at the output path, use `AskUserQuestion`: "A style preset already exists — overwrite?" with options **Overwrite** and **Cancel**. If cancelled, skip and proceed.
 
-The `.yml` IS the token source of truth — no separate `tokens.json` needed. Token names in `.yml` map 1:1 to shadcn/ui CSS variable names. Run `node '${CLAUDE_SKILL_DIR}/../gsp-brand-guidelines/bin/theme-css.js' '{preset-name}.yml'` to generate a ready-to-paste `:root`/`.dark` CSS block.
+The `.yml` IS the token source of truth — no separate `tokens.json` needed. Token names in `.yml` map 1:1 to shadcn/ui CSS variable names. Run `node '${CLAUDE_SKILL_DIR}/../gsp-brand-guidelines/bin/theme-css.js' '{preset-name}.yml'` to generate a ready-to-paste `:root`/`.dark` CSS block. Run it exactly in this form (one line, quoted script path) — `allowed-tools` only permits this command.
+
+**Validate the preset name before any shell use:** it must match `^[a-z0-9_-]+$` and not start with `-`. Otherwise stop and tell the user the preset name is invalid. Single-quote every path built from it in shell commands.
 
 ## Step 7: Write STYLE.md
 
