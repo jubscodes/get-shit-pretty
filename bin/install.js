@@ -328,13 +328,14 @@ function readSettings(settingsPath) {
 
 const backedUpSettings = new Set();
 
-// Backs up the original once per run, then writes atomically (temp file + rename).
+// Backs up the original once, ever, then writes atomically (temp file + rename).
 function writeSettings(settingsPath, settings) {
   const resolved = settingsRealPath(settingsPath);
   const exists = resolved !== null;
   const real = resolved || settingsPath; // write through a dotfiles symlink, don't replace it
   if (exists && !backedUpSettings.has(real)) {
-    fs.copyFileSync(real, `${settingsPath}.gsp-bak`);
+    // EXCL: a later run must not replace the pre-GSP backup, nor write through a symlink planted at the .gsp-bak path
+    try { fs.copyFileSync(real, `${settingsPath}.gsp-bak`, fs.constants.COPYFILE_EXCL); } catch (e) { if (e.code !== 'EEXIST') throw e; }
     backedUpSettings.add(real);
   }
   const tmp = `${real}.gsp-tmp-${process.pid}`;
@@ -344,6 +345,15 @@ function writeSettings(settingsPath, settings) {
 
 function getTargetDir(runtime, isGlobal) {
   return path.resolve(isGlobal ? getGlobalDir(runtime, explicitConfigDir) : path.join(process.cwd(), getDirName(runtime)));
+}
+
+// --local run from $HOME: the "project" dir is the global config dir, so project-relative paths would land in global settings
+function isGlobalTarget(runtime) {
+  const real = d => {
+    try { return fs.realpathSync(d); } catch {}
+    try { return path.join(fs.realpathSync(path.dirname(d)), path.basename(d)); } catch { return d; }
+  };
+  return real(getTargetDir(runtime, false)) === real(getTargetDir(runtime, true));
 }
 
 // Claude Code keeps GSP's statusLine in settings.json; Gemini is read so uninstall drops one older versions wrote
@@ -430,22 +440,35 @@ function ownedRoot(roots, p) {
   return OWNED_PATH.test(path.relative(base, p).split(path.sep).join('/')) ? base : null;
 }
 
+/**
+ * Whether a manifest entry is GSP's to delete or overwrite: an owned path whose parent chain, symlinks resolved,
+ * stays inside its root. Global installs also accept a symlinked skills/, agents/, templates/ or hooks/ as a root
+ * (dotfiles setups); local ones do not, since a cloned repo could commit such a link plus a manifest.
+ * Returns null when the parent is gone (nothing there).
+ */
+function manifestEntryOwned(roots, p, linkedTop) {
+  const root = ownedRoot(roots, p);
+  if (!root) return false;
+  let dir;
+  try { dir = fs.realpathSync(path.dirname(p)); } catch { return null; }
+  const top = path.join(root, path.relative(root, p).split(path.sep)[0]);
+  return [root, ...(linkedTop && root === roots[0] && top !== p ? [top] : [])].some(r => {
+    try { r = fs.realpathSync(r); } catch { return false; }
+    return dir === r || dir.startsWith(r + path.sep);
+  });
+}
+
 /** Delete manifest entries. Dirs go only when empty, so user files placed inside them survive. */
-function removeManifestEntries(targetDir, files, roots) {
+function removeManifestEntries(targetDir, files, roots, linkedTop) {
   const abs = files.map(f => path.resolve(targetDir, f))
     .sort((a, b) => b.length - a.length); // children before parents
-  let count = 0;
+  let count = 0, skipped = 0;
   for (const p of abs) {
-    const root = ownedRoot(roots, p);
-    let inside = false;
-    if (root) {
-      // Resolve symlinks in the parent chain: an entry must not reach outside its root through one
-      let dir, realRoot;
-      try { dir = fs.realpathSync(path.dirname(p)); realRoot = fs.realpathSync(root); } catch { continue; } // parent gone: nothing to delete
-      inside = dir === realRoot || dir.startsWith(realRoot + path.sep);
-    }
-    if (!inside) {
+    const owned = manifestEntryOwned(roots, p, linkedTop);
+    if (owned === null) continue; // parent gone: nothing to delete
+    if (!owned) {
       console.log(`  ${c.warning}!${c.reset} Skipped manifest entry ${p.replace(os.homedir(), '~')}: not a path GSP installs`);
+      skipped++;
       continue;
     }
     try {
@@ -453,7 +476,7 @@ function removeManifestEntries(targetDir, files, roots) {
       count++;
     } catch {}
   }
-  return count;
+  return { count, skipped };
 }
 
 /** Delete files under destDir that also exist at the same relative path in srcDir. Never follows symlinks. */
@@ -477,13 +500,45 @@ function removeMatchingSource(srcDir, destDir) {
   return count;
 }
 
+// Skill dir names earlier releases shipped that gsp/skills no longer has. Add a name here when a skill is removed or renamed.
+// From git history: gsp/skills/* (0.5+), and commands/gsp/<name>.md, which <=0.4 installed as skills/gsp-<name> and commands/gsp-<name>.
+const RETIRED_SKILLS = [
+  'gsp-3d', 'gsp-accessibility-audit', 'gsp-brand-patterns', 'gsp-images', 'gsp-launch', 'gsp-palette', 'gsp-textures',
+  'gsp-typescale', 'gsp-video',
+  'gsp-brand', 'gsp-brand-discover', 'gsp-brand-system', 'gsp-brand-verbal', 'gsp-brief', 'gsp-build', 'gsp-critique',
+  'gsp-design', 'gsp-discover', 'gsp-identity', 'gsp-new', 'gsp-new-project', 'gsp-plan', 'gsp-research', 'gsp-review',
+  'gsp-spec', 'gsp-strategy', 'gsp-system', 'gsp-verbal',
+];
+
+/** Every skill dir name GSP has shipped: this package's gsp/skills plus the retired ones. */
+function shippedSkillNames() {
+  const names = new Set(RETIRED_SKILLS);
+  try {
+    for (const e of fs.readdirSync(path.join(__dirname, '..', 'gsp', 'skills'), { withFileTypes: true })) {
+      if (e.isDirectory()) names.add(e.name);
+    }
+  } catch {}
+  return names;
+}
+
+// The <=0.4 bundle dir held VERSION and never a package.json (a clone of the GSP repo in the config dir has both)
+function isLegacyBundle(dir) {
+  return fs.existsSync(path.join(dir, 'VERSION')) && !fs.existsSync(path.join(dir, 'package.json'));
+}
+
+// Where a symlink points, from its text (a dangling dev symlink into a moved GSP checkout still answers); '' if not a symlink
+function linkTarget(link) {
+  try { return path.resolve(path.dirname(link), fs.readlinkSync(link)); } catch { return ''; }
+}
+
 /**
  * Pre-manifest installs (VERSION, no manifest): delete only paths that also exist in this
- * package's source tree. Skills keep the old gsp-* prefix rule so skills renamed or removed
- * since the old version still get cleaned.
+ * package's source tree, plus skills and commands under a name GSP has shipped.
  */
 function removeLegacyInstall(targetDir, runtime, isGlobal) {
   const gspRoot = path.join(__dirname, '..', 'gsp');
+  const shipped = shippedSkillNames();
+  const kept = p => console.log(`  ${c.warning}!${c.reset} Kept your ${p.replace(os.homedir(), '~')} (GSP did not install it)`);
   let count = 0;
   const skillDirs = [path.join(targetDir, 'skills')]; // for Codex this is the pre-.agents path
   if (runtime === 'codex') skillDirs.push(getCodexSkillsDir(isGlobal));
@@ -502,31 +557,55 @@ function removeLegacyInstall(targetDir, runtime, isGlobal) {
     const dest = path.join(targetDir, sub);
     let st;
     try { st = fs.lstatSync(dest); } catch { continue; }
-    if (st.isSymbolicLink()) { fs.unlinkSync(dest); count++; continue; } // dev symlink into the GSP repo
+    if (st.isSymbolicLink()) {
+      // only a dev symlink into a GSP checkout's gsp/ tree is GSP's; any other is the user's (dotfiles)
+      if (linkTarget(dest).endsWith(path.join(path.sep, 'gsp', sub))) { fs.unlinkSync(dest); count++; } else kept(dest);
+      continue;
+    }
     count += removeMatchingSource(path.join(gspRoot, sub), dest);
     try { fs.rmdirSync(dest); } catch {}
   }
+  // Pre-skills command files: commands/gsp/<name>.md|toml, and commands/gsp-<name>.md (OpenCode: command/)
+  const cmdGsp = path.join(targetDir, 'commands', 'gsp');
+  if (linkTarget(cmdGsp) === path.join(path.dirname(targetDir), 'commands', 'gsp')) { fs.unlinkSync(cmdGsp); count++; } // old dev symlink to the repo's commands/gsp
+  for (const [dir, prefix] of [[cmdGsp, 'gsp-'], [path.join(targetDir, 'commands'), ''], [path.join(targetDir, 'command'), '']]) {
+    let files;
+    try { files = fs.readdirSync(dir); } catch { continue; }
+    for (const f of files) {
+      if (!/\.(md|toml)$/.test(f)) continue;
+      if (!shipped.has(prefix + f.replace(/\.[^.]+$/, ''))) { if ((prefix + f).startsWith('gsp-')) kept(path.join(dir, f)); continue; }
+      try { fs.unlinkSync(path.join(dir, f)); count++; } catch {}
+    }
+  }
+  try { fs.rmdirSync(cmdGsp); } catch {} // only when empty
+  const bundle = path.join(targetDir, 'get-shit-pretty');
+  if (isLegacyBundle(bundle)) { fs.rmSync(bundle, { recursive: true }); count++; }
   for (const f of ['VERSION', 'hooks/gsp-statusline.js', 'hooks/statusline-dispatcher.js']) {
     try { fs.unlinkSync(path.join(targetDir, f)); count++; } catch {}
   }
   return count;
 }
 
-/** Remove what a previous install created. Returns its manifest (null for legacy/fresh) and the count removed. */
+/** Remove what a previous install created. Returns its manifest (null for legacy/fresh), the count removed, and manifest entries skipped. */
 function removePreviousInstall(targetDir, runtime, isGlobal) {
   const manifest = readManifest(targetDir);
   if (manifest) {
-    return { manifest, removed: removeManifestEntries(targetDir, manifest.files || [], manifestRoots(targetDir, runtime, isGlobal)) };
+    const { count, skipped } = removeManifestEntries(targetDir, manifest.files || [], manifestRoots(targetDir, runtime, isGlobal), isGlobal);
+    return { manifest, removed: count, skipped };
   }
-  if (fs.existsSync(path.join(targetDir, 'VERSION'))) {
-    return { manifest: null, removed: removeLegacyInstall(targetDir, runtime, isGlobal) };
+  // Legacy cleanup runs only on proof of an old install: VERSION here (0.5 to 0.10), or inside the <=0.4 bundle dir
+  if (fs.existsSync(path.join(targetDir, 'VERSION')) || isLegacyBundle(path.join(targetDir, 'get-shit-pretty'))) {
+    return { manifest: null, removed: removeLegacyInstall(targetDir, runtime, isGlobal), skipped: 0 };
   }
-  return { manifest: null, removed: 0 };
+  return { manifest: null, removed: 0, skipped: 0 };
 }
 
-function isGspStatusline(statusLine) {
+// Only the command GSP writes: node <targetDir>/hooks/<script>, or the local form node .claude/hooks/<script>.
+// A user's own command that merely mentions the script name is theirs.
+function isGspStatusline(statusLine, targetDir) {
   const cmd = statusLine && statusLine.command;
-  return typeof cmd === 'string' && (cmd.includes('gsp-statusline') || cmd.includes('statusline-dispatcher'));
+  const m = /^node "?(.+)\/hooks\/(?:statusline-dispatcher|gsp-statusline)\.js"?$/.exec(typeof cmd === 'string' ? cmd : '');
+  return !!m && path.resolve(path.dirname(targetDir), m[1]) === path.resolve(targetDir);
 }
 
 // ──────────────────────────────────────────────────────
@@ -1239,15 +1318,19 @@ function copyAgents(srcDir, destDir, pathPrefix, runtime, gspOnly = false) {
 }
 
 /**
- * Remove stale GSP skill dirs/symlinks (gsp-* and get-shit-pretty) from a target directory.
+ * Remove skill dirs/symlinks GSP has shipped (by exact name, never by gsp- prefix) from a target directory.
  * Handles broken symlinks via lstat fallback.
  */
 function cleanStaleGspDirs(dir) {
+  const shipped = shippedSkillNames();
   let count = 0;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const name = entry.name;
-    if (!name.startsWith('gsp-') && name !== 'get-shit-pretty') continue;
     const entryPath = path.join(dir, name);
+    if (!shipped.has(name)) {
+      if (name.startsWith('gsp-')) console.log(`  ${c.warning}!${c.reset} Kept your ${entryPath.replace(os.homedir(), '~')} (not a skill GSP shipped)`);
+      continue;
+    }
     try {
       // withFileTypes doesn't resolve broken symlinks — use lstat for those
       if (entry.isSymbolicLink()) { fs.unlinkSync(entryPath); count++; }
@@ -1445,23 +1528,7 @@ function installLocalSymlinks(targetDir, src) {
     console.log(`  ${c.success}✓${c.reset} ${msg}`);
   } else { failures.push('skills'); }
 
-  // Clean up legacy commands/gsp dir (may be broken symlink)
-  // shortcut: GSP-named legacy dir, removed wholesale; fine until a user puts their own files under commands/gsp
-  const legacyCommandsGsp = path.join(targetDir, 'commands', 'gsp');
-  try {
-    fs.lstatSync(legacyCommandsGsp);
-    fs.rmSync(legacyCommandsGsp, { recursive: true });
-    console.log(`  ${c.success}✓${c.reset} Removed legacy commands/gsp`);
-  } catch {}
-
   // ── Bundle symlinks (templates → runtime root) ──
-  // shortcut: get-shit-pretty/ is a GSP-named legacy bundle dir, removed wholesale; revisit if users keep files in it
-  const legacyBundleDest = path.join(targetDir, 'get-shit-pretty');
-  if (fs.existsSync(legacyBundleDest)) {
-    fs.rmSync(legacyBundleDest, { recursive: true });
-    console.log(`  ${c.success}✓${c.reset} Removed legacy get-shit-pretty/ bundle`);
-  }
-
   if (fs.existsSync(path.join(gspRoot, 'templates'))) {
     forceSymlink(path.join('..', 'gsp', 'templates'), path.join(targetDir, 'templates'));
     console.log(`  ${c.success}✓${c.reset} Symlinked templates/`);
@@ -1539,6 +1606,10 @@ function install(isGlobal, runtime = 'claude') {
     process.exit(1);
   }
 
+  if (!isGlobal && isGlobalTarget(runtime)) {
+    isGlobal = true;
+    console.log(`  ${c.warning}!${c.reset} ./${dirName} here is the global ${getRuntimeLabel(runtime)} config dir: installing globally`);
+  }
   const targetDir = getTargetDir(runtime, isGlobal);
 
   const locationLabel = isGlobal
@@ -1561,9 +1632,11 @@ function install(isGlobal, runtime = 'claude') {
   if (previous.manifest && previous.manifest.previousStatusLine !== undefined) {
     manifest.previousStatusLine = previous.manifest.previousStatusLine;
   }
-  previousFiles = new Set(((previous.manifest && previous.manifest.files) || []).map(f => path.resolve(targetDir, f)));
-  created = new Set();
   const roots = manifestRoots(targetDir, runtime, isGlobal);
+  // Same check as removal: an entry GSP would not delete, it must not overwrite either
+  previousFiles = new Set(((previous.manifest && previous.manifest.files) || []).map(f => path.resolve(targetDir, f))
+    .filter(p => manifestEntryOwned(roots, p, isGlobal)));
+  created = new Set();
   const saveManifest = () => {
     // Record only paths uninstall may delete (drops parent dirs like the target itself)
     manifest.files = [...created].filter(p => ownedRoot(roots, p)).map(p => path.relative(targetDir, p).replace(/\\/g, '/')).sort();
@@ -1596,19 +1669,6 @@ function install(isGlobal, runtime = 'claude') {
       console.log(`  ${c.success}✓${c.reset} Installed ${skillCount} skills to skills/`);
     } else { failures.push('skills'); }
 
-    // Clean up legacy commands from previous installs
-    // shortcut: gsp-*.md prefix rule kept for commands from pre-skills versions; a user's own gsp-* command would go too
-    const commandsDir = path.join(targetDir, 'commands');
-    if (fs.existsSync(commandsDir)) {
-      let cleaned = 0;
-      for (const file of fs.readdirSync(commandsDir)) {
-        if (file.startsWith('gsp-') && file.endsWith('.md')) {
-          fs.unlinkSync(path.join(commandsDir, file));
-          cleaned++;
-        }
-      }
-      if (cleaned > 0) console.log(`  ${c.success}✓${c.reset} Removed ${cleaned} legacy commands`);
-    }
   } else if (isCodex) {
     // Codex discovers skills at .agents/skills/, NOT .codex/skills/
     const skillsDir = getCodexSkillsDir(isGlobal);
@@ -1623,13 +1683,6 @@ function install(isGlobal, runtime = 'claude') {
       console.log(`  ${c.success}✓${c.reset} Installed ${skillCount} skills to skills/`);
     } else { failures.push('skills'); }
 
-    // Clean up legacy TOML commands from previous installs
-    // shortcut: GSP-named legacy dir, removed wholesale; revisit if users keep files in commands/gsp
-    const legacyCmds = path.join(targetDir, 'commands', 'gsp');
-    if (fs.existsSync(legacyCmds)) {
-      fs.rmSync(legacyCmds, { recursive: true });
-      console.log(`  ${c.success}✓${c.reset} Removed legacy commands/gsp/`);
-    }
   } else {
     // Claude Code — install skills (copies for global, symlinks handled above for local)
     const skillsDir = path.join(targetDir, 'skills');
@@ -1641,13 +1694,6 @@ function install(isGlobal, runtime = 'claude') {
       } else { failures.push('skills'); }
     }
 
-    // Clean up legacy commands/gsp from previous installs
-    // shortcut: GSP-named legacy dir, removed wholesale; revisit if users keep files in commands/gsp
-    const legacyCmds = path.join(targetDir, 'commands', 'gsp');
-    if (fs.existsSync(legacyCmds)) {
-      fs.rmSync(legacyCmds, { recursive: true });
-      console.log(`  ${c.success}✓${c.reset} Removed legacy commands/gsp/`);
-    }
   }
 
   // ── Agents ──
@@ -1675,14 +1721,7 @@ function install(isGlobal, runtime = 'claude') {
     }
   }
 
-  // ── Bundle: templates, references → runtime root ──
-  // shortcut: get-shit-pretty/ is a GSP-named legacy bundle dir, removed wholesale; revisit if users keep files in it
-  const legacyBundle = path.join(targetDir, 'get-shit-pretty');
-  if (fs.existsSync(legacyBundle)) {
-    fs.rmSync(legacyBundle, { recursive: true });
-    console.log(`  ${c.success}✓${c.reset} Removed legacy get-shit-pretty/ bundle`);
-  }
-
+  // ── Bundle: templates → runtime root ──
   const templatesSrc = path.join(gspRoot, 'templates');
   if (fs.existsSync(templatesSrc)) {
     copyWithPathReplacement(templatesSrc, path.join(targetDir, 'templates'), pathPrefix, runtime);
@@ -1758,6 +1797,7 @@ function install(isGlobal, runtime = 'claude') {
 // ──────────────────────────────────────────────────────
 
 function uninstall(isGlobal, runtime = 'claude') {
+  if (!isGlobal && isGlobalTarget(runtime)) isGlobal = true;
   const targetDir = getTargetDir(runtime, isGlobal);
 
   const locationLabel = isGlobal
@@ -1776,50 +1816,25 @@ function uninstall(isGlobal, runtime = 'claude') {
   // Read both before deleting anything: a parse error must abort with nothing touched
   const settingsPath = path.join(targetDir, 'settings.json');
   const settings = readRuntimeSettings(targetDir, runtime);
-  const { manifest, removed } = removePreviousInstall(targetDir, runtime, isGlobal);
+  const { manifest, removed, skipped } = removePreviousInstall(targetDir, runtime, isGlobal);
   let removedCount = removed;
   if (removed > 0) console.log(`  ${c.success}✓${c.reset} Removed ${removed} GSP files and dirs`);
 
-  // Remove legacy commands (from previous installs)
-  // shortcut: GSP-named commands/gsp dir and gsp-*.md command files from pre-skills versions keep the prefix rule
-  for (const cmdPath of [
-    path.join(targetDir, 'commands', 'gsp'),
-    ...(['commands', 'command'].map(d => path.join(targetDir, d)))
-  ]) {
-    if (fs.existsSync(cmdPath)) {
-      // For commands/gsp dir, remove entirely; for commands/ and command/ roots, remove gsp- files only
-      if (cmdPath.endsWith('gsp')) {
-        fs.rmSync(cmdPath, { recursive: true });
-        removedCount++;
-        console.log(`  ${c.success}✓${c.reset} Removed legacy commands/gsp/`);
-      } else {
-        for (const file of fs.readdirSync(cmdPath)) {
-          if (file.startsWith('gsp-') && (file.endsWith('.md') || file.endsWith('.toml'))) {
-            fs.unlinkSync(path.join(cmdPath, file));
-            removedCount++;
-          }
-        }
-      }
-    }
-  }
-
-  // Remove legacy get-shit-pretty/ bundle dir (now flattened to runtime root)
-  // shortcut: GSP-named legacy bundle dir, removed wholesale; revisit if users keep files in it
-  const gspDir = path.join(targetDir, 'get-shit-pretty');
-  if (fs.existsSync(gspDir)) {
-    fs.rmSync(gspDir, { recursive: true });
-    removedCount++;
-    console.log(`  ${c.success}✓${c.reset} Removed legacy get-shit-pretty/`);
-  }
-
   // Restore the statusLine GSP replaced, or drop GSP's if there was none
-  if (isGspStatusline(settings.statusLine)) {
+  if (isGspStatusline(settings.statusLine, targetDir)) {
     const previousStatusLine = manifest && manifest.previousStatusLine;
     if (previousStatusLine) settings.statusLine = previousStatusLine;
     else delete settings.statusLine;
     writeSettings(settingsPath, settings);
     removedCount++;
     console.log(`  ${c.success}✓${c.reset} ${previousStatusLine ? 'Restored your previous statusline' : 'Removed GSP statusline from settings'}`);
+  }
+
+  // Skipped entries may still be GSP files: keep the manifest (the only record of them) and don't claim a clean uninstall
+  if (skipped > 0) {
+    console.log(`\n  ${c.warning}!${c.reset} GSP is only partly uninstalled from ${runtimeLabel}: ${skipped} manifest entries were skipped (listed above).\n    ${MANIFEST_FILE} was kept. Remove those paths yourself if they are GSP's, then delete it.\n`);
+    process.exitCode = 1;
+    return;
   }
 
   // Last: if restoring settings failed above, the manifest stays so a re-run can finish the job
@@ -1836,15 +1851,16 @@ function uninstall(isGlobal, runtime = 'claude') {
 // Statusline handling
 // ──────────────────────────────────────────────────────
 
-function handleStatusline(settings, isInteractive, callback) {
-  const hasExisting = settings.statusLine != null;
+function handleStatusline(settings, targetDir, isInteractive, callback) {
+  // GSP's own statusLine from an earlier install is refreshed, not treated as the user's
+  const hasExisting = settings.statusLine != null && !isGspStatusline(settings.statusLine, targetDir);
 
   if (!hasExisting) { callback(true); return; }
   if (forceStatusline) { callback(true); return; }
 
   if (!isInteractive) {
     console.log(`  ${yellow}!${reset} Skipping statusline (already configured)`);
-    console.log(`    Use ${cyan}--force-statusline${reset} to replace\n`);
+    console.log(`    Use ${cyan}--force-statusline${reset} to replace it (uninstall restores it)\n`);
     callback(false);
     return;
   }
@@ -1856,17 +1872,18 @@ function handleStatusline(settings, isInteractive, callback) {
   Your current statusline:
     ${dim}command: ${existingCmd}${reset}
 
-  GSP includes a smart dispatcher that auto-switches between
-  your existing statusline (GSD) and the GSP statusline based
-  on the current project type.
+  GSP's dispatcher would replace it. The dispatcher shows the GSP
+  statusline in GSP projects and the GSD statusline elsewhere
+  (if GSD is installed); it does not run your current command.
+  Uninstalling GSP puts your current statusline back.
 
   GSP statusline shows:
     * Model name
     * Current design phase + prettiness meter
     * Context window usage (color-coded)
 
-  ${cyan}1${reset}) Keep existing (current statusline only)
-  ${cyan}2${reset}) Install dispatcher (auto-switches between both)\n`);
+  ${cyan}1${reset}) Keep existing (no GSP statusline)
+  ${cyan}2${reset}) Replace with the GSP dispatcher\n`);
 
   rl.question(`  Choice ${dim}[1]${reset}: `, (answer) => {
     rl.close();
@@ -1883,7 +1900,7 @@ function finishInstall(settingsPath, settings, statuslineCommand, shouldInstallS
   // Only Claude Code gets the statusline dispatcher, so only Claude Code gets a statusLine
   if (shouldInstallStatusline && runtime === 'claude') {
     // Remember the user's own statusLine so uninstall can restore it (a re-install keeps the first one saved)
-    if (manifest && settings.statusLine != null && !isGspStatusline(settings.statusLine)) {
+    if (manifest && settings.statusLine != null && !isGspStatusline(settings.statusLine, path.dirname(settingsPath))) {
       manifest.previousStatusLine = settings.statusLine;
       writeManifest(path.dirname(settingsPath), manifest);
     }
@@ -2022,7 +2039,7 @@ function installAllRuntimes(runtimes, isGlobal, isInteractive) {
   const claudeResult = results.find(r => r.runtime === 'claude');
 
   if (claudeResult) {
-    handleStatusline(claudeResult.settings, isInteractive, (shouldInstallStatusline) => {
+    handleStatusline(claudeResult.settings, path.dirname(claudeResult.settingsPath), isInteractive, (shouldInstallStatusline) => {
       for (const result of results) {
         finishInstall(result.settingsPath, result.settings, result.statuslineCommand, shouldInstallStatusline, result.runtime, isGlobal, result.manifest);
       }

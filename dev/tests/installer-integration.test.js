@@ -202,11 +202,11 @@ describe('Upgrade — Claude (stale dirs)', () => {
   beforeEach(() => { tmpDir = makeTmp(); });
   afterEach(() => { cleanup(tmpDir); });
 
-  it('removes legacy gsp- prefixed skill dirs', () => {
+  it('removes legacy skill dirs GSP shipped (retired names included)', () => {
     const skillsDir = path.join(tmpDir, 'skills');
     fs.mkdirSync(skillsDir, { recursive: true });
 
-    const staleGsp = path.join(skillsDir, 'gsp-old-skill');
+    const staleGsp = path.join(skillsDir, 'gsp-palette');
     fs.mkdirSync(staleGsp, { recursive: true });
     fs.writeFileSync(path.join(staleGsp, 'SKILL.md'), 'stale');
 
@@ -258,18 +258,18 @@ describe('Upgrade — Claude (stale dirs)', () => {
 
     // Simulate broken symlink: old gsp-style → nonexistent target
     const brokenTarget = path.join(tmpDir, 'nonexistent-target');
-    fs.symlinkSync(brokenTarget, path.join(skillsDir, 'gsp-old-symlink'));
+    fs.symlinkSync(brokenTarget, path.join(skillsDir, 'gsp-typescale'));
 
     // Verify it's a broken symlink
-    assert.ok(fs.lstatSync(path.join(skillsDir, 'gsp-old-symlink')).isSymbolicLink());
-    assert.ok(!fs.existsSync(path.join(skillsDir, 'gsp-old-symlink')));
+    assert.ok(fs.lstatSync(path.join(skillsDir, 'gsp-typescale')).isSymbolicLink());
+    assert.ok(!fs.existsSync(path.join(skillsDir, 'gsp-typescale')));
 
     cleanStaleGspDirs(skillsDir); // legacy (pre-manifest) migration fallback
     copyClaudeSkills(path.join(FIXTURES, 'skills'), skillsDir, './.claude/');
 
     // Broken symlink should be gone
     try {
-      fs.lstatSync(path.join(skillsDir, 'gsp-old-symlink'));
+      fs.lstatSync(path.join(skillsDir, 'gsp-typescale'));
       assert.fail('broken symlink should have been removed');
     } catch (e) {
       assert.equal(e.code, 'ENOENT');
@@ -282,7 +282,7 @@ describe('Upgrade — OpenCode (stale dirs)', () => {
   afterEach(() => { cleanup(tmpDir); });
 
   it('removes stale gsp- dirs before installing new ones', () => {
-    const staleDir = path.join(tmpDir, 'gsp-stale-skill');
+    const staleDir = path.join(tmpDir, 'gsp-launch');
     fs.mkdirSync(staleDir, { recursive: true });
     fs.writeFileSync(path.join(staleDir, 'SKILL.md'), 'stale');
 
@@ -302,7 +302,7 @@ describe('Upgrade — Gemini (stale dirs)', () => {
   afterEach(() => { cleanup(tmpDir); });
 
   it('removes stale gsp- dirs before installing new ones', () => {
-    const staleDir = path.join(tmpDir, 'gsp-stale-skill');
+    const staleDir = path.join(tmpDir, 'gsp-launch');
     fs.mkdirSync(staleDir, { recursive: true });
     fs.writeFileSync(path.join(staleDir, 'SKILL.md'), 'stale');
 
@@ -318,7 +318,7 @@ describe('Upgrade — Codex (stale dirs)', () => {
   afterEach(() => { cleanup(tmpDir); });
 
   it('removes stale gsp- dirs before installing new ones', () => {
-    const staleDir = path.join(tmpDir, 'gsp-stale-skill');
+    const staleDir = path.join(tmpDir, 'gsp-launch');
     fs.mkdirSync(staleDir, { recursive: true });
     fs.writeFileSync(path.join(staleDir, 'SKILL.md'), 'stale');
 
@@ -646,7 +646,7 @@ describe('Install safety — manifest', () => {
     const repoTemplates = path.join(tmpDir, 'old-repo', 'gsp', 'templates');
     const old = {
       'VERSION': '0.9.0',
-      'skills/gsp-polish/SKILL.md': 'old', 'skills/gsp-renamed-skill/SKILL.md': 'stale',
+      'skills/gsp-polish/SKILL.md': 'old', 'skills/gsp-palette/SKILL.md': 'stale',
       'agents/gsp-polisher.md': 'old', 'hooks/gsp-statusline.js': 'old',
     };
     const user = {
@@ -664,7 +664,7 @@ describe('Install safety — manifest', () => {
     const r = runInstaller(target);
     assert.equal(r.status, 0, r.stderr);
     assert.ok(fs.existsSync(path.join(target, 'gsp-manifest.json')), 'manifest written on upgrade');
-    assert.ok(!fs.existsSync(path.join(target, 'skills', 'gsp-renamed-skill')), 'stale gsp- skill cleaned');
+    assert.ok(!fs.existsSync(path.join(target, 'skills', 'gsp-palette')), 'retired gsp- skill cleaned');
     assert.notEqual(fs.readFileSync(path.join(target, 'skills', 'gsp-polish', 'SKILL.md'), 'utf8'), 'old', 'skills reinstalled');
     assert.notEqual(fs.readFileSync(path.join(target, 'agents', 'gsp-polisher.md'), 'utf8'), 'old', 'agents reinstalled');
     assert.ok(fs.lstatSync(path.join(target, 'templates')).isDirectory(), 'templates symlink replaced by a real dir');
@@ -706,8 +706,11 @@ describe('Install safety — manifest', () => {
     fs.writeFileSync(manifestPath, JSON.stringify(manifest));
 
     const r = runInstaller(target, '--uninstall');
-    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.status, 1, 'skipped entries: not a clean uninstall');
     assert.match(r.stdout, /Skipped manifest entry/);
+    assert.match(r.stdout, /only partly uninstalled/);
+    assert.doesNotMatch(r.stdout, /GSP has been uninstalled/);
+    assert.ok(fs.existsSync(manifestPath), 'manifest kept when entries were skipped');
     assert.equal(fs.readFileSync(path.join(outside, 'victim.md'), 'utf8'), 'keep me', 'file behind symlink survives');
     assert.ok(fs.existsSync(path.join(target, 'settings.json')), 'settings.json survives');
   });
@@ -793,29 +796,28 @@ describe('Install safety — statusLine and hook scripts', () => {
     assert.ok(!fs.existsSync(path.join(target, 'gsp-manifest.json')), 'manifest removed last');
   });
 
-  it('local copy install points hooks at ${CLAUDE_PROJECT_DIR}, not an absolute path', () => {
+  // 0.11.0 dropped the lint hook from the agents; the invariant left is that no repo-only or absolute path ships
+  it('local copy install bakes no repo-only or absolute hook path into agents', () => {
     const project = path.join(tmpDir, 'project');
     fs.mkdirSync(project);
     const r = runLocal(project, '--claude');
     assert.equal(r.status, 0, r.stderr);
     const content = fs.readFileSync(path.join(project, '.claude', 'agents', 'gsp-polisher.md'), 'utf8');
-    assert.ok(content.includes(`command: '"\${CLAUDE_PROJECT_DIR}"/.claude/hooks/gsp-lint-check.sh'`), 'portable, quoted hook path');
+    assert.ok(!content.includes('/scripts/lint-check.sh'), 'no hook path that only exists in the GSP repo');
     assert.ok(!content.includes(project), 'no absolute project path baked in');
     assert.ok(fs.existsSync(path.join(project, '.claude', 'hooks', 'gsp-lint-check.sh')), 'hook script installed');
   });
 
-  it('polisher and project-builder agents reference an absolute hook path that exists', () => {
+  it('polisher and project-builder agents carry no repo-only hook path; the hook script ships executable', () => {
     const target = path.join(tmpDir, 'claude');
     assert.equal(runInstaller(target).status, 0);
     const manifest = JSON.parse(fs.readFileSync(path.join(target, 'gsp-manifest.json'), 'utf8'));
     for (const agent of ['gsp-polisher.md', 'gsp-project-builder.md']) {
       const content = fs.readFileSync(path.join(target, 'agents', agent), 'utf8');
       assert.ok(!content.includes('${CLAUDE_PROJECT_ROOT}'), `${agent} has no repo placeholder`);
-      const hookPath = content.match(/command: '"([^"]+gsp-lint-check\.sh)"'/)[1]; // quoted for paths with spaces
-      assert.ok(path.isAbsolute(hookPath), `${agent} hook path is absolute`);
-      assert.ok(fs.existsSync(hookPath), `${agent} hook script exists`);
-      assert.ok(fs.statSync(hookPath).mode & 0o111, `${agent} hook script is executable`);
+      assert.ok(!content.includes('/scripts/lint-check.sh'), `${agent} has no repo-only hook path`);
     }
+    assert.ok(fs.statSync(path.join(target, 'hooks', 'gsp-lint-check.sh')).mode & 0o111, 'hook script is executable');
     assert.ok(manifest.files.includes('hooks/gsp-lint-check.sh'), 'hook script in manifest');
   });
 
@@ -834,6 +836,259 @@ describe('Install safety — statusLine and hook scripts', () => {
       assert.match(r.stderr, /can't put in shell commands safely/);
       assert.ok(!fs.existsSync(target), `${JSON.stringify(ch)}: nothing written`);
     }
+  });
+});
+
+// ═══════════════════════════════════════════════════════════
+// 7. 0.11.0 SAFETY RELEASE (CLI end-to-end against a seeded pre-manifest install)
+//    Legacy cleanup goes by shipped name, never by gsp- prefix; legacy leftovers
+//    are only removed on proof of an old install; symlinked dirs uninstall for real.
+// ═══════════════════════════════════════════════════════════
+
+function seed(dir, files) {
+  for (const [rel, content] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    fs.writeFileSync(path.join(dir, rel), content);
+  }
+  return files;
+}
+
+// What <=0.10.1 left behind: VERSION, no manifest, shipped skills (one since retired) and an agent
+const LEGACY = {
+  'VERSION': '0.10.0',
+  'skills/gsp-polish/SKILL.md': 'old', 'skills/gsp-palette/SKILL.md': 'old retired',
+  'skills/get-shit-pretty/SKILL.md': 'old', 'agents/gsp-polisher.md': 'old',
+};
+const MINE = { 'skills/gsp-my-own-skill/SKILL.md': 'my own skill', 'skills/gsp-my-own-skill/notes/a.md': 'my notes' };
+
+describe('0.11.0 — legacy install keeps user-made gsp-* skills', () => {
+  beforeEach(() => { tmpDir = makeTmp(); });
+  afterEach(() => { cleanup(tmpDir); });
+
+  it('user skill and corrupt settings.json survive install, upgrade and uninstall', () => {
+    const target = path.join(tmpDir, 'claude');
+    seed(target, LEGACY);
+    seed(target, MINE);
+    const corrupt = '{ "permissions": { "allow": ["Bash"] }, }';
+    fs.writeFileSync(path.join(target, 'settings.json'), corrupt);
+
+    // Corrupt settings: every mode aborts with nothing touched
+    for (const flags of [[], [], ['--uninstall']]) {
+      const r = runInstaller(target, ...flags);
+      assert.equal(r.status, 1, `aborts (${flags.join(' ') || 'install'})`);
+      assert.equal(fs.readFileSync(path.join(target, 'settings.json'), 'utf8'), corrupt, 'corrupt settings byte-identical');
+      assertUserFiles(target, { ...LEGACY, ...MINE }, 'an aborted run');
+      assert.ok(!fs.existsSync(path.join(target, 'settings.json.gsp-bak')), 'no backup of a file never written');
+    }
+
+    // Settings fixed by the user: the real run
+    const settings = { permissions: { allow: ['Bash'] } };
+    fs.writeFileSync(path.join(target, 'settings.json'), JSON.stringify(settings));
+    let r = runInstaller(target);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /Kept your .*gsp-my-own-skill/);
+    assertUserFiles(target, MINE, 'install');
+    assert.ok(!fs.existsSync(path.join(target, 'skills', 'gsp-palette')), 'retired shipped skill removed');
+    assert.notEqual(fs.readFileSync(path.join(target, 'skills', 'gsp-polish', 'SKILL.md'), 'utf8'), 'old', 'shipped skill replaced');
+
+    r = runInstaller(target);
+    assert.equal(r.status, 0, r.stderr);
+    assertUserFiles(target, MINE, 'upgrade');
+
+    r = runInstaller(target, '--uninstall');
+    assert.equal(r.status, 0, r.stderr);
+    assertUserFiles(target, MINE, 'uninstall');
+    assert.deepEqual(fs.readdirSync(path.join(target, 'skills')), ['gsp-my-own-skill'], 'shipped skills removed, user skill kept');
+    assert.deepEqual(readSettings(path.join(target, 'settings.json')).permissions, settings.permissions);
+  });
+
+  it('uninstalling a legacy install directly keeps the user skill and removes shipped ones', () => {
+    const target = path.join(tmpDir, 'claude');
+    seed(target, LEGACY);
+    seed(target, MINE);
+    const r = runInstaller(target, '--uninstall');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /Kept your .*gsp-my-own-skill/);
+    assertUserFiles(target, MINE, 'legacy uninstall');
+    assert.deepEqual(fs.readdirSync(path.join(target, 'skills')), ['gsp-my-own-skill']);
+    assert.ok(!fs.existsSync(path.join(target, 'VERSION')));
+  });
+
+  it('Codex: user skill in ~/.agents/skills survives a legacy upgrade and uninstall', () => {
+    const target = path.join(tmpDir, 'codex');
+    const agentsSkills = path.join(tmpDir, 'home', '.agents');
+    seed(target, { 'VERSION': '0.10.0' });
+    seed(agentsSkills, { 'skills/gsp-polish/SKILL.md': 'old', ...MINE });
+    assert.equal(runInstaller(target, '--codex').status, 0);
+    assertUserFiles(agentsSkills, MINE, 'codex upgrade');
+    assert.equal(runInstaller(target, '--codex', '--uninstall').status, 0);
+    assertUserFiles(agentsSkills, MINE, 'codex uninstall');
+    assert.deepEqual(fs.readdirSync(path.join(agentsSkills, 'skills')), ['gsp-my-own-skill']);
+  });
+
+  it('symlinked skills/ (dotfiles): user skill survives and uninstall really removes GSP', () => {
+    const target = path.join(tmpDir, 'claude');
+    const dotfiles = path.join(tmpDir, 'dotfiles');
+    seed(target, { 'VERSION': '0.10.0', 'agents/gsp-polisher.md': 'old' });
+    seed(dotfiles, { 'skills/gsp-polish/SKILL.md': 'old', 'skills/gsp-palette/SKILL.md': 'old retired', ...MINE });
+    fs.symlinkSync(path.join(dotfiles, 'skills'), path.join(target, 'skills'));
+
+    for (const when of ['install', 'upgrade']) {
+      const r = runInstaller(target);
+      assert.equal(r.status, 0, r.stderr);
+      assert.doesNotMatch(r.stdout, /Skipped manifest entry/, when);
+      assertUserFiles(dotfiles, MINE, when);
+      assert.notEqual(fs.readFileSync(path.join(dotfiles, 'skills', 'gsp-polish', 'SKILL.md'), 'utf8'), 'old', `${when} wrote through the symlink`);
+    }
+    // An upgrade must replace GSP's own files behind the symlink, not keep them as "yours"
+    fs.writeFileSync(path.join(dotfiles, 'skills', 'gsp-polish', 'SKILL.md'), 'stale copy');
+    let r = runInstaller(target);
+    assert.doesNotMatch(r.stdout, /Kept your .*gsp-polish/);
+    assert.notEqual(fs.readFileSync(path.join(dotfiles, 'skills', 'gsp-polish', 'SKILL.md'), 'utf8'), 'stale copy');
+
+    r = runInstaller(target, '--uninstall');
+    assert.equal(r.status, 0, r.stderr);
+    assert.doesNotMatch(r.stdout, /Skipped manifest entry/);
+    assert.match(r.stdout, /GSP has been uninstalled/);
+    assert.ok(fs.lstatSync(path.join(target, 'skills')).isSymbolicLink(), 'the user symlink stays');
+    assert.deepEqual(fs.readdirSync(path.join(dotfiles, 'skills')), ['gsp-my-own-skill'], 'GSP skills gone from the symlink target');
+    assertUserFiles(dotfiles, MINE, 'uninstall');
+    assert.ok(!fs.existsSync(path.join(target, 'gsp-manifest.json')), 'manifest removed');
+    assert.ok(!fs.existsSync(path.join(target, 'VERSION')), 'VERSION removed');
+  });
+
+  it("a user's symlinked templates/ is kept on a legacy upgrade (only links into a gsp/ tree are GSP's)", () => {
+    const target = path.join(tmpDir, 'claude');
+    const mine = path.join(tmpDir, 'dotfiles', 'templates');
+    seed(target, LEGACY);
+    seed(mine, { 'mine.md': 'my template' });
+    fs.symlinkSync(mine, path.join(target, 'templates'));
+    const r = runInstaller(target);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /Kept your .*templates/);
+    assert.equal(runInstaller(target, '--uninstall').status, 0);
+    assert.ok(fs.lstatSync(path.join(target, 'templates')).isSymbolicLink(), 'symlink kept');
+    assert.deepEqual(fs.readdirSync(mine), ['mine.md'], 'user template kept, GSP templates removed again');
+  });
+});
+
+describe('0.11.0 — legacy leftovers need proof of an old install', () => {
+  beforeEach(() => { tmpDir = makeTmp(); });
+  afterEach(() => { cleanup(tmpDir); });
+
+  const OTHERS = {
+    'get-shit-pretty/README.md': 'my clone', 'get-shit-pretty/package.json': '{"name":"get-shit-pretty"}',
+    'commands/gsp/mine.md': 'my command', 'commands/gsp-mine.md': 'my command', 'command/gsp-help.md': 'my command',
+  };
+
+  it('get-shit-pretty/ without VERSION and gsp-named commands survive where GSP was never installed', () => {
+    for (const runtime of ['--claude', '--opencode', '--gemini']) {
+      const target = path.join(tmpDir, runtime.slice(2));
+      seed(target, OTHERS);
+      for (const flags of [[], [], ['--uninstall']]) {
+        const r = runInstaller(target, runtime, ...flags);
+        assert.equal(r.status, 0, r.stderr);
+        assertUserFiles(target, OTHERS, `${runtime} ${flags.join(' ') || 'install'}`);
+      }
+    }
+  });
+
+  it('on a legacy install: a repo clone (VERSION + package.json) survives, user commands survive, shipped commands go', () => {
+    const target = path.join(tmpDir, 'claude');
+    const clone = { ...OTHERS, 'get-shit-pretty/VERSION': '0.10.0' };
+    delete clone['command/gsp-help.md'];
+    seed(target, { ...LEGACY, ...clone, 'commands/gsp/help.md': 'old', 'commands/gsp-brand.md': 'old' });
+    const r = runInstaller(target);
+    assert.equal(r.status, 0, r.stderr);
+    assertUserFiles(target, clone, 'legacy upgrade');
+    assert.ok(!fs.existsSync(path.join(target, 'commands', 'gsp', 'help.md')), 'shipped command removed');
+    assert.ok(!fs.existsSync(path.join(target, 'commands', 'gsp-brand.md')), 'shipped flat command removed');
+  });
+
+  it('the <=0.4 bundle (get-shit-pretty/VERSION, no package.json) is removed', () => {
+    const target = path.join(tmpDir, 'claude');
+    seed(target, { 'get-shit-pretty/VERSION': '0.4.0', 'get-shit-pretty/templates/x.md': 'old', 'commands/gsp/help.md': 'old' });
+    assert.equal(runInstaller(target).status, 0);
+    assert.ok(!fs.existsSync(path.join(target, 'get-shit-pretty')), 'bundle removed');
+    assert.ok(!fs.existsSync(path.join(target, 'commands', 'gsp')), 'commands/gsp emptied and removed');
+  });
+});
+
+describe('0.11.0 — settings backup, statusLine ownership, --local in $HOME', () => {
+  beforeEach(() => { tmpDir = makeTmp(); });
+  afterEach(() => { cleanup(tmpDir); });
+
+  it('settings.json.gsp-bak keeps the pre-GSP original across runs', () => {
+    const target = path.join(tmpDir, 'claude');
+    const original = '{"permissions":{"allow":["Bash"]}}';
+    seed(target, { 'settings.json': original });
+    assert.equal(runInstaller(target).status, 0);
+    assert.equal(fs.readFileSync(path.join(target, 'settings.json.gsp-bak'), 'utf8'), original);
+    assert.notEqual(fs.readFileSync(path.join(target, 'settings.json'), 'utf8'), original, 'settings now carry the statusLine');
+    assert.equal(runInstaller(target).status, 0);
+    assert.equal(runInstaller(target, '--uninstall').status, 0);
+    assert.equal(fs.readFileSync(path.join(target, 'settings.json.gsp-bak'), 'utf8'), original, 'backup not overwritten by later runs');
+  });
+
+  it('a symlink at the .gsp-bak path is not written through', () => {
+    const target = path.join(tmpDir, 'claude');
+    seed(target, { 'settings.json': '{"a":1}' });
+    for (const victim of ['victim.txt', 'missing.txt']) { // live and dangling
+      const bak = path.join(target, 'settings.json.gsp-bak');
+      fs.rmSync(bak, { force: true });
+      fs.writeFileSync(path.join(tmpDir, 'victim.txt'), 'keep me');
+      fs.symlinkSync(path.join(tmpDir, victim), bak);
+      assert.equal(runInstaller(target).status, 0);
+      assert.ok(fs.lstatSync(bak).isSymbolicLink(), 'still the symlink');
+      assert.equal(fs.readFileSync(path.join(tmpDir, 'victim.txt'), 'utf8'), 'keep me');
+      assert.ok(!fs.existsSync(path.join(tmpDir, 'missing.txt')), 'nothing created through a dangling link');
+    }
+  });
+
+  it("a user's statusLine that only mentions statusline-dispatcher is theirs: kept on install and uninstall", () => {
+    const target = path.join(tmpDir, 'claude');
+    const mine = { type: 'command', command: 'node /opt/mine/hooks/statusline-dispatcher.js --mine' };
+    const theirs = { type: 'command', command: 'node "/opt/other/.claude/hooks/statusline-dispatcher.js"' };
+    for (const statusLine of [mine, theirs]) {
+      seed(target, { 'settings.json': JSON.stringify({ statusLine }) });
+      const r = runInstaller(target);
+      assert.match(r.stdout, /Skipping statusline \(already configured\)/);
+      assert.equal(runInstaller(target, '--uninstall').status, 0);
+      assert.deepEqual(readSettings(path.join(target, 'settings.json')).statusLine, statusLine, 'left alone');
+    }
+  });
+
+  it('--local run from $HOME installs globally: no cwd-relative statusline or hook paths in ~/.claude', () => {
+    const home = path.join(tmpDir, 'home'); // runLocal sets HOME to <tmp>/home, and runs there
+    fs.mkdirSync(home);
+    const r = runLocal(home, '--claude');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /installing globally/);
+    const cmd = readSettings(path.join(home, '.claude', 'settings.json')).statusLine.command;
+    assert.equal(cmd, `node "${path.join(home, '.claude').replace(/\\/g, '/')}/hooks/statusline-dispatcher.js"`);
+    const agent = fs.readFileSync(path.join(home, '.claude', 'agents', 'gsp-polisher.md'), 'utf8');
+    assert.ok(!agent.includes('CLAUDE_PROJECT_DIR'), 'hook path is not project-relative');
+
+    // A cwd-relative command an older version wrote there is recognised as GSP's and replaced
+    const settingsPath = path.join(home, '.claude', 'settings.json');
+    fs.writeFileSync(settingsPath, JSON.stringify({ statusLine: { type: 'command', command: 'node .claude/hooks/statusline-dispatcher.js' } }));
+    assert.equal(runLocal(home, '--claude').status, 0);
+    assert.equal(readSettings(settingsPath).statusLine.command, cmd);
+    assert.equal(runLocal(home, '--claude', '--uninstall').status, 0);
+    assert.ok(!('statusLine' in readSettings(settingsPath)), 'removed on uninstall');
+  });
+
+  it('a manifest entry behind a symlinked skill dir is neither deleted nor overwritten', () => {
+    // A crafted manifest (e.g. committed in a hostile repo): lists a file, but its dir is a symlink out of the target
+    const target = path.join(tmpDir, 'claude');
+    const outside = path.join(tmpDir, 'outside');
+    seed(outside, { 'SKILL.md': 'keep me' });
+    seed(target, { 'gsp-manifest.json': JSON.stringify({ version: '0.11.0', files: ['skills/gsp-polish/SKILL.md'] }), 'skills/x': '' });
+    fs.symlinkSync(outside, path.join(target, 'skills', 'gsp-polish'));
+    const r = runInstaller(target);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /Kept your .*gsp-polish\/SKILL\.md/);
+    assert.equal(fs.readFileSync(path.join(outside, 'SKILL.md'), 'utf8'), 'keep me');
   });
 });
 
