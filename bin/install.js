@@ -346,11 +346,13 @@ function getTargetDir(runtime, isGlobal) {
 
 // --local run from $HOME: the "project" dir is the global config dir, so project-relative paths would land in global settings
 function isGlobalTarget(runtime) {
-  const real = d => {
+  const real = d => { // resolved through the nearest ancestor that exists
     try { return fs.realpathSync(d); } catch {}
-    try { return path.join(fs.realpathSync(path.dirname(d)), path.basename(d)); } catch { return d; }
+    const up = path.dirname(d);
+    return up === d ? d : path.join(real(up), path.basename(d));
   };
-  return real(getTargetDir(runtime, false)) === real(getTargetDir(runtime, true));
+  return real(getTargetDir(runtime, false)) === real(getTargetDir(runtime, true))
+    || (runtime === 'codex' && real(getCodexSkillsDir(false)) === real(getCodexSkillsDir(true)));
 }
 
 // Claude Code keeps GSP's statusLine in settings.json; Gemini is read so uninstall drops one older versions wrote
@@ -378,6 +380,7 @@ function mkdirp(dir) {
   }
 }
 let previousFiles = new Set(); // absolute paths the previous manifest listed: GSP's own, safe to overwrite
+let saveManifest = null; // writes the running install's manifest; module-level so a failed copy can still record what landed
 
 // A file already there that GSP didn't install is the user's: keep it, warn, and leave it out of the manifest.
 function claim(file) {
@@ -439,29 +442,31 @@ function ownedRoot(roots, p) {
 
 /**
  * Whether a manifest entry is GSP's to delete or overwrite: an owned path whose parent chain, symlinks resolved,
- * stays inside its root. Global installs also accept a symlinked skills/, agents/, templates/ or hooks/ as a root
- * (dotfiles setups); local ones do not, since a cloned repo could commit such a link plus a manifest.
- * Returns null when the parent is gone (nothing there).
+ * stays inside its root, or inside a symlinked top-level skills/, agents/, templates/ or hooks/ (dotfiles setups).
+ * Local installs also need that root or top dir to resolve inside the project: a cloned repo could commit a link
+ * out of it plus a manifest. Returns null when the parent is gone (nothing there).
  */
-function manifestEntryOwned(roots, p, linkedTop) {
+function manifestEntryOwned(roots, p, isGlobal) {
   const root = ownedRoot(roots, p);
   if (!root) return false;
   let dir;
   try { dir = fs.realpathSync(path.dirname(p)); } catch { return null; }
+  const inside = (d, r) => d === r || d.startsWith(r + path.sep);
+  const project = isGlobal ? null : fs.realpathSync(process.cwd());
   const top = path.join(root, path.relative(root, p).split(path.sep)[0]);
-  return [root, ...(linkedTop && root === roots[0] && top !== p ? [top] : [])].some(r => {
+  return [root, ...(root === roots[0] && top !== p ? [top] : [])].some(r => {
     try { r = fs.realpathSync(r); } catch { return false; }
-    return dir === r || dir.startsWith(r + path.sep);
+    return inside(dir, r) && (!project || inside(r, project));
   });
 }
 
 /** Delete manifest entries. Dirs go only when empty, so user files placed inside them survive. */
-function removeManifestEntries(targetDir, files, roots, linkedTop) {
+function removeManifestEntries(targetDir, files, roots, isGlobal) {
   const abs = files.map(f => path.resolve(targetDir, f))
     .sort((a, b) => b.length - a.length); // children before parents
   let count = 0, skipped = 0;
   for (const p of abs) {
-    const owned = manifestEntryOwned(roots, p, linkedTop);
+    const owned = manifestEntryOwned(roots, p, isGlobal);
     if (owned === null) continue; // parent gone: nothing to delete
     if (!owned) {
       console.log(`  ${c.warning}!${c.reset} Skipped manifest entry ${p.replace(os.homedir(), '~')}: not a path GSP installs`);
@@ -469,7 +474,16 @@ function removeManifestEntries(targetDir, files, roots, linkedTop) {
       continue;
     }
     try {
-      if (fs.lstatSync(p).isDirectory()) fs.rmdirSync(p); else fs.unlinkSync(p);
+      const st = fs.lstatSync(p);
+      // A dir GSP created that is now a link to a dir is the user's (moved into dotfiles), unless it is a dev symlink into this checkout
+      const rel = path.relative(targetDir, p);
+      let linkedDir = false;
+      try { linkedDir = st.isSymbolicLink() && fs.statSync(p).isDirectory(); } catch {} // dangling: not a dir
+      if (linkedDir && !['gsp', 'dev'].some(d => linkTarget(p) === path.join(path.dirname(targetDir), d, rel))) {
+        console.log(`  ${c.warning}!${c.reset} Kept your ${p.replace(os.homedir(), '~')} (a symlink GSP did not create)`);
+        continue;
+      }
+      if (st.isDirectory()) fs.rmdirSync(p); else fs.unlinkSync(p);
       count++;
     } catch {}
   }
@@ -1316,6 +1330,7 @@ function copyAgents(srcDir, destDir, pathPrefix, runtime, gspOnly = false) {
 
 /**
  * Remove skill dirs/symlinks GSP has shipped (by exact name, never by gsp- prefix) from a target directory.
+ * In a skill this package still ships, only files that match its source go, so files the user added inside it stay.
  * Handles broken symlinks via lstat fallback.
  */
 function cleanStaleGspDirs(dir) {
@@ -1331,7 +1346,12 @@ function cleanStaleGspDirs(dir) {
     try {
       // withFileTypes doesn't resolve broken symlinks — use lstat for those
       if (entry.isSymbolicLink()) { fs.unlinkSync(entryPath); count++; }
-      else if (entry.isDirectory()) { fs.rmSync(entryPath, { recursive: true }); count++; }
+      else if (entry.isDirectory()) {
+        const src = path.join(__dirname, '..', 'gsp', 'skills', name);
+        if (!fs.existsSync(src)) { fs.rmSync(entryPath, { recursive: true }); count++; continue; } // retired: no source to compare
+        count += removeMatchingSource(src, entryPath);
+        try { fs.rmdirSync(entryPath); } catch { console.log(`  ${c.warning}!${c.reset} Kept your ${entryPath.replace(os.homedir(), '~')} (it holds files this GSP version does not ship)`); }
+      }
       else {
         // broken symlink: withFileTypes returns isFile=false, isDir=false, isSymlink=false
         const s = fs.lstatSync(entryPath);
@@ -1634,7 +1654,7 @@ function install(isGlobal, runtime = 'claude') {
   previousFiles = new Set(((previous.manifest && previous.manifest.files) || []).map(f => path.resolve(targetDir, f))
     .filter(p => manifestEntryOwned(roots, p, isGlobal)));
   created = new Set();
-  const saveManifest = () => {
+  saveManifest = () => {
     // Record only paths uninstall may delete (drops parent dirs like the target itself)
     manifest.files = [...created].filter(p => ownedRoot(roots, p)).map(p => path.relative(targetDir, p).replace(/\\/g, '/')).sort();
     created = null;
@@ -1768,7 +1788,7 @@ function install(isGlobal, runtime = 'claude') {
   }
 
   // Warn if GSP skills exist in the other location (may cause duplicates)
-  if (runtime === 'claude') {
+  if (runtime === 'claude' && !isGlobalTarget('claude')) { // same dir: the "other" install is the one just made
     const otherDir = isGlobal
       ? path.join(process.cwd(), '.claude', 'skills')
       : path.join(getGlobalDir('claude', null), 'skills');
@@ -2029,7 +2049,11 @@ function installAllRuntimes(runtimes, isGlobal, isInteractive) {
 
   const results = [];
   for (const runtime of runtimes) {
-    results.push(install(isGlobal, runtime));
+    try { results.push(install(isGlobal, runtime)); } catch (e) {
+      // a copy threw (ENOSPC, EACCES): without a manifest the next run would take the half-written files for the user's
+      if (created) try { saveManifest(); } catch {}
+      throw e;
+    }
   }
 
   // Statusline is Claude Code only (the dispatcher is installed for Claude alone)

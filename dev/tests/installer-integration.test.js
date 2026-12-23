@@ -1092,6 +1092,136 @@ describe('0.11.0 — settings backup, statusLine ownership, --local in $HOME', (
   });
 });
 
+describe('0.11.0 — review fixes: symlinks, partial installs, user files inside shipped skills', () => {
+  beforeEach(() => { tmpDir = makeTmp(); });
+  afterEach(() => { cleanup(tmpDir); });
+
+  it('skills/ replaced by a symlink after install: the link and a user skill survive upgrade and uninstall', () => {
+    const target = path.join(tmpDir, 'claude');
+    const moved = path.join(tmpDir, 'dotfiles', 'skills');
+    const link = path.join(target, 'skills');
+    assert.equal(runInstaller(target).status, 0);
+    fs.mkdirSync(path.dirname(moved));
+    fs.renameSync(link, moved);
+    fs.symlinkSync(moved, link);
+    const mine = seed(moved, { 'my-skill/SKILL.md': 'my skill' });
+
+    let r = runInstaller(target);
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(fs.lstatSync(link).isSymbolicLink(), 'link survives upgrade');
+    assert.match(r.stdout, /Kept your .*claude\/skills /);
+    assert.ok(fs.existsSync(path.join(moved, 'gsp-polish', 'SKILL.md')), 'upgrade wrote through the link');
+
+    r = runInstaller(target, '--uninstall');
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(fs.lstatSync(link).isSymbolicLink(), 'link survives uninstall');
+    assert.deepEqual(fs.readdirSync(moved), ['my-skill'], 'GSP skills gone, user skill kept');
+    assertUserFiles(moved, mine, 'uninstall');
+  });
+
+  it('Codex --local: .agents/skills linked out of the project plus a committed manifest cannot touch files there', () => {
+    const project = path.join(tmpDir, 'project');
+    const outside = path.join(tmpDir, 'outside');
+    const victims = seed(outside, { 'Documents/notes.txt': 'keep me', 'gsp-polish/SKILL.md': 'keep me too' });
+    seed(project, { '.codex/gsp-manifest.json': JSON.stringify({
+      version: '0.11.0', files: Object.keys(victims).map(f => `../.agents/skills/${f}`),
+    }) });
+    fs.mkdirSync(path.join(project, '.agents'));
+    fs.symlinkSync(outside, path.join(project, '.agents', 'skills'));
+
+    const r = runLocal(project, '--codex');
+    assertUserFiles(outside, victims, 'install');
+    assert.match(r.stdout, /Skipped manifest entry/);
+    runLocal(project, '--codex', '--uninstall');
+    assertUserFiles(outside, victims, 'uninstall');
+  });
+
+  it('--local through an in-project symlinked .claude/skills really updates and uninstalls', () => {
+    const project = path.join(tmpDir, 'project');
+    const shared = path.join(project, 'shared-skills');
+    fs.mkdirSync(path.join(project, '.claude'), { recursive: true });
+    fs.mkdirSync(shared);
+    fs.symlinkSync(path.join('..', 'shared-skills'), path.join(project, '.claude', 'skills'));
+    assert.equal(runLocal(project, '--claude').status, 0);
+
+    const skill = path.join(shared, 'gsp-polish', 'SKILL.md');
+    fs.writeFileSync(skill, 'stale copy');
+    let r = runLocal(project, '--claude');
+    assert.equal(r.status, 0, r.stderr);
+    assert.doesNotMatch(r.stdout, /Skipped manifest entry|Kept your/);
+    assert.notEqual(fs.readFileSync(skill, 'utf8'), 'stale copy', 'second install replaced the file');
+
+    r = runLocal(project, '--claude', '--uninstall');
+    assert.equal(r.status, 0, r.stdout);
+    assert.deepEqual(fs.readdirSync(shared), [], 'GSP skills removed');
+    assert.ok(fs.lstatSync(path.join(project, '.claude', 'skills')).isSymbolicLink(), 'the user symlink stays');
+  });
+
+  it('legacy install: a user file inside a shipped skill dir survives install and uninstall', () => {
+    const target = path.join(tmpDir, 'claude');
+    seed(target, { ...LEGACY, 'skills/gsp-style/SKILL.md': 'old' });
+    const mine = seed(target, { 'skills/gsp-style/styles/mine.yml': 'my style' });
+
+    let r = runInstaller(target);
+    assert.equal(r.status, 0, r.stderr);
+    assertUserFiles(target, mine, 'install');
+    assert.match(r.stdout, /Kept your .*gsp-style/);
+    assert.notEqual(fs.readFileSync(path.join(target, 'skills', 'gsp-style', 'SKILL.md'), 'utf8'), 'old', 'GSP files rewritten in the kept dir');
+    const manifest = JSON.parse(fs.readFileSync(path.join(target, 'gsp-manifest.json'), 'utf8'));
+    assert.ok(manifest.files.includes('skills/gsp-style/SKILL.md'), 'and recorded');
+    assert.ok(!manifest.files.some(f => f.includes('mine')), 'user file not recorded');
+
+    r = runInstaller(target, '--uninstall');
+    assert.equal(r.status, 0, r.stderr);
+    assertUserFiles(target, mine, 'uninstall');
+    assert.deepEqual(walkFiles(path.join(target, 'skills')), [path.join(target, 'skills', 'gsp-style', 'styles', 'mine.yml')], 'only the user file is left');
+  });
+
+  it('a copy that fails mid-install still leaves a manifest, so a rerun updates and uninstall removes what landed', () => {
+    const target = path.join(tmpDir, 'claude');
+    seed(target, LEGACY);
+    const mine = seed(target, { 'templates/mine.md': 'my template' });
+    fs.chmodSync(path.join(target, 'templates'), 0o555); // the templates copy throws EACCES after skills and agents landed
+    try {
+      const r = runInstaller(target);
+      assert.equal(r.status, 1, 'failed copy exits non-zero');
+      assert.ok(fs.existsSync(path.join(target, 'gsp-manifest.json')), 'manifest saved for what was created');
+    } finally { fs.chmodSync(path.join(target, 'templates'), 0o755); }
+
+    const skill = path.join(target, 'skills', 'gsp-polish', 'SKILL.md');
+    fs.writeFileSync(skill, 'half-written');
+    let r = runInstaller(target);
+    assert.equal(r.status, 0, r.stderr);
+    assert.doesNotMatch(r.stdout, /Kept your/);
+    assert.notEqual(fs.readFileSync(skill, 'utf8'), 'half-written', 'rerun replaced the half-written file');
+
+    r = runInstaller(target, '--uninstall');
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(fs.readdirSync(path.join(target, 'skills')), [], 'skills uninstalled');
+    assertUserFiles(target, mine, 'uninstall');
+  });
+
+  it('--local from $HOME: no duplicate-skills warning pointing at the install just made', () => {
+    const home = path.join(tmpDir, 'home');
+    fs.mkdirSync(home);
+    const r = runLocal(home, '--claude');
+    assert.equal(r.status, 0, r.stderr);
+    assert.doesNotMatch(r.stdout, /may cause duplicates|--uninstall/);
+  });
+
+  it('Codex --local from $HOME with CODEX_CONFIG_DIR set installs globally (same ~/.agents/skills)', () => {
+    const home = path.join(tmpDir, 'home');
+    const config = path.join(tmpDir, 'codex-config');
+    fs.mkdirSync(home);
+    const env = { ...installerEnv(home), CODEX_CONFIG_DIR: config };
+    const r = spawnSync(process.execPath, [INSTALLER, '--codex', '--local', '-q'], { env, cwd: home, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /installing globally/);
+    assert.ok(fs.existsSync(path.join(config, 'gsp-manifest.json')), 'installed to the global Codex config dir');
+    assert.ok(!fs.existsSync(path.join(home, '.codex')), 'no local .codex in $HOME');
+  });
+});
+
 // ═══════════════════════════════════════════════════════════
 // RUNTIME DRIFT
 //    No unresolvable variables ship, polish's wrapper ships in the skill,
