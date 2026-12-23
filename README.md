@@ -500,7 +500,7 @@ Select individual skills to install. Works with Claude Code, Cursor, Copilot, Ge
 - Figma: `https://mcp.figma.com/mcp`
 - GitHub: `https://api.githubcopilot.com/mcp/`
 
-Releases up to 0.10.1 referenced `npx -y @anthropic/mcp-figma`, a package that does not exist, in an npm scope that belongs to an unrelated account, so anyone controlling that scope could publish it. If you copied that file, replace the `figma` entry with the URL above.
+Releases up to 0.10.1 referenced `npx -y @anthropic/mcp-figma`, a package that does not exist on npm, under a name GSP does not control, so if it were ever published it would run on your machine. If you copied that file, replace the `figma` entry with the URL above.
 
 **Token proxy (dev only, not in the npm package).** `dev/scripts/token-proxy.py` is a mitmproxy addon for measuring GSP's own token usage. You install mitmproxy yourself, start it with `dev/scripts/token-proxy-start.sh`, and point Claude Code at it with `HTTPS_PROXY=http://localhost:8080`. It listens on `127.0.0.1` only, reads only `api.anthropic.com/v1/messages` responses, and appends usage counters (token counts, model, stop reason) to `dev/reports/` (gitignored). It never logs prompts, completions or API keys, and it sends nothing anywhere. Because it intercepts TLS, run it only while benchmarking. To make Node trust the proxy, point `NODE_EXTRA_CA_CERTS` at the mitmproxy CA (`~/.mitmproxy/mitmproxy-ca-cert.pem`). Never set `NODE_TLS_REJECT_UNAUTHORIZED=0`.
 

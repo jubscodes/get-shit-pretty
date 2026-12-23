@@ -75,10 +75,7 @@ const c = tier === 'truecolor' ? TRUECOLOR : tier === '256' ? COLOR256 : tier ==
 
 // Legacy aliases (used in interactive prompts and error messages)
 const cyan = c.accent;
-const green = c.success;
 const yellow = c.warning;
-const magenta = c.accent;
-const bold = c.bold;
 const dim = c.dim;
 const reset = c.reset;
 
@@ -1702,7 +1699,7 @@ function install(isGlobal, runtime = 'claude') {
     const agentsSrc = path.join(gspRoot, 'agents');
     if (fs.existsSync(agentsSrc)) {
       const agentsDest = path.join(targetDir, 'agents');
-      const agentCount = copyAgents(agentsSrc, agentsDest, pathPrefix, runtime, true);
+      copyAgents(agentsSrc, agentsDest, pathPrefix, runtime, true);
 
       // ── Custom agents (agents/custom/) ──
       const customAgentsSrc = path.join(agentsSrc, 'custom');
