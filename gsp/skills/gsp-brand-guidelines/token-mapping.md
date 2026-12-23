@@ -7,7 +7,7 @@ GSP presets use shadcn/ui-native token names directly. The `.yml` token keys mat
 ## Generating CSS from a preset
 
 ```bash
-node gsp/skills/gsp-brand-guidelines/bin/theme-css.js gsp/skills/gsp-style/styles/professional.yml --stdout
+node '${CLAUDE_SKILL_DIR}/../gsp-brand-guidelines/bin/theme-css.js' '${CLAUDE_SKILL_DIR}/../gsp-style/styles/professional.yml' --stdout
 ```
 
 Output is `:root { }` + `.dark { }` blocks ready to paste into `globals.css`.

@@ -4,7 +4,6 @@ description: "Craft ASCII art interactively â€” you direct, the artist creates â
 user-invocable: true
 allowed-tools:
   - Read
-  - Bash
   - Write
   - AskUserQuestion
 ---

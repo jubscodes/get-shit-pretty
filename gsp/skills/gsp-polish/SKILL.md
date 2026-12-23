@@ -5,7 +5,6 @@ user-invocable: true
 allowed-tools:
   - Read
   - Write
-  - Bash
   - Edit
   - Grep
   - Glob
@@ -18,7 +17,7 @@ Polish phase. Sits between `gsp-project-build` (writes code) and `gsp-project-re
 Operates on actual code, not on design specs. Pattern-matches against a curated library of mechanically-detectable anti-patterns. Each pattern is a self-contained file in `patterns/` describing symptom, detection rule, fix, and classification.
 
 Two tiers of fix:
-- **`safe-auto`** — fix is purely additive/reversible (e.g., add `mask-image` className). Applied automatically, wrapped in a git stash safety net + `tsc --noEmit` check; rolled back if either fails.
+- **`safe-auto`** — fix is purely additive/reversible (e.g., add `mask-image` className). Applied automatically, wrapped in a file-backup safety net + `tsc --noEmit` check; rolled back if either fails.
 - **`propose-diff`** / **`flag-only`** — fix is contextual or requires human input. Surfaced in `polish/proposed-fixes.md` for review.
 
 The skill does **not** overlap with:
@@ -46,7 +45,7 @@ Detect and fix craft-level failures in the codebase.
 <rules>
 - Always use `AskUserQuestion` for user interaction — never prompt via plain text.
 - One decision per question — never batch multiple questions in a single message.
-- Never auto-apply a `safe-auto` fix without wrapping in `scripts/polish-safety-wrap.sh` — git stash → apply → tsc check → commit or rollback.
+- Never auto-apply a `safe-auto` fix without wrapping in the polish safety wrap (`SAFETY_WRAP`, Step 4) — backup → apply → tsc check → commit or rollback.
 - Never touch files outside the scope returned by `git diff` unless invoked with `--full`.
 - Respect escape hatches: skip any element with `data-polish-ignore` attribute or preceded by a `{/* polish-ignore */}` comment.
 - Respect brand overrides: each pattern declares which `STYLE.md` keys mute it (e.g., `constraints.never: ["soft-edges"]` mutes `mask-image-on-scrolling-text`).
@@ -102,7 +101,14 @@ If `SCOPE_FILES` is empty: output *"No relevant changes. Run /gsp-polish --full 
 
 ## Step 4: Spawn the polisher agent
 
+Read `${CLAUDE_SKILL_DIR}/methodology/gsp-polisher.md`. Include the full content as **Agent methodology** in the agent prompt.
+
+Resolve `${CLAUDE_SKILL_DIR}/bin/polish-safety-wrap.sh` to an absolute path → `SAFETY_WRAP`. The agent runs it from its own Bash, where no skill or project variable is set, so pass the absolute path.
+
 Spawn `gsp-polisher` agent with this context:
+
+- **Agent methodology** — the methodology content above
+- `SAFETY_WRAP` — absolute path of the safety-wrap script
 
 - `SCOPE_FILES` — the file list to scan
 - `PROJECT_PATH` — where to write `polish/` output
@@ -138,7 +144,7 @@ If the safety wrap rolled back any auto-fix (tsc failure), it appears as flagged
 
 ## Step 6: Pipeline integration
 
-When invoked with `--pipeline` flag (from `gsp-project-build` finalize), polish runs silently — no user prompts, all fixes auto-applied where classification permits, output written to `polish/`. Build's BUILD-LOG.md gets a single line: `Polish: {N} findings, {auto} applied`.
+When invoked with `--pipeline` flag (from `gsp-project-build` finalize), polish runs silently — no `AskUserQuestion` prompts (its `git diff` scope command may still ask for permission), all fixes auto-applied where classification permits, output written to `polish/`. Build's BUILD-LOG.md gets a single line: `Polish: {N} findings, {auto} applied`.
 
 For other modes (manual user invocation), Step 5's summary is shown.
 </process>

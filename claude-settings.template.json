@@ -10,11 +10,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PROJECT_ROOT}/scripts/check-runtime-edit.sh"
+            "command": "bash \"${CLAUDE_PROJECT_DIR}\"/scripts/check-runtime-edit.sh"
           },
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PROJECT_ROOT}/scripts/check-package-deps.sh"
+            "command": "bash \"${CLAUDE_PROJECT_DIR}\"/scripts/check-package-deps.sh"
           }
         ]
       }
@@ -25,7 +25,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PROJECT_ROOT}/scripts/lint-check.sh"
+            "command": "bash \"${CLAUDE_PROJECT_DIR}\"/scripts/lint-check.sh"
           }
         ]
       }

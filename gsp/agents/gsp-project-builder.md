@@ -5,12 +5,6 @@ tools: Read, Write, Edit, Bash, Grep, Glob
 maxTurns: 100
 permissionMode: acceptEdits
 memory: project
-hooks:
-  PostToolUse:
-    - matcher: "Edit|Write"
-      hooks:
-        - type: command
-          command: "${CLAUDE_PROJECT_ROOT}/scripts/lint-check.sh"
 color: cyan
 ---
 

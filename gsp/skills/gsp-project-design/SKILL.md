@@ -6,7 +6,6 @@ context: fork
 allowed-tools:
   - Read
   - Write
-  - Bash
   - Agent
   - Grep
   - Glob
@@ -23,7 +22,7 @@ Design core UI/UX screens and interaction flows.
 **Input:** Research + brief + brand system + project BRIEF.md
 **Output:** `{project}/design/` (screen chunks + shared/ + INDEX.md) + exports/INDEX.md update
 **Agent:** `gsp-project-designer`
-**Output mode:** Honor `${CLAUDE_SKILL_DIR}/../../policies/output-modes.md` per `preferences.project_size` (default `compact`). Chunk file counts and consolidation rules live in the policy.
+**Output mode:** Honor `${CLAUDE_SKILL_DIR}/../get-shit-pretty/output-modes.md` per `preferences.project_size` (default `compact`). Chunk file counts and consolidation rules live in the policy.
 </objective>
 
 <execution_context>
@@ -161,5 +160,7 @@ Update `{PROJECT_PATH}/STATE.md`:
 ## Step 5: Phase transition output
 
 Invoke `/gsp-phase-transition` with phase `design` and output directory `{PROJECT_PATH}/design/`.
+
+If `design/INDEX.md` has a `## Pending style decisions` section, list each decision and its options in your final output so the main session asks the user (this skill runs forked and can't ask).
 </process>
 </output>

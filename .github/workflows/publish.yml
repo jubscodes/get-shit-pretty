@@ -1,0 +1,54 @@
+name: Publish to npm
+
+# Runs when a GitHub Release is published. Uses npm trusted publishing (OIDC):
+# no NPM_TOKEN exists anywhere. The npm-publish environment requires a
+# maintainer to approve each run before the job gets an OIDC token.
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  publish:
+    name: Publish
+    runs-on: ubuntu-latest
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Check npm supports trusted publishing (>= 11.5.1)
+        run: |
+          v=$(npm --version)
+          echo "npm $v"
+          if [ "$(printf '%s\n' 11.5.1 "$v" | sort -V | head -n1)" != "11.5.1" ]; then
+            echo "::error::npm $v is older than 11.5.1 and cannot use trusted publishing"
+            exit 1
+          fi
+
+      - name: Check release tag matches package.json version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          expected="v$(node -p "require('./package.json').version")"
+          if [ "$TAG" != "$expected" ]; then
+            echo "::error::Release tag $TAG does not match package.json ($expected)"
+            exit 1
+          fi
+
+      - name: Run audit suite
+        run: bash dev/scripts/audit-tests.sh
+
+      # No npm install: zero prod deps, and package.json has no prepare or
+      # prepublishOnly script that would need dev deps.
+      - name: Publish
+        run: npm publish --provenance --access public

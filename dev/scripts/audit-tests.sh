@@ -333,6 +333,81 @@ if should_run contracts; then
   else
     pass "C14 Scaffold theme-css separation"
   fi
+
+  # C15: Web-reading skills/agents must not have unscoped Bash
+  # Prompt injection in a fetched page must not reach a shell without a prompt.
+  # Unscoped = bare `Bash`, `Bash(*)`, or a prefix that runs anything (node/npx/npm/pnpm/python/git/sh/bash:*).
+  # Scoped `Bash(mkdir:*)` or an exact script rule is allowed. gsp/ only — dev/ doesn't ship.
+  C15_UNSCOPED='(^|[^A-Za-z])Bash([^(A-Za-z]|$)|Bash\(\*\)|Bash\((node|npx|npm|pnpm|python3?|git|sh|bash)[: ]\*\)'
+  # Tool list from the frontmatter block only: inline (`key: a, b`) or YAML list (`key:` + `  - a` lines)
+  c15_tools() { awk -v k="^$2:" 'NR==1 && /^---/ {fm=1; next} fm && /^---/ {exit} !fm {exit}
+    $0 ~ k {f=1; print; next} f && /^[[:space:]]*-/ {print; next} {f=0}' "$1"; }
+  C15_BAD=()
+  for skill in gsp/skills/*/SKILL.md; do
+    tools=$(c15_tools "$skill" allowed-tools)
+    if echo "$tools" | grep -qE "$C15_UNSCOPED" && echo "$tools" | grep -qE 'WebFetch|WebSearch'; then
+      C15_BAD+=("$(basename "$(dirname "$skill")")")
+    fi
+  done
+  for agent in gsp/agents/gsp-*.md; do
+    tools=$(c15_tools "$agent" tools)
+    # No tools: key → the agent inherits every tool, Bash and the web tools included
+    [[ -z "$tools" ]] && tools="Bash, WebFetch, WebSearch (inherited)"
+    c15_tools "$agent" disallowedTools | grep -qE '(^|[^A-Za-z])Bash([^(A-Za-z]|$)' && tools=${tools//Bash/}
+    if echo "$tools" | grep -qE "$C15_UNSCOPED" && echo "$tools" | grep -qE 'WebFetch|WebSearch'; then
+      C15_BAD+=("$(basename "$agent")")
+    fi
+  done
+  if [[ ${#C15_BAD[@]} -eq 0 ]]; then
+    pass "C15 No unscoped Bash alongside WebFetch/WebSearch"
+  else
+    fail "C15 Unscoped Bash alongside WebFetch/WebSearch" "${C15_BAD[*]}"
+  fi
+
+  # C15b: Skills with any Bash must not fetch the web through the shell (bypasses C15).
+  # Scans the skill dir minus methodology/ (agents run those). Allowed: localhost preview
+  # checks, and gsp-update's changelog fetch from its own pinned tag.
+  C15B_BAD=()
+  for skill in gsp/skills/*/SKILL.md; do
+    dir=$(dirname "$skill")
+    c15_tools "$skill" allowed-tools | grep -q 'Bash' || continue
+    hits=$(grep -rniE '\bcurl\b|\bwget\b|fetch the URL' "$dir" --include='*.md' 2>/dev/null \
+      | grep -v '/methodology/' | grep -viE 'localhost|127\.0\.0\.1' \
+      | grep -v 'raw.githubusercontent.com/jubscodes/get-shit-pretty/v{latest}/')
+    [[ -n "$hits" ]] && C15B_BAD+=("$(basename "$dir")")
+  done
+  if [[ ${#C15B_BAD[@]} -eq 0 ]]; then
+    pass "C15b No shell web fetches (curl/wget) in Bash skills"
+  else
+    fail "C15b Bash skill fetches the web via shell" "${C15B_BAD[*]}"
+  fi
+
+  # C15c: Placeholders that may carry .design/ values must be single-quoted in shell command lines
+  # (a fenced bash/sh block, or a line / inline code span starting with cd, git, node, npx, npm, rm or bash).
+  # Removes every '...' span from the line, then fails if a placeholder is left. Comment lines skipped.
+  # shellcheck disable=SC2016 # perl source, not shell
+  C15C_BAD=$(find gsp -name '*.md' -print0 | xargs -0 perl -ne '
+    BEGIN { $ph = qr/\{(?:APP_PATH|TARGET|app_path|BRAND|BRAND_PATH|brand-name|THEME_JSON)\}/;
+            $cmd = qr/^(?:cd|git|node|npx|npm|rm|bash)\b/ }
+    if (/^\s*```(\w*)/) { if ($f) { $f = $b = 0 } else { $f = 1; $b = ($1 =~ /^(?:bash|sh|shell|zsh)$/) } }
+    elsif (($b && !/^\s*#/) || (s/^\s*(?:[-*>]\s+|\d+\.\s+)?`?//r =~ $cmd) || grep { $_ =~ $cmd } /`([^`]+)`/g) {
+      (my $l = $_) =~ s/\x27[^\x27]*\x27//g;
+      print "$ARGV:$. " if $l =~ $ph;
+    }
+    if (eof) { close ARGV; $f = $b = 0 }')
+  if [[ -z "$C15C_BAD" ]]; then
+    pass "C15c Shell placeholders are single-quoted"
+  else
+    fail "C15c Unquoted placeholder in a shell command" "$C15C_BAD"
+  fi
+
+  # C16: No unpinned @latest, and scaffold CLIs carry an explicit @<version>
+  C16_BAD=$(grep -rn '@latest' gsp/ 2>/dev/null; grep -rnE 'npx shadcn([^@]|$)|npx create-next-app([^@]|$)|npx @react-native-reusables/cli([^@]|$)|npm create vite([^@]|$)|(npx shadcn|npx create-next-app|npx @react-native-reusables/cli|npm create vite)@[^0-9]' gsp/ 2>/dev/null)
+  if [[ -z "$C16_BAD" ]]; then
+    pass "C16 No unpinned @latest or unversioned scaffold CLIs in gsp/"
+  else
+    fail "C16 Unpinned CLI in gsp/" "$(echo "$C16_BAD" | cut -d: -f1,2 | tr '\n' ' ')"
+  fi
 fi
 
 # ── I: Installer Checks ─────────────────────────────
@@ -378,7 +453,7 @@ if should_run installer; then
       PKG_FILES_OK=false
       fail "I6 package.json files entry missing" "$entry does not exist"
     fi
-  done < <(node -e "require('./package.json').files.forEach(f => console.log(f))")
+  done < <(node -e "require('./package.json').files.filter(f => !f.startsWith('!')).forEach(f => console.log(f))")
   $PKG_FILES_OK && pass "I6 package.json files entries exist"
 
   # I7: Codex skills dir uses .agents/skills/ not .codex/skills/
@@ -609,6 +684,9 @@ if should_run installer; then
     # gsp-brand-refine cross-skill: ${CLAUDE_SKILL_DIR}/../gsp-brand-guidelines/bin/theme-css.js
     [[ -f "$TMPINSTALL/skills/gsp-brand-refine/../gsp-brand-guidelines/bin/theme-css.js" ]] \
       || I20_MISSING+=("gsp-brand-refine cross-skill → gsp-brand-guidelines/bin/theme-css.js")
+    # gsp-polish: ${CLAUDE_SKILL_DIR}/bin/polish-safety-wrap.sh
+    [[ -f "$TMPINSTALL/skills/gsp-polish/bin/polish-safety-wrap.sh" ]] \
+      || I20_MISSING+=("gsp-polish/bin/polish-safety-wrap.sh")
     if [[ ${#I20_MISSING[@]} -eq 0 ]]; then
       pass "I20 Bin scripts ship to installed skill paths (copy mode)"
     else
@@ -1023,7 +1101,7 @@ if should_run references; then
         fail "X1 broken cross-skill ref" "$src → $ref (expected $target)"
         X_BROKEN=$((X_BROKEN + 1))
       fi
-    done < <(grep -ohE '\$\{CLAUDE_SKILL_DIR\}/\.\./[^./"`\$\) ][^"`\$\) ]*' "$src" 2>/dev/null | sort -u)
+    done < <(grep -ohE '\$\{CLAUDE_SKILL_DIR\}/\.\./[^./"`\$\) '"'"'][^"`\$\) '"'"']*' "$src" 2>/dev/null | sort -u)
 
     # X2: ${CLAUDE_SKILL_DIR}/../../<rel> → gsp/<rel> OR repo root <rel>
     while IFS= read -r ref; do
@@ -1035,7 +1113,7 @@ if should_run references; then
         fail "X2 broken root-level ref" "$src → $ref (expected gsp/$rel or $rel)"
         X_BROKEN=$((X_BROKEN + 1))
       fi
-    done < <(grep -ohE '\$\{CLAUDE_SKILL_DIR\}/\.\./\.\./[^"`\$\) ]+' "$src" 2>/dev/null | sort -u)
+    done < <(grep -ohE '\$\{CLAUDE_SKILL_DIR\}/\.\./\.\./[^"`\$\) '"'"']+' "$src" 2>/dev/null | sort -u)
 
     # X3: methodology/gsp-<name>.md → relative to skill_dir
     # Exclude lines containing ${CLAUDE_SKILL_DIR} — those are Pattern 1 refs that
@@ -1396,8 +1474,8 @@ if should_run hooks || should_run contracts || should_run all; then
       # Strip leading 'bash ' / 'node ' / 'sh ', then take first whitespace-delimited token.
       # Use awk for portable alternation (BSD sed differs from GNU sed on -E groups).
       stripped=$(echo "$cmd" | awk '{ if ($1 == "bash" || $1 == "node" || $1 == "sh") { print $2 } else { print $1 } }')
-      # Resolve placeholder ${CLAUDE_PROJECT_ROOT}/ to repo root
-      path="${stripped/\$\{CLAUDE_PROJECT_ROOT\}\//}"
+      # Resolve "${CLAUDE_PROJECT_DIR}"/ (set by Claude Code for hooks) to repo root
+      path="${stripped/\"\$\{CLAUDE_PROJECT_DIR\}\"\//}"
       # Filter for paths we own (avoid e.g. /bin/sh)
       [[ "$path" =~ ^(scripts|dev/scripts|\.claude/hooks)/ ]] || continue
       H2_CHECKED=$((H2_CHECKED + 1))

@@ -44,9 +44,9 @@ After the revision agent completes, run the build command:
 
 | Stack | Build command |
 |-------|--------------|
-| Next.js | `npx next build` |
-| Vite | `npx vite build` |
-| TypeScript only | `npx tsc --noEmit` |
+| Next.js | `npx --no-install next build` |
+| Vite | `npx --no-install vite build` |
+| TypeScript only | `npx --no-install tsc --noEmit` |
 | Generic | `npm run build` |
 
 **Pass:** Continue to brand feedback check.

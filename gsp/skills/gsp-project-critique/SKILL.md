@@ -6,7 +6,6 @@ context: fork
 allowed-tools:
   - Read
   - Write
-  - Bash
   - Agent
 ---
 <context>
@@ -21,7 +20,7 @@ Critique design quality and audit accessibility compliance.
 **Input:** All prior project chunks + brand identity
 **Output:** `{project}/critique/` (critique + accessibility chunks + INDEX.md) + exports/INDEX.md update
 **Agents:** `gsp-project-critic` + `gsp-accessibility-auditor`
-**Output mode:** Honor `${CLAUDE_SKILL_DIR}/../../policies/output-modes.md` per `preferences.project_size` (default `compact`). Chunk file counts and consolidation rules live in the policy.
+**Output mode:** Honor `${CLAUDE_SKILL_DIR}/../get-shit-pretty/output-modes.md` per `preferences.project_size` (default `compact`). Chunk file counts and consolidation rules live in the policy.
 </objective>
 
 <process>

@@ -7,7 +7,7 @@ allowed-tools:
   - Write
   - Edit
   - Glob
-  - Bash
+  - Bash(node '${CLAUDE_SKILL_DIR}/../gsp-brand-guidelines/bin/theme-css.js' *)
   - AskUserQuestion
   - WebFetch
 ---
@@ -46,6 +46,7 @@ Extract feedback from the user's input (everything after `/gsp-brand-refine`).
 If no feedback provided, use `AskUserQuestion`: "What would you like to adjust? (e.g., 'accent is too muted', 'heading font feels too heavy', 'spacing too tight')"
 
 Resolve brand from `.design/branding/` (one → use it, multiple → ask). Set `BRAND_PATH`.
+**Validate the brand name before any shell use:** it must match `^[a-z0-9_-]+$`. Otherwise stop and tell the user the brand name is invalid. Single-quote every path built from it in shell commands.
 Find the brand's `.yml` file: scan `{BRAND_PATH}/patterns/` for a `.yml` file that is NOT in `foundations/` or `components/`. If not found: "No brand style found. Run `/gsp-brand-guidelines` first."
 
 Also check if `{BRAND_PATH}/patterns/STYLE.md` exists (will need regeneration after changes).
@@ -127,18 +128,10 @@ Apply confirmed changes:
 After updating `{brand-name}.yml` and (if applicable) regenerating `STYLE.md`, regenerate the shadcn registry artifact:
 
 ```bash
-node ${CLAUDE_SKILL_DIR}/../gsp-brand-guidelines/bin/theme-css.js \
-  {BRAND_PATH}/patterns/{brand-name}.yml \
-  --registry \
-  --output {BRAND_PATH}/patterns/{brand-name}.theme.json
+node '${CLAUDE_SKILL_DIR}/../gsp-brand-guidelines/bin/theme-css.js' '{BRAND_PATH}/patterns/{brand-name}.yml' --registry --output '{BRAND_PATH}/patterns/{brand-name}.theme.json'
 ```
 
-Verify the file is valid JSON:
-
-```bash
-node -e "JSON.parse(require('fs').readFileSync('{BRAND_PATH}/patterns/{brand-name}.theme.json', 'utf8'))" \
-  && echo "✓ theme.json refreshed"
-```
+Run it exactly in this form (one line, quoted script path) — `allowed-tools` only permits this command. The script writes `JSON.stringify` output, so no separate JSON check is needed.
 
 If a project config exists (`.design/projects/*/config.json` with a non-empty `app_path`) AND `{app_path}/components.json` exists (a shadcn target), use `AskUserQuestion`:
 
