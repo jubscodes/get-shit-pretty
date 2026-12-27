@@ -5,6 +5,7 @@ All notable changes to get-shit-pretty are documented here.
 ## [Unreleased]
 
 ### Fixed
+- **Unknown or mistyped installer flags are now refused** — `--claude --global --uninstal` used to install instead of uninstalling. The installer now exits 1 before writing anything and names the option it does not know. `--config-dir=<path>` also keeps a path that contains `=`
 - **`--config-dir` with more than one runtime is now refused** — `--all --config-dir <dir>` (or the interactive "All" choice) used to report success while installing no skills, agents or hooks. The installer now exits 1 before writing anything and tells you to run once per runtime, each with its own directory. Applies to install and uninstall
 - **The installer leaves `settings.json` alone when it has nothing to change** — it is written only when the statusline entry actually changes, so a skipped statusline or a reinstall no longer reformats the file or creates `settings.json.gsp-bak`. A Gemini install no longer creates an empty `settings.json` and no longer stops on one it cannot parse (Gemini uninstall still reads it)
 - **Install summary counts agents once** — it said "13 agents + 13 custom"; it now reports the number it copied

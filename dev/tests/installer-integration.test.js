@@ -1366,6 +1366,38 @@ describe('Runtime overlap warning', () => {
   });
 });
 
+describe('Unknown options', () => {
+  let home;
+  beforeEach(() => { home = makeTmp(); });
+  afterEach(() => { cleanup(home); });
+
+  const run = (...flags) => spawnSync(process.execPath, [INSTALLER, ...flags],
+    { env: { ...process.env, HOME: home, NO_COLOR: '1' }, cwd: home, encoding: 'utf8' });
+
+  it('refuses them before writing anything', () => {
+    for (const [unknown, ...flags] of [
+      ['--uninstal', '--claude', '--global', '--uninstal'],
+      ['--glboal', '--codex', '--glboal'],
+      ['--dry-run', '--opencode', '--global', '--dry-run'],
+      ['uninstall', '--claude', '--global', 'uninstall'],
+      ['extra', '--claude', '--global', '--config-dir', path.join(home, 'dir'), 'extra'],
+    ]) {
+      const r = run(...flags);
+      assert.equal(r.status, 1, flags.join(' '));
+      assert.ok(r.stderr.includes(`Unknown option: ${unknown}`), r.stderr);
+      assert.deepEqual(fs.readdirSync(home), [], flags.join(' '));
+    }
+  });
+
+  it('accepts a --config-dir=<path> that contains "="', () => {
+    const target = path.join(home, 'a=b');
+    const r = run('--claude', '--global', `--config-dir=${target}`, '--quiet', '--force-statusline');
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(fs.existsSync(path.join(target, 'skills')));
+    assert.ok(!fs.existsSync(path.join(home, 'a')));
+  });
+});
+
 describe('--config-dir takes one runtime', () => {
   beforeEach(() => { tmpDir = makeTmp(); });
   afterEach(() => { cleanup(tmpDir); });

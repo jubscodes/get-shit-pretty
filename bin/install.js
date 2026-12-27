@@ -120,7 +120,7 @@ function parseConfigDirArg() {
   }
   const eqArg = args.find(a => a.startsWith('--config-dir=') || a.startsWith('-c='));
   if (eqArg) {
-    const val = eqArg.split('=')[1];
+    const val = eqArg.slice(eqArg.indexOf('=') + 1);
     if (!val) {
       console.error(`  ${yellow}--config-dir requires a non-empty path${reset}`);
       process.exit(1);
@@ -130,6 +130,18 @@ function parseConfigDirArg() {
   return null;
 }
 const explicitConfigDir = parseConfigDirArg();
+
+const KNOWN_FLAGS = new Set([
+  '--global', '-g', '--local', '-l', '--claude', '--opencode', '--gemini', '--codex', '--all',
+  '--uninstall', '-u', '--help', '-h', '--quiet', '-q', '--force-statusline', '--config-dir', '-c',
+]);
+
+function findUnknownArg() {
+  return args.find((arg, i) => {
+    if (KNOWN_FLAGS.has(arg) || arg.startsWith('--config-dir=') || arg.startsWith('-c=')) return false;
+    return !['--config-dir', '-c'].includes(args[i - 1]); // the path after --config-dir
+  });
+}
 // Every runtime would land in that one dir, each deleting the previous one's files through its manifest
 const CONFIG_DIR_ONE_RUNTIME = '--config-dir takes one runtime at a time: run once per runtime (e.g. --claude --config-dir <dir>), each with its own directory';
 
@@ -1921,7 +1933,11 @@ function installAllRuntimes(runtimes, isGlobal, isInteractive) {
 if (require.main === module) {
   // Any failure mid install/uninstall (incl. readline callbacks) ends with a clean message and exit 1
   process.on('uncaughtException', fatal);
-  if (hasGlobal && hasLocal) {
+  const unknownArg = findUnknownArg();
+  if (unknownArg !== undefined) {
+    console.error(`  ${yellow}Unknown option: ${unknownArg}${reset} ${dim}(see --help)${reset}`);
+    process.exit(1);
+  } else if (hasGlobal && hasLocal) {
     console.error(`  ${yellow}Cannot specify both --global and --local${reset}`);
     process.exit(1);
   } else if (explicitConfigDir && hasLocal) {
