@@ -85,6 +85,7 @@ Update all three files:
 
 1. **`VERSION`** — write the new version string
 2. **`package.json`** — update `"version"` field
+3. **`package-lock.json`** — run `npm install --package-lock-only --ignore-scripts` so its version matches (the audit's V7 fails on a stale lock)
 
 ## Step 4: Changelog
 
@@ -111,27 +112,9 @@ Insert fresh empty `## [Unreleased]` above it.
 
 Show the promoted changelog section to the user for review.
 
-## Step 5: Run audits
+## Step 5: Changelog site entry
 
-```bash
-bash dev/scripts/audit-tests.sh
-```
-
-If any tests fail, show the failures and abort. The user must fix issues before publishing.
-
-If warnings only, show them and continue.
-
-Then capture the token-budget baseline for this release (Step 3 already bumped `VERSION`, so the file is named after the new version):
-
-```bash
-bash dev/scripts/benchmark.sh release
-```
-
-This writes `dev/benchmarks/{version}.release.json`, which later `benchmark.sh compare` runs diff against. It is committed in Step 7.
-
-## Step 6: Changelog site entry
-
-Check if `src/content/changelog/` exists. If so, create a new MDX entry:
+Required, and before the audits: the audit's V8 (Step 6) fails the release without it. Create a new MDX entry:
 
 File: `src/content/changelog/v{version-with-dashes}.mdx` (e.g., `v0-5-2.mdx`)
 
@@ -151,13 +134,31 @@ slug: "v{version-with-dashes}"
 
 Present to the user for review before writing.
 
+## Step 6: Run audits
+
+```bash
+bash dev/scripts/audit-tests.sh
+```
+
+If any tests fail, show the failures and abort. The user must fix issues before publishing.
+
+If warnings only, show them and continue.
+
+Then capture the token-budget baseline for this release (Step 3 already bumped `VERSION`, so the file is named after the new version):
+
+```bash
+bash dev/scripts/benchmark.sh release
+```
+
+This writes `dev/benchmarks/{version}.release.json`, which later `benchmark.sh compare` runs diff against. It is committed in Step 7.
+
 ## Step 7: Commit, PR, and merge
 
 Main is protected — all changes require a PR. Create a release branch, PR it, merge, and pull.
 
 ```bash
 # Stage and commit
-git add VERSION package.json CHANGELOG.md gsp/templates/branding/config.json gsp/templates/projects/config.json src/content/changelog/v{version}.mdx dev/benchmarks/{version}.release.json
+git add VERSION package.json package-lock.json CHANGELOG.md gsp/templates/branding/config.json gsp/templates/projects/config.json src/content/changelog/v{version}.mdx dev/benchmarks/{version}.release.json
 git commit -m "release: v{version}"
 
 # Create release branch and push

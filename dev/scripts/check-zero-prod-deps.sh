@@ -7,15 +7,16 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 
-count=$(node -e "
+# optionalDependencies and peerDependencies are installed for every user too
+found=$(node -e "
   const pkg = require('./package.json');
-  const deps = pkg.dependencies || {};
-  console.log(Object.keys(deps).length);
+  for (const k of ['dependencies', 'optionalDependencies', 'peerDependencies'])
+    for (const d of Object.keys(pkg[k] || {})) console.log(k + ': ' + d);
 ")
 
-if [ "$count" -ne 0 ]; then
-  echo "✗ package.json has $count production dependency/dependencies. GSP must ship zero. Move to devDependencies." >&2
-  node -e "console.log(Object.keys(require('./package.json').dependencies || {}))" >&2
+if [ -n "$found" ]; then
+  echo "✗ package.json has production dependencies. GSP must ship zero. Move to devDependencies:" >&2
+  echo "$found" >&2
   exit 1
 fi
 

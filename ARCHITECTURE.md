@@ -5,7 +5,7 @@
 ```mermaid
 graph TB
     subgraph "User"
-        CLI["/gsp:start, /gsp:brand-research, ..."]
+        CLI["/gsp-start, /gsp-brand-research, ..."]
     end
 
     subgraph "Skills Layer (35 skills)"
@@ -22,11 +22,11 @@ graph TB
     subgraph "Knowledge Layer"
         PR[Methodology — 13 files in skill dirs]
         RF[References — domain knowledge in skill dirs]
-        TM[Templates — 27 structural scaffolds]
+        TM[Templates — 28 structural scaffolds]
     end
 
     subgraph "Hooks Layer"
-        HK[SessionStart, SubagentStop, PostToolUse]
+        HK[PreToolUse, SessionStart, SubagentStop]
     end
 
     subgraph "Filesystem — .design/"
@@ -63,7 +63,7 @@ graph LR
         BR["1. Research<br/><sub>gsp-brand-research</sub>"]
         BS["2. Strategy<br/><sub>gsp-brand-strategy</sub>"]
         BI["3. Identity<br/><sub>gsp-brand-identity</sub>"]
-        BP["4. Patterns<br/><sub>gsp-brand-patterns</sub>"]
+        BP["4. Patterns<br/><sub>gsp-brand-guidelines</sub>"]
         BA -.->|optional| BR
         BR --> BS --> BI --> BP
     end
@@ -124,7 +124,7 @@ graph LR
 | `brand-sync` | -- (inlined) | -- | no |
 | `project-brief` | -- (inlined) | -- | no |
 | `project-research` | `gsp-project-researcher` | -- | no |
-| `accessibility-audit` | `gsp-accessibility-auditor` | -- | no |
+| `accessibility` (`--design`, `--code`) | `gsp-accessibility-auditor` | -- | no |
 | `art` / `pretty` | -- (inlined) | -- | no |
 
 ## Context flow in a forked skill
@@ -262,12 +262,12 @@ graph TD
 
 ```mermaid
 graph LR
-    SRC["gsp/<br/>skills + agents<br/>+ templates + references"]
+    SRC["gsp/<br/>skills + agents<br/>+ templates"]
 
-    SRC -->|"symlink (local)"| CC[".claude/<br/>skills/ agents/<br/>templates/ references/"]
-    SRC -->|"copy + convert"| OC[".opencode/<br/>skills/ agents/<br/>templates/ references/"]
-    SRC -->|"copy + convert"| GE[".gemini/<br/>skills/ agents/<br/>templates/ references/"]
-    SRC -->|"copy + convert<br/>(no agents)"| CX[".codex/ + .agents/skills/<br/>templates/ references/"]
+    SRC -->|"symlink (local)"| CC[".claude/<br/>skills/ agents/<br/>templates/"]
+    SRC -->|"copy + convert"| OC[".opencode/<br/>skills/ agents/<br/>templates/"]
+    SRC -->|"copy + convert"| GE[".gemini/<br/>skills/ agents/<br/>templates/"]
+    SRC -->|"copy + convert<br/>(no agents)"| CX[".codex/ + .agents/skills/<br/>templates/"]
 
     subgraph "Stripped per runtime"
         ST["model, effort, context, agent<br/>allowed-tools, user-invocable<br/>color, argument-hint"]
@@ -449,8 +449,7 @@ Project diamond
                                                                          scaffold (Phase 1)
 
 Accessibility
-  gsp-accessibility ──────────────► thin expertise router (contrast checks, WCAG)
-  gsp-accessibility-audit ────────► full audit pipeline, spawns gsp-accessibility-auditor
+  gsp-accessibility ──────────────► every WCAG mode; --design and --code spawn gsp-accessibility-auditor
   (gsp-project-critique invokes gsp-accessibility-auditor as secondary agent)
 ```
 
@@ -458,17 +457,17 @@ Accessibility
 
 ### Components
 
-**Skill** — A markdown file (`gsp/skills/{name}/SKILL.md`) that defines a user-invocable command (`/gsp:{name}`). Contains YAML frontmatter + `<context>`, `<objective>`, `<execution_context>`, and `<process>` sections. Skills are orchestrators: they validate prerequisites, load context from disk, spawn agents, and update state. The single source of truth for all runtimes.
+**Skill** — A markdown file (`gsp/skills/{name}/SKILL.md`) that defines a user-invocable command (`/{name}`, e.g. `/gsp-start`). Contains YAML frontmatter + `<context>`, `<objective>`, `<execution_context>`, and `<process>` sections. Skills are orchestrators: they validate prerequisites, load context from disk, spawn agents, and update state. The single source of truth for all runtimes.
 
 **Agent** — A stub markdown file (`gsp/agents/gsp-{name}.md`) defining a specialized executor's tool permissions and identity. Full methodology lives in the spawning skill's `methodology/` directory and is inlined at spawn time. Spawned by skills via the Agent tool into a fresh context. Agents receive all content inlined in their prompt — they don't re-read input files (exceptions: builder reads live codebase, reviewer uses Grep/Glob on source). Each agent is owned by one or more skills. Stubs are ~12 lines each to minimize session-start context cost.
 
 **Prompt** — (Deprecated) Agent methodology lives in skill `methodology/` directories (`gsp/skills/{skill}/methodology/gsp-{agent}.md`), not in agent definitions or prompts. The `gsp/prompts/` directory has been removed; the installer only deletes legacy `prompts/` dirs from older installs.
 
-**Reference** — Domain knowledge (`gsp/references/{name}.md`, 55-760 lines) that agents need for their work. Examples: Nielsen's 10 heuristics, WCAG 2.2 checklist, Apple HIG patterns, typography scale definitions, visual effects vocabulary. Loaded at spawn time via explicit Read calls, NOT in execution_context.
+**Reference** — Domain knowledge that agents need, kept as sibling files inside the owning skill directory (e.g. `gsp/skills/gsp-accessibility/wcag-checklist.md`; there is no `gsp/references/` directory). Examples: Nielsen's 10 heuristics, WCAG 2.2 checklist, Apple HIG patterns, typography scale definitions, visual effects vocabulary. Loaded at spawn time via explicit Read calls, NOT in execution_context.
 
 **Template** — Structural scaffolding (`gsp/templates/`) for files that skills write to `.design/`. Two categories: (1) phase output templates (`phases/*.md`) define the shape of each phase's deliverables, (2) project/brand scaffolds (`projects/`, `branding/`) define initial BRIEF.md, STATE.md, config.json, ROADMAP.md. Read at the moment of writing, not loaded upfront.
 
-**Hook** — A lifecycle callback defined in `gsp/hooks/hooks.json` (this repo's development hooks, available from a clone only; the npm package does not ship them). Runs automatically at specific events: `SessionStart` (context recovery after compaction), `SubagentStop` (verify agent wrote its expected deliverables), `PostToolUse` (lint files after Edit/Write). Hooks are prompt-type (inject verification instructions) or command-type (run a shell script).
+**Hook** — A lifecycle callback defined in `gsp/hooks/hooks.json` (this repo's development hooks, available from a clone only; the npm package does not ship them). Runs automatically at specific events: `PreToolUse` (block edits to installed runtime dirs), `SessionStart` (context recovery after compaction), `SubagentStop` (verify agent wrote its expected deliverables). The lint after Edit/Write is a `PostToolUse` hook in `claude-settings.template.json`, not in `hooks.json`. Hooks are prompt-type (inject verification instructions) or command-type (run a shell script).
 
 **Script** — Shell or JS utilities in `scripts/` invoked by hooks or the installer. `gsp-context-recovery.sh` rebuilds `.design/` context after compaction. `lint-check.sh` lints edited files in this repo's development setup (wired by `claude-settings.template.json`; no agent runs it). `gsp-statusline.js` + `statusline-dispatcher.js` power the terminal status display.
 
@@ -520,7 +519,7 @@ See **Skill anatomy** above for the full five-profile breakdown. Short reference
 
 | Field | Values | Purpose |
 |-------|--------|---------|
-| `name` | kebab-case | Skill identifier, becomes `/gsp:{name}` |
+| `name` | kebab-case | Skill identifier, becomes `/{name}` (e.g. `/gsp-start`) |
 | `description` | string, max 200 chars | What the skill does — Claude uses this to decide when to auto-invoke |
 | `user-invocable` | `true` / `false` | Whether the skill appears in `/` menu. `false` for meta skills. |
 | `model` | `opus` / `sonnet` / `haiku` | Optional model hint. Not used by GSP — user controls model selection. Installer strips for non-Claude runtimes. |

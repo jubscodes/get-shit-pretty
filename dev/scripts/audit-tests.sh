@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # GSP Integrity Test Suite
 # Run from repo root: bash dev/scripts/audit-tests.sh [suite]
-# Suites: all, versions, contracts, installer, runtime, templates, unit, prompts, tokenbudget, references
+# Suites: all, versions, contracts, installer, runtime, templates, unit, prompts, tokenbudget, references, hooks
 # Exit code: number of failures
 
 set -uo pipefail
@@ -10,6 +10,11 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT" || exit 1
 
 SUITE="${1:-all}"
+SUITES="all versions contracts installer runtime templates unit prompts tokenbudget references hooks"
+if [[ " $SUITES " != *" $SUITE "* ]]; then
+  echo "Unknown suite '$SUITE'. Suites: $SUITES" >&2
+  exit 2
+fi
 PASS=0
 FAIL=0
 WARN=0
@@ -43,9 +48,9 @@ if should_run versions; then
   if [[ -f CHANGELOG.md ]] && grep -q "## $V_FILE\|## \[$V_FILE\]" CHANGELOG.md 2>/dev/null; then
     pass "V2 CHANGELOG covers $V_FILE"
   elif [[ -f CHANGELOG.md ]]; then
-    warn "V2 CHANGELOG missing entry" "No section for $V_FILE in CHANGELOG.md"
+    fail "V2 CHANGELOG missing entry" "No section for $V_FILE in CHANGELOG.md"
   else
-    warn "V2 CHANGELOG missing" "No CHANGELOG.md found"
+    fail "V2 CHANGELOG missing" "No CHANGELOG.md found"
   fi
 
   # V3: VERSION file has no trailing content
@@ -59,11 +64,14 @@ if should_run versions; then
   V5_OK=true
   for cfg in gsp/templates/branding/config.json gsp/templates/projects/config.json; do
     if [[ -f "$cfg" ]]; then
-      V_CFG=$(node -e "process.stdout.write(require('./$cfg').version)" 2>/dev/null)
-      if [[ "$V_CFG" != "$V_FILE" ]]; then
-        V5_OK=false
-        fail "V5 Template config version mismatch" "$cfg has $V_CFG, expected $V_FILE"
-      fi
+      for key in version gsp_version; do
+        # gsp_version is optional: checked only while a template still carries it
+        V_CFG=$(node -e "const v=require('./$cfg').$key;process.stdout.write(v===undefined&&'$key'==='gsp_version'?'$V_FILE':String(v))" 2>/dev/null)
+        if [[ "$V_CFG" != "$V_FILE" ]]; then
+          V5_OK=false
+          fail "V5 Template config version mismatch" "$cfg $key is $V_CFG, expected $V_FILE"
+        fi
+      done
     fi
   done
   $V5_OK && pass "V5 Template config versions match ($V_FILE)"
@@ -103,11 +111,38 @@ if should_run versions; then
   $V6_OK && pass "V6 CLAUDE.md counts match filesystem (skills=$ACTUAL_SKILLS agents=$ACTUAL_AGENTS)"
 
   # V4: Zero production dependencies
-  DEP_COUNT=$(node -e "const d=require('./package.json').dependencies;process.stdout.write(String(d?Object.keys(d).length:0))" 2>/dev/null)
-  if [[ "$DEP_COUNT" == "0" || -z "$DEP_COUNT" ]]; then
+  # optional and peer deps are installed for every user too
+  DEP_COUNT=$(node -e "const p=require('./package.json');process.stdout.write(String(['dependencies','optionalDependencies','peerDependencies'].reduce((n,k)=>n+Object.keys(p[k]||{}).length,0)))" 2>/dev/null)
+  if [[ "$DEP_COUNT" == "0" ]]; then
     pass "V4 No production dependencies in package.json"
   else
-    fail "V4 Found $DEP_COUNT production dependencies" "All deps must be in devDependencies — the npm package ships only the installer and skill files"
+    fail "V4 Found ${DEP_COUNT:-unreadable} production dependencies" "All deps must be in devDependencies (not dependencies, optionalDependencies or peerDependencies) — the npm package ships only the installer and skill files"
+  fi
+
+  # V7: package-lock.json version matches VERSION (top level and root package)
+  V_LOCK=$(node -e "const l=require('./package-lock.json');process.stdout.write(l.version+' '+l.packages[''].version)" 2>/dev/null)
+  if [[ "$V_LOCK" == "$V_FILE $V_FILE" ]]; then
+    pass "V7 package-lock.json version matches ($V_FILE)"
+  else
+    fail "V7 package-lock.json version mismatch" "package-lock.json has '$V_LOCK', expected $V_FILE twice — run npm install --package-lock-only"
+  fi
+
+  # V8: site changelog post exists for the current version
+  V_POST="src/content/changelog/v${V_FILE//./-}.mdx"
+  if [[ -s "$V_POST" ]]; then
+    pass "V8 Site changelog post exists ($V_POST)"
+  else
+    fail "V8 Site changelog post missing" "$V_POST not found"
+  fi
+
+  # V9: the publish skill writes that post before it runs this audit (else V8 stops every release)
+  PUB=dev/skills/gspdev-publish/SKILL.md
+  V9_POST=$(grep -n '^## Step .*Changelog site entry' "$PUB" | cut -d: -f1)
+  V9_AUDIT=$(grep -n '^## Step .*Run audits' "$PUB" | cut -d: -f1)
+  if [[ -n "$V9_POST" && -n "$V9_AUDIT" && "$V9_POST" -lt "$V9_AUDIT" ]]; then
+    pass "V9 Publish skill creates the changelog post before the audits"
+  else
+    fail "V9 Publish step order" "$PUB: 'Changelog site entry' must come before 'Run audits'"
   fi
 fi
 
@@ -264,12 +299,12 @@ if should_run contracts; then
   fi
 
   # C8: Claude-only field usage matches known set (canary)
-  EXPECTED_CLAUDE_ONLY="gsp-project-builder.md gsp-project-reviewer.md"
+  EXPECTED_CLAUDE_ONLY="gsp-polisher.md gsp-project-builder.md gsp-project-reviewer.md"
   ACTUAL_CLAUDE_ONLY=$(grep -rlE '^(memory|background|hooks|isolation|skills|mcpServers):' gsp/agents/ 2>/dev/null | xargs -I{} basename {} | sort -u | tr '\n' ' ' | sed 's/ $//')
   if [[ "$ACTUAL_CLAUDE_ONLY" == "$EXPECTED_CLAUDE_ONLY" ]]; then
     pass "C8 Claude-only field usage matches known set ($ACTUAL_CLAUDE_ONLY)"
   else
-    warn "C8 Claude-only field set changed" "Expected: $EXPECTED_CLAUDE_ONLY Got: $ACTUAL_CLAUDE_ONLY — verify converters handle new fields"
+    fail "C8 Claude-only field set changed" "Expected: $EXPECTED_CLAUDE_ONLY Got: $ACTUAL_CLAUDE_ONLY — verify converters handle new fields, then update EXPECTED_CLAUDE_ONLY"
   fi
 
   # C11: skills must NOT declare model:/effort: (user controls model selection)
@@ -336,32 +371,31 @@ if should_run contracts; then
 
   # C15: Web-reading skills/agents must not have unscoped Bash
   # Prompt injection in a fetched page must not reach a shell without a prompt.
-  # Unscoped = bare `Bash`, `Bash(*)`, or a prefix that runs anything (node/npx/npm/pnpm/python/git/sh/bash:*).
-  # Scoped `Bash(mkdir:*)` or an exact script rule is allowed. gsp/ only — dev/ doesn't ship.
-  C15_UNSCOPED='(^|[^A-Za-z])Bash([^(A-Za-z]|$)|Bash\(\*\)|Bash\((node|npx|npm|pnpm|python3?|git|sh|bash)[: ]\*\)'
+  # Allowlist: only `Bash(mkdir:*)` and a GSP script rule `Bash(node '${CLAUDE_SKILL_DIR}/….js' *)` may sit
+  # next to a web tool. Any other Bash form (bare, `Bash(*)`, `Bash(curl:*)`, `Bash(bun:*)`, …) fails.
+  # gsp/ only — dev/ doesn't ship.
+  # shellcheck disable=SC2016  # literal ${CLAUDE_SKILL_DIR} in regex
+  C15_ALLOWED='Bash\(mkdir:\*\)|Bash\(node '"'"'\$\{CLAUDE_SKILL_DIR\}/[^'"'"']*\.js'"'"' \*\)'
+  c15_bad() { echo "$1" | grep -qE 'WebFetch|WebSearch' && echo "$1" | sed -E "s#$C15_ALLOWED##g" | grep -q 'Bash'; }
   # Tool list from the frontmatter block only: inline (`key: a, b`) or YAML list (`key:` + `  - a` lines)
   c15_tools() { awk -v k="^$2:" 'NR==1 && /^---/ {fm=1; next} fm && /^---/ {exit} !fm {exit}
     $0 ~ k {f=1; print; next} f && /^[[:space:]]*-/ {print; next} {f=0}' "$1"; }
   C15_BAD=()
   for skill in gsp/skills/*/SKILL.md; do
     tools=$(c15_tools "$skill" allowed-tools)
-    if echo "$tools" | grep -qE "$C15_UNSCOPED" && echo "$tools" | grep -qE 'WebFetch|WebSearch'; then
-      C15_BAD+=("$(basename "$(dirname "$skill")")")
-    fi
+    c15_bad "$tools" && C15_BAD+=("$(basename "$(dirname "$skill")")")
   done
   for agent in gsp/agents/gsp-*.md; do
     tools=$(c15_tools "$agent" tools)
     # No tools: key → the agent inherits every tool, Bash and the web tools included
     [[ -z "$tools" ]] && tools="Bash, WebFetch, WebSearch (inherited)"
     c15_tools "$agent" disallowedTools | grep -qE '(^|[^A-Za-z])Bash([^(A-Za-z]|$)' && tools=${tools//Bash/}
-    if echo "$tools" | grep -qE "$C15_UNSCOPED" && echo "$tools" | grep -qE 'WebFetch|WebSearch'; then
-      C15_BAD+=("$(basename "$agent")")
-    fi
+    c15_bad "$tools" && C15_BAD+=("$(basename "$agent")")
   done
   if [[ ${#C15_BAD[@]} -eq 0 ]]; then
-    pass "C15 No unscoped Bash alongside WebFetch/WebSearch"
+    pass "C15 Only allowlisted Bash forms alongside WebFetch/WebSearch"
   else
-    fail "C15 Unscoped Bash alongside WebFetch/WebSearch" "${C15_BAD[*]}"
+    fail "C15 Non-allowlisted Bash alongside WebFetch/WebSearch" "${C15_BAD[*]}"
   fi
 
   # C15b: Skills with any Bash must not fetch the web through the shell (bypasses C15).
@@ -407,6 +441,52 @@ if should_run contracts; then
     pass "C16 No unpinned @latest or unversioned scaffold CLIs in gsp/"
   else
     fail "C16 Unpinned CLI in gsp/" "$(echo "$C16_BAD" | cut -d: -f1,2 | tr '\n' ' ')"
+  fi
+
+  # C17: output-modes.md file names are a contract (#257).
+  # No mode may name a file nobody reads; scripts/ is out of scope until #261 settles the hooks.
+  # A reader is a line outside methodology/ (the writing agent) that names the file with Read/Load/Glob.
+  # Heuristic: it proves a skill opens the name, not which skill.
+  C17_BAD=$(grep -rnE 'PHASE\.md|SHARED\.md' gsp 2>/dev/null | cut -d: -f1,2 | tr '\n' ' ')
+  OM=gsp/skills/get-shit-pretty/output-modes.md
+  # Not opened by name: full-mode chunks reached through {phase}/INDEX.md or written for people.
+  # A new name goes here only when no later phase needs it.
+  C17_VIA_INDEX=" gap-analysis.md file-references.md competitor-ux.md technical-research.md accessibility-patterns.md content-strategy.md shared/information-architecture.md alternative-directions.md strengths.md "
+  # shellcheck disable=SC2016  # backticks are literal markdown here
+  while IFS= read -r name; do
+    [[ -z "$name" || "$C17_VIA_INDEX" == *" $name "* ]] && continue
+    # templated names: match on the fixed stem (screen-{NN}-{name}.md → "screen-")
+    needle="${name%%\{*}"
+    grep -rnF --include='*.md' --exclude=output-modes.md -- "$needle" gsp/skills \
+      | grep -v '/methodology/' | grep -vF "templates/phases/$needle" | grep -qE '[Rr]ead|[Ll]oad|Glob' \
+      || C17_BAD+="$name(no skill reads it) "
+  done < <(sed -n '/^## Per-phase output by mode/,/^## Skip-if-not-present/p' "$OM" | grep -E '^\| `(chat|compact|full)`' | grep -oE '`[^` ]+\.md`' | tr -d '`' | sort -u)
+  if [[ -z "$C17_BAD" ]]; then
+    pass "C17 Output-mode file names are read by a skill"
+  else
+    fail "C17 Output-mode file name contract" "$C17_BAD"
+  fi
+
+  # C18: the theme.json regeneration command sits only in SKILL.md files (#258).
+  # Claude Code fills in the skill directory only there; in a file the skill Reads, the path stays a literal placeholder.
+  # shellcheck disable=SC2016  # literal placeholder, not a shell expansion
+  C18_BAD=$(grep -rlE 'CLAUDE_SKILL_DIR[^ ]*theme-css\.js.*--registry' gsp --include='*.md' | grep -v '/SKILL\.md$' | tr '\n' ' ')
+  if [[ -z "$C18_BAD" ]]; then
+    pass "C18 theme.json regeneration command only in SKILL.md"
+  else
+    fail "C18 Unresolvable theme-css.js command" "$C18_BAD"
+  fi
+
+  # C19: a skill that inlines a methodology containing the skill-dir placeholder tells the agent how to resolve it (#259).
+  C19_BAD=""
+  # shellcheck disable=SC2016  # literal placeholder, not a shell expansion
+  while IFS= read -r m; do
+    grep -qF 'unresolved skill-directory placeholder' "$(dirname "$(dirname "$m")")/SKILL.md" || C19_BAD+="$m "
+  done < <(grep -lF '${CLAUDE_SKILL_DIR}' gsp/skills/*/methodology/*.md)
+  if [[ -z "$C19_BAD" ]]; then
+    pass "C19 Methodology placeholders are resolved before inlining"
+  else
+    fail "C19 Methodology keeps an unresolved skill-dir placeholder" "$C19_BAD"
   fi
 fi
 
@@ -459,7 +539,7 @@ if should_run installer; then
   # I7: Codex skills dir uses .agents/skills/ not .codex/skills/
   if grep -q 'getCodexSkillsDir' bin/install.js; then
     # Verify the function returns .agents path
-    if grep -A3 'function getCodexSkillsDir' bin/install.js | grep -q "'.agents'"; then
+    if sed -n '/^function getCodexSkillsDir/,/^}/p' bin/install.js | grep -q "'.agents'"; then
       pass "I7 Codex skills → .agents/skills/"
     else
       fail "I7 Codex skills path wrong" "getCodexSkillsDir doesn't use .agents"
@@ -557,9 +637,8 @@ if should_run installer; then
   I14_OK=true
   DEAD_TOOLS="Task"
   for dead in $DEAD_TOOLS; do
-    if grep -E "claudeTo(Opencode|Gemini|Codex)Tools" bin/install.js | grep -q "'$dead'"; then
-      I14_OK=false
-    fi
+    # Reads the exported maps: a grep of the `const … = {` line never saw the entries
+    node -e "const i=require('./bin/install.js');process.exit([i.claudeToOpencodeTools,i.claudeToGeminiTools,i.claudeToCodexTools].every(m=>m&&!('$dead' in m))?0:1)" >/dev/null 2>&1 || I14_OK=false
   done
   if $I14_OK; then
     pass "I14 No dead tool names in mappings"
@@ -688,6 +767,11 @@ if should_run installer; then
     # gsp-brand-refine cross-skill: ${CLAUDE_SKILL_DIR}/../gsp-brand-guidelines/bin/theme-css.js
     [[ -f "$TMPINSTALL/skills/gsp-brand-refine/../gsp-brand-guidelines/bin/theme-css.js" ]] \
       || I20_MISSING+=("gsp-brand-refine cross-skill → gsp-brand-guidelines/bin/theme-css.js")
+    # gsp-style and gsp-brand-sync use the same cross-skill path
+    for s in gsp-style gsp-brand-sync; do
+      [[ -f "$TMPINSTALL/skills/$s/../gsp-brand-guidelines/bin/theme-css.js" ]] \
+        || I20_MISSING+=("$s cross-skill → gsp-brand-guidelines/bin/theme-css.js")
+    done
     # gsp-polish: ${CLAUDE_SKILL_DIR}/bin/polish-safety-wrap.sh
     [[ -f "$TMPINSTALL/skills/gsp-polish/bin/polish-safety-wrap.sh" ]] \
       || I20_MISSING+=("gsp-polish/bin/polish-safety-wrap.sh")
@@ -777,118 +861,57 @@ if should_run runtime; then
   else
     pass "R0 Baseline reference exists"
 
+    # R1-R9 run the installer's exported functions (a grep of the source also matched comments).
+    # r_check <id + title> <failure detail> <JS expression over i = require('./bin/install.js')>
+    r_check() {
+      if node -e "const i = require('./bin/install.js'); process.exit(($3) ? 0 : 1)" >/dev/null 2>&1; then
+        pass "$1"
+      else
+        fail "$1" "$2"
+      fi
+    }
+    R_BODIES="[i.applyOpencodeBodyReplacements, i.applyGeminiBodyReplacements, i.applyCodexBodyReplacements]"
+    R_SKILL="'---\nname: x\ndescription: y\n---\n\${CLAUDE_SKILL_DIR}/a.md'"
+
     # R1: Codex discovery path in installer matches baseline
-    if grep -q '\.agents.*skills' bin/install.js && grep -q '\.agents/skills/' "$BASELINE"; then
+    # Both branches (global, local) of getCodexSkillsDir must use it
+    R1_HITS=$(grep -vE '^[[:space:]]*(//|/?\*)' bin/install.js | sed -n '/^function getCodexSkillsDir/,/^}/p' | grep -c "'\.agents', 'skills'")
+    if [[ "$R1_HITS" -eq 2 ]] && grep -q '\.agents/skills/' "$BASELINE"; then
       pass "R1 Codex discovery path matches baseline"
     else
-      warn "R1 Codex discovery path" "Installer or baseline may be out of sync"
+      fail "R1 Codex discovery path" "getCodexSkillsDir and the baseline must both use .agents/skills/"
     fi
 
-    # R2: OpenCode tool mapping — check key renames exist (mapping + body)
-    OC_OK=true
-    for pair in "AskUserQuestion.*question" "SlashCommand.*skill" "TodoWrite.*todowrite"; do
-      if ! grep -q "$pair" bin/install.js; then
-        OC_OK=false
-      fi
-    done
-    # Also verify Skill replacement exists in body replacement function
-    OC_BODY=$(grep -A30 "function applyOpencodeBodyReplacements" bin/install.js)
-    if ! echo "$OC_BODY" | grep -q 'Skill'; then
-      OC_OK=false
-    fi
-    if $OC_OK; then
-      pass "R2 OpenCode tool mappings present (mapping + body)"
+    r_check "R2 OpenCode tool mappings (mapping + body)" "Missing expected tool renames or Skill body replacement" \
+      "i.convertToolName('AskUserQuestion') === 'question' && i.convertToolName('SlashCommand') === 'skill' && i.convertToolName('TodoWrite') === 'todowrite' && i.applyOpencodeBodyReplacements('the Skill tool') === 'the skill tool'"
+
+    r_check "R3 Gemini tool mappings" "Missing expected tool renames" \
+      "i.convertGeminiToolName('Read') === 'read_file' && i.convertGeminiToolName('Bash') === 'run_shell_command' && i.convertGeminiToolName('WebSearch') === 'google_web_search'"
+
+    r_check "R4 Codex tool mappings" "Missing expected tool renames" \
+      "i.convertCodexToolName('Bash') === 'shell' && i.convertCodexToolName('Read') === 'read' && i.convertCodexToolName('WebSearch') === 'web_search'"
+
+    # R5: OpenCode /gsp: → /gsp-, Codex /gsp- → $gsp-
+    r_check "R5 Command invocation replacements" "Missing /gsp: → runtime syntax replacements" \
+      "i.applyOpencodeBodyReplacements('run /gsp:start') === 'run /gsp-start' && i.applyCodexBodyReplacements('run /gsp-start') === 'run \$gsp-start'"
+
+    r_check "R6 Config path replacements" "Missing runtime config path mappings" \
+      "i.applyOpencodeBodyReplacements('~/.claude/x') === '~/.config/opencode/x' && i.applyGeminiBodyReplacements('~/.claude/x') === '~/.gemini/x' && i.applyCodexBodyReplacements('~/.claude/x') === '~/.codex/x'"
+
+    # R7: runtimes without ${CLAUDE_SKILL_DIR} get the installed skill dir instead
+    r_check "R7 SKILL_DIR variable replacement" "A converted skill must not keep \${CLAUDE_SKILL_DIR}" \
+      "[i.convertClaudeSkillToOpencode, i.convertClaudeSkillToGemini, i.convertClaudeSkillToCodex].every(f => { const o = f($R_SKILL, 'x', '/S'); return o.includes('/S/a.md') && !o.includes('CLAUDE_SKILL_DIR'); })"
+
+    # R8: Codex agents are skipped (install() is not callable from here, so this reads the code, comments removed)
+    if grep -vE '^[[:space:]]*(//|/?\*)' bin/install.js | sed -n '/^  if (!isCodex) {/,/^  }/p' | grep -q 'agentsSrc'; then
+      pass "R8 Codex skips agent installation"
     else
-      warn "R2 OpenCode tool mappings" "Missing expected tool renames or Skill body replacement"
+      fail "R8 Codex agent handling" "Agent installation must sit inside if (!isCodex)"
     fi
 
-    # R3: Gemini tool mapping — check key renames exist
-    GEM_OK=true
-    for pair in "Read.*read_file" "Bash.*run_shell_command" "WebSearch.*google_web_search"; do
-      if ! grep -q "$pair" bin/install.js; then
-        GEM_OK=false
-      fi
-    done
-    if $GEM_OK; then
-      pass "R3 Gemini tool mappings present"
-    else
-      warn "R3 Gemini tool mappings" "Missing expected tool renames"
-    fi
-
-    # R4: Codex tool mapping — check key renames exist
-    CDX_OK=true
-    for pair in "Bash.*shell" "Read.*'read'" "WebSearch.*web_search"; do
-      if ! grep -q "$pair" bin/install.js; then
-        CDX_OK=false
-      fi
-    done
-    if $CDX_OK; then
-      pass "R4 Codex tool mappings present"
-    else
-      warn "R4 Codex tool mappings" "Missing expected tool renames"
-    fi
-
-    # R5: Body replacements — command invocation syntax
-    BR_OK=true
-    # OpenCode: /gsp: → /gsp-
-    grep -q '/gsp-' bin/install.js || BR_OK=false
-    # Codex: /gsp: → $gsp-
-    # shellcheck disable=SC2016  # literal $gsp- pattern to grep
-    grep -q '\$gsp-' bin/install.js || BR_OK=false
-    if $BR_OK; then
-      pass "R5 Command invocation replacements present"
-    else
-      warn "R5 Command invocation" "Missing /gsp: → runtime syntax replacements"
-    fi
-
-    # R6: Config path replacements
-    CP_OK=true
-    grep -q '\.config/opencode' bin/install.js || CP_OK=false
-    grep -q '\.gemini' bin/install.js || CP_OK=false
-    grep -q '\.codex' bin/install.js || CP_OK=false
-    if $CP_OK; then
-      pass "R6 Config path replacements present"
-    else
-      warn "R6 Config path replacements" "Missing runtime config path mappings"
-    fi
-
-    # R7: SKILL_DIR variable replacement
-    SD_OK=true
-    grep -q 'CLAUDE_SKILL_DIR' bin/install.js || SD_OK=false
-    grep -q 'SKILL_DIR' bin/install.js || SD_OK=false
-    if $SD_OK; then
-      pass "R7 SKILL_DIR variable replacements present"
-    else
-      warn "R7 SKILL_DIR" "Missing CLAUDE_SKILL_DIR → runtime variable replacements"
-    fi
-
-    # R8: Codex agents are skipped (not installed)
-    if grep -q 'isCodex' bin/install.js; then
-      # Check that agent installation has a Codex exclusion
-      if grep -A2 'isCodex' bin/install.js | grep -q 'agent\|skip\|!isCodex' 2>/dev/null; then
-        pass "R8 Codex skips agent installation"
-      else
-        warn "R8 Codex agent handling" "Verify Codex doesn't install agent .md files"
-      fi
-    else
-      warn "R8 No isCodex check" "Installer may not handle Codex runtime"
-    fi
-
-    # R9: Skill tool replacement uses lookahead guard
-    R9_OK=true
-    for fn in applyOpencodeBodyReplacements applyGeminiBodyReplacements applyCodexBodyReplacements; do
-      BODY_FN=$(grep -A30 "function $fn" bin/install.js)
-      if echo "$BODY_FN" | grep -q 'Skill'; then
-        if ! echo "$BODY_FN" | grep -q '(?='; then
-          R9_OK=false
-        fi
-      fi
-    done
-    if $R9_OK; then
-      pass "R9 Skill tool replacement uses lookahead guard"
-    else
-      warn "R9 Skill replacement guard" "Skill rename may corrupt SKILL.md/skills — add lookahead (?=)"
-    fi
+    # R9: only "Skill tool" is renamed, a bare "Skill" stays
+    r_check "R9 Skill tool replacement is guarded" "Skill rename must only touch 'Skill tool' — keep the lookahead (?=)" \
+      "$R_BODIES.every(f => { const o = f('a Skill file, the Skill tool'); return o.startsWith('a Skill file, the ') && !o.endsWith('the Skill tool'); })"
   fi
 fi
 
@@ -1101,20 +1124,21 @@ if should_run references; then
       rel="${ref#\${CLAUDE_SKILL_DIR\}/../}"
       target="gsp/skills/$rel"
       X_CHECKED=$((X_CHECKED + 1))
-      if [[ ! -e "$target" ]]; then
+      if [[ "$rel" == *..* || ! -e "$target" ]]; then
         fail "X1 broken cross-skill ref" "$src → $ref (expected $target)"
         X_BROKEN=$((X_BROKEN + 1))
       fi
     done < <(grep -ohE '\$\{CLAUDE_SKILL_DIR\}/\.\./[^./"`\$\) '"'"'][^"`\$\) '"'"']*' "$src" 2>/dev/null | sort -u)
 
-    # X2: ${CLAUDE_SKILL_DIR}/../../<rel> → gsp/<rel> OR repo root <rel>
+    # X2: ${CLAUDE_SKILL_DIR}/../../<rel> → gsp/<rel>. Only gsp/ and VERSION are installed next to the skills,
+    # so a ref that climbs out (../../../bin/x) or names any other repo-root file is broken after install.
     while IFS= read -r ref; do
       [[ -z "$ref" ]] && continue
       is_placeholder "$ref" && continue
       rel="${ref#\${CLAUDE_SKILL_DIR\}/../../}"
       X_CHECKED=$((X_CHECKED + 1))
-      if [[ ! -e "gsp/$rel" && ! -e "$rel" ]]; then
-        fail "X2 broken root-level ref" "$src → $ref (expected gsp/$rel or $rel)"
+      if [[ "$rel" == *..* || ( ! -e "gsp/$rel" && "$rel" != VERSION ) ]]; then
+        fail "X2 broken root-level ref" "$src → $ref (expected gsp/$rel, inside gsp/)"
         X_BROKEN=$((X_BROKEN + 1))
       fi
     done < <(grep -ohE '\$\{CLAUDE_SKILL_DIR\}/\.\./\.\./[^"`\$\) '"'"']+' "$src" 2>/dev/null | sort -u)
@@ -1143,7 +1167,10 @@ if should_run references; then
           fail "X4 broken hook matcher" "$src → $matcher (expected $target)"
           X_BROKEN=$((X_BROKEN + 1))
         fi
-      done < <(jq -r '.. | objects | select(.matcher) | .matcher' "$src" 2>/dev/null | grep -E '^gsp-' | sort -u)
+      done < <(node -e "
+        const walk = o => { if (o && typeof o === 'object') { if (typeof o.matcher === 'string') console.log(o.matcher); Object.values(o).forEach(walk); } };
+        walk(JSON.parse(require('fs').readFileSync('$src', 'utf8')));
+      " 2>/dev/null | grep -E '^gsp-' | sort -u)
     fi
 
     # X5: @<path> inside <execution_context> blocks (markdown only) → relative to skill_dir
@@ -1352,7 +1379,8 @@ if should_run unit; then
   fi
 
   # U3: theme-css.js --registry produces valid registry-item.json
-  TMPOUT=$(mktemp /tmp/gsp-registry-test-XXXXXX.json)
+  # macOS mktemp only fills a trailing XXXXXX, so the .json name goes inside a fresh temp dir
+  TMPOUT=$(mktemp -d)/registry.json
   THEME_CSS=gsp/skills/gsp-brand-guidelines/bin/theme-css.js
   if node "$THEME_CSS" gsp/skills/gsp-style/styles/saas.yml --registry --output "$TMPOUT" >/dev/null 2>&1; then
     if node -e "
@@ -1373,7 +1401,7 @@ if should_run unit; then
   else
     fail "U3 theme-css --registry exit" "node $THEME_CSS --registry failed"
   fi
-  rm -f "$TMPOUT"
+  rm -rf "$(dirname "$TMPOUT")"
 
   # U4: serve-preset.js serves the file and exits on SIGTERM
   TMPJSON=$(mktemp).json
@@ -1493,8 +1521,10 @@ if should_run hooks || should_run contracts || should_run all; then
       # Strip leading 'bash ' / 'node ' / 'sh ', then take first whitespace-delimited token.
       # Use awk for portable alternation (BSD sed differs from GNU sed on -E groups).
       stripped=$(echo "$cmd" | awk '{ if ($1 == "bash" || $1 == "node" || $1 == "sh") { print $2 } else { print $1 } }')
-      # Resolve "${CLAUDE_PROJECT_DIR}"/ (set by Claude Code for hooks) to repo root
-      path="${stripped/\"\$\{CLAUDE_PROJECT_DIR\}\"\//}"
+      # Resolve ${CLAUDE_PROJECT_DIR}/ (set by Claude Code for hooks) to repo root, however it is quoted:
+      # "${CLAUDE_PROJECT_DIR}"/scripts/x.sh and "${CLAUDE_PROJECT_DIR}/scripts/x.sh" are the same path
+      path="${stripped//[\"\']/}"
+      path="${path#\$\{CLAUDE_PROJECT_DIR\}/}"
       # Filter for paths we own (avoid e.g. /bin/sh)
       [[ "$path" =~ ^(scripts|dev/scripts|\.claude/hooks)/ ]] || continue
       H2_CHECKED=$((H2_CHECKED + 1))
@@ -1554,6 +1584,15 @@ if should_run hooks || should_run contracts || should_run all; then
     pass "H4 No hardcoded .design/ paths in agent files"
   else
     fail "H4 Hardcoded .design/ path in agent" "${H4_VIOLATORS[*]} — use 'path provided by the skill that spawned you'"
+  fi
+
+  # H5: the hook events ARCHITECTURE.md's "Hooks Layer" node names are the ones hooks.json has (#263)
+  H5_DOC=$(grep -oE 'HK\[[^]]*\]' ARCHITECTURE.md | sed 's/^HK\[//; s/\]$//' | tr -d ' ' | tr ',' '\n' | sort | tr '\n' ' ')
+  H5_JSON=$(node -e "console.log(Object.keys(require('./$HOOKS_JSON').hooks).sort().join(' ') + ' ')" 2>/dev/null)
+  if [[ -n "$H5_DOC" && "$H5_DOC" == "$H5_JSON" ]]; then
+    pass "H5 ARCHITECTURE.md lists the hook events in hooks.json"
+  else
+    fail "H5 ARCHITECTURE.md hook events" "doc: ${H5_DOC:-none} · $HOOKS_JSON: ${H5_JSON:-none}"
   fi
 fi
 

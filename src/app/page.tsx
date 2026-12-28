@@ -15,7 +15,6 @@ export default function Home() {
 
       {/* ===== HERO ===== */}
       <section
-        id="main"
         className="py-gsp-12 md:py-gsp-16"
       >
         <div className="mx-auto max-w-[1200px] px-gsp-4 sm:px-gsp-6 lg:px-gsp-8 text-center">

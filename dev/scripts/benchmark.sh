@@ -61,11 +61,14 @@ capture_tests() {
   clean=$(echo "$output" | sed $'s/\033\[[0-9;]*m//g')
   local summary
   summary=$(echo "$clean" | grep "PASS.*WARN.*FAIL" || true)
-  if [[ -n "$summary" ]]; then
-    pass=$(echo "$summary" | awk '{for(i=1;i<=NF;i++) if($(i+1)=="PASS") print $i}')
-    warn=$(echo "$summary" | awk '{for(i=1;i<=NF;i++) if($(i+1)=="WARN") print $i}')
-    fail=$(echo "$summary" | awk '{for(i=1;i<=NF;i++) if($(i+1)=="FAIL") print $i}')
+  # No summary line means the suite crashed: that is not "0 pass, 0 fail"
+  if [[ -z "$summary" ]]; then
+    echo "$clean" | tail -20 >&2
+    return 1
   fi
+  pass=$(echo "$summary" | awk '{for(i=1;i<=NF;i++) if($(i+1)=="PASS") print $i}')
+  warn=$(echo "$summary" | awk '{for(i=1;i<=NF;i++) if($(i+1)=="WARN") print $i}')
+  fail=$(echo "$summary" | awk '{for(i=1;i<=NF;i++) if($(i+1)=="FAIL") print $i}')
 
   echo "$pass|$warn|$fail"
 }
@@ -176,7 +179,10 @@ cmd_capture() {
     echo -e "  Running audit tests..."
   fi
   local test_result
-  test_result=$(capture_tests)
+  if ! test_result=$(capture_tests); then
+    echo -e "  ${RED}Error:${RESET} audit suite crashed before its summary (output above). No snapshot written."
+    exit 1
+  fi
   IFS='|' read -r tpass twarn tfail <<< "$test_result"
 
   # Determine filename
