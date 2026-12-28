@@ -457,8 +457,9 @@ if should_run contracts; then
     [[ -z "$name" || "$C17_VIA_INDEX" == *" $name "* ]] && continue
     # templated names: match on the fixed stem (screen-{NN}-{name}.md → "screen-")
     needle="${name%%\{*}"
-    grep -rnF --include='*.md' --exclude=output-modes.md -- "$needle" gsp/skills \
-      | grep -v '/methodology/' | grep -vF "templates/phases/$needle" | grep -qE '[Rr]ead|[Ll]oad|Glob' \
+    # No grep -q: it exits on the first match, and pipefail turns the upstream SIGPIPE into a false failure.
+    [[ -n "$(grep -rnF --include='*.md' --exclude=output-modes.md -- "$needle" gsp/skills \
+      | grep -v '/methodology/' | grep -vF "templates/phases/$needle" | grep -E '[Rr]ead|[Ll]oad|Glob')" ]] \
       || C17_BAD+="$name(no skill reads it) "
   done < <(sed -n '/^## Per-phase output by mode/,/^## Skip-if-not-present/p' "$OM" | grep -E '^\| `(chat|compact|full)`' | grep -oE '`[^` ]+\.md`' | tr -d '`' | sort -u)
   if [[ -z "$C17_BAD" ]]; then
