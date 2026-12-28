@@ -34,6 +34,7 @@ describe('convertToolName (OpenCode)', () => {
     assert.equal(convertToolName('TodoWrite'), 'todowrite');
     assert.equal(convertToolName('WebFetch'), 'webfetch');
     assert.equal(convertToolName('WebSearch'), 'websearch');
+    assert.equal(convertToolName('Agent'), 'task');
   });
 
   it('passes through MCP tools unchanged', () => {
@@ -45,7 +46,7 @@ describe('convertToolName (OpenCode)', () => {
     assert.equal(convertToolName('Read'), 'read');
     assert.equal(convertToolName('Write'), 'write');
     assert.equal(convertToolName('Bash'), 'bash');
-    assert.equal(convertToolName('Agent'), 'agent');
+    assert.equal(convertToolName('NotebookEdit'), 'notebookedit');
   });
 });
 
@@ -270,6 +271,32 @@ describe('convertClaudeToOpencodeAgent', () => {
     const result = convertClaudeToOpencodeAgent(broken);
     // Should pass through since no closing ---
     assert.ok(result.includes('body text'));
+  });
+
+  // OpenCode: write and edit are one `edit` permission (later entry wins), and unlisted tools are allowed
+  const toolsOf = (frontmatter) => {
+    const out = convertClaudeToOpencodeAgent(`---\ndescription: x\n${frontmatter}\n---\nbody`);
+    return Object.fromEntries([...out.matchAll(/^  (\w+): (true|false)$/gm)].map(m => [m[1], m[2] === 'true']));
+  };
+
+  it('Write allowed with Edit disallowed keeps the agent able to write', () => {
+    const tools = toolsOf('tools: Read, Write, Grep, Glob\ndisallowedTools: Edit, Bash');
+    assert.equal(tools.write, true);
+    assert.equal(tools.edit, true, 'edit: false after write: true would deny both in OpenCode');
+    assert.equal(tools.bash, false);
+  });
+
+  it('an allow list switches off every gated built-in it does not name', () => {
+    assert.deepEqual(toolsOf('tools: Read'), {
+      read: true, write: false, edit: false, bash: false, glob: false, grep: false, webfetch: false, websearch: false, task: false,
+    });
+    assert.deepEqual(toolsOf('tools:\n  - Read\n  - Edit').edit, true);
+    assert.equal(toolsOf('tools:\n  - Read\n  - Edit').write, true, 'one permission');
+  });
+
+  it('a tool both allowed and disallowed is off; no allow list denies only what is disallowed', () => {
+    assert.equal(toolsOf('tools: Read, Bash\ndisallowedTools: Bash').bash, false);
+    assert.deepEqual(toolsOf('disallowedTools: Bash'), { bash: false });
   });
 });
 

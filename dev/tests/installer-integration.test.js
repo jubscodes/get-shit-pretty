@@ -1245,7 +1245,8 @@ describe('Runtime drift — installed content', () => {
       assert.equal(r.status, 0, `${runtime}: ${r.stderr}`);
     }
     for (const [runtime, dirs] of Object.entries(roots)) {
-      const banned = runtime === 'claude' ? /CLAUDE_PROJECT_ROOT/ : /CLAUDE_PROJECT_ROOT|CLAUDE_SKILL_DIR|\$\{SKILL_DIR\}/;
+      // $-prefixed only: skills also name the placeholder in prose ("a dollar sign followed by `{CLAUDE_SKILL_DIR}`")
+      const banned = runtime === 'claude' ? /CLAUDE_PROJECT_ROOT/ : /CLAUDE_PROJECT_ROOT|\$\{?CLAUDE_SKILL_DIR|\$\{SKILL_DIR\}/;
       const files = dirs.flatMap(walkFiles).filter(f => /\.(md|json|ya?ml|toml)$/.test(f));
       assert.ok(files.length > 10, `${runtime}: scanned installed files`);
       const bad = files.filter(f => banned.test(fs.readFileSync(f, 'utf8')));
@@ -1464,4 +1465,261 @@ describe('Agent count in the install summary', () => {
     assert.equal(r.status, 0, r.stderr);
     assert.ok(r.stdout.includes(`Installed ${shipped} agents${custom ? ` + ${custom} custom` : ''}\n`), r.stdout);
   });
+});
+
+// ═══════════════════════════════════════════════════════════
+// AUDIT BATCH 2 (#253, #254, #255)
+// ═══════════════════════════════════════════════════════════
+
+// Runs the installer with exactly these args in a fresh project dir under tmpDir, HOME = <tmpDir>/home
+function runRaw(...args) {
+  const project = path.join(tmpDir, 'project');
+  fs.mkdirSync(project, { recursive: true });
+  return spawnSync(process.execPath, [INSTALLER, ...args], { env: installerEnv(path.join(tmpDir, 'home')), cwd: project, encoding: 'utf8' });
+}
+
+describe('#253 — unknown flags stop the run', () => {
+  beforeEach(() => { tmpDir = makeTmp(); });
+  afterEach(() => { cleanup(tmpDir); });
+
+  const wroteNothing = (what) => {
+    assert.ok(!fs.existsSync(path.join(tmpDir, 'home')), `${what}: home untouched`);
+    assert.deepEqual(fs.readdirSync(path.join(tmpDir, 'project')), [], `${what}: project untouched`);
+  };
+
+  it('an unknown or mistyped flag exits 1 and writes nothing', () => {
+    for (const args of [
+      ['--claude', '--global', '--uninstal'], ['--codex', '--glboal'], ['--opencode', '--global', '--dry-run'],
+      ['--claude', '--local', 'extra'], ['--help', '--bogus'], ['--claude', '--global', '--config-dirs=x'],
+    ]) {
+      const r = runRaw(...args, '-q');
+      assert.equal(r.status, 1, args.join(' '));
+      assert.match(r.stderr, new RegExp(`unknown option: ${args.find(a => /uninstal$|glboal|dry-run|extra|bogus|dirs/.test(a))}`), args.join(' '));
+      wroteNothing(args.join(' '));
+    }
+  });
+
+  it('a mistyped --uninstall does not install over an existing install, nor remove it', () => {
+    assert.equal(runRaw('--claude', '--global', '-q').status, 0);
+    const skills = path.join(tmpDir, 'home', '.claude', 'skills');
+    const before = fs.statSync(path.join(skills, 'gsp-polish', 'SKILL.md')).mtimeMs;
+    assert.equal(runRaw('--claude', '--global', '--uninstal').status, 1);
+    assert.equal(fs.statSync(path.join(skills, 'gsp-polish', 'SKILL.md')).mtimeMs, before, 'not reinstalled');
+    assert.equal(runRaw('--claude', '--global', '--uninstall').status, 0);
+    assert.ok(!fs.existsSync(path.join(skills, 'gsp-polish')), 'the real flag uninstalls');
+  });
+
+  it('every documented flag is accepted, in both spellings', () => {
+    for (const args of [['--help'], ['-h']]) {
+      const r = runRaw(...args);
+      assert.equal(r.status, 0, args.join(' '));
+      assert.match(r.stdout, /Usage:/);
+      // every flag the help text lists must be one the parser knows
+      for (const flag of new Set(r.stdout.match(/(?<![\w-])--?[a-z][a-z-]*/g))) {
+        const probe = runRaw(flag, ...(/^(-c|--config-dir)$/.test(flag) ? [path.join(tmpDir, 'cfg')] : []), '--help');
+        assert.equal(probe.status, 0, `${flag} is in --help but rejected: ${probe.stderr}`);
+      }
+      wroteNothing(args.join(' '));
+    }
+    const cfg = path.join(tmpDir, 'cfg');
+    for (const args of [
+      ['--claude', '-g', '-c', cfg, '-q'], ['--claude', '--global', '--config-dir', cfg, '--quiet', '--force-statusline'],
+      ['--claude', '-g', `-c=${cfg}`, '-u'], ['--gemini', '-l', '-q'], ['--gemini', '--local', '--uninstall'],
+      ['--opencode', '--codex', '-g', '-q'], ['--all', '--global', '-u'],
+    ]) {
+      const r = runRaw(...args);
+      assert.equal(r.status, 0, `${args.join(' ')}: ${r.stderr}`);
+    }
+  });
+
+  it('--config-dir=<path> keeps a path that contains =', () => {
+    const cfg = path.join(tmpDir, 'a=b', 'claude');
+    const r = runRaw('--claude', '--global', `--config-dir=${cfg}`, '-q');
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(fs.existsSync(path.join(cfg, 'VERSION')), 'installed to the full path');
+    assert.deepEqual(fs.readdirSync(tmpDir).sort(), ['a=b', 'project'], 'nothing at the path cut at the second =');
+  });
+});
+
+describe('#254 — installed skills only point at files that exist', () => {
+  beforeEach(() => { tmpDir = makeTmp(); });
+  afterEach(() => { cleanup(tmpDir); });
+
+  // Every `<skill dir>/../../templates/...` and `.../VERSION` reference in installed .md files, resolved against base
+  // plus every reference into the installed skills dir itself (sibling skills, methodology, bin/), written as `prefix`
+  function danglingRefs(skillsDir, base, prefix) {
+    const inSkills = new RegExp(prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "/[^\\s`\"'()@,;]*\\w", 'g');
+    const refs = walkFiles(skillsDir).filter(f => f.endsWith('.md')).flatMap(f => {
+      const text = fs.readFileSync(f, 'utf8');
+      return [...(text.match(/[^\s`"'()@]*(?:\/templates\/[\w./-]*\w|\/VERSION\b)/g) || []), ...(text.match(inSkills) || [])].map(ref => [f, ref]);
+    });
+    // {runtime-dir}/… and get-shit-pretty/VERSION are prose placeholders in gsp-doctor and gsp-update, not paths; globs are not files
+    const real = refs.filter(([, ref]) => !/[{*]/.test(ref) && !ref.endsWith('get-shit-pretty/VERSION'));
+    assert.ok(real.some(([, ref]) => ref.endsWith('/VERSION')) && real.length >= 20, `${skillsDir}: found the references (${real.length})`);
+    assert.ok(real.some(([, ref]) => ref.includes('/../gsp-')), `${skillsDir}: found sibling-skill references`);
+    return real.filter(([, ref]) => !fs.existsSync(path.resolve(base, ref))).map(([f, ref]) => `${path.relative(skillsDir, f)}: ${ref}`);
+  }
+
+  it('global and local installs of OpenCode, Gemini and Codex resolve every templates/, VERSION and skills-dir reference', () => {
+    const home = path.join(tmpDir, 'home');
+    const project = path.join(tmpDir, 'project');
+    const globalSkills = { opencode: '.config/opencode/skills', gemini: '.gemini/skills', codex: '.agents/skills' };
+    const localSkills = { opencode: '.opencode/skills', gemini: '.gemini/skills', codex: '.agents/skills' };
+    for (const runtime of Object.keys(globalSkills)) {
+      let r = runRaw(`--${runtime}`, '--global', '-q');
+      assert.equal(r.status, 0, `${runtime} global: ${r.stderr}`);
+      assert.deepEqual(danglingRefs(path.join(home, globalSkills[runtime]), '/', path.join(home, globalSkills[runtime])), [], `${runtime} global`);
+      r = runRaw(`--${runtime}`, '--local', '-q');
+      assert.equal(r.status, 0, `${runtime} local: ${r.stderr}`);
+      assert.deepEqual(danglingRefs(path.join(project, localSkills[runtime]), project, localSkills[runtime]), [], `${runtime} local`);
+    }
+    const help = fs.readFileSync(path.join(home, '.agents', 'skills', 'gsp-help', 'SKILL.md'), 'utf8');
+    assert.ok(help.includes(`${path.join(home, '.codex')}/VERSION`), 'Codex global: VERSION read from ~/.codex');
+    assert.match(fs.readFileSync(path.join(project, '.agents', 'skills', 'gsp-help', 'SKILL.md'), 'utf8'), /cat "?\.codex\/VERSION/, 'Codex local: project-relative');
+  });
+});
+
+describe('#255 — conversion gaps', () => {
+  beforeEach(() => { tmpDir = makeTmp(); });
+  afterEach(() => { cleanup(tmpDir); });
+
+  it('OpenCode: every agent that may Write in Claude keeps the edit permission, and read-only tools stay off', () => {
+    const target = path.join(tmpDir, 'opencode');
+    assert.equal(runInstaller(target, '--opencode').status, 0);
+    const src = path.join(__dirname, '..', '..', 'gsp', 'agents');
+    let writers = 0;
+    for (const f of fs.readdirSync(src).filter(f => /^gsp-.*\.md$/.test(f))) {
+      const claude = fs.readFileSync(path.join(src, f), 'utf8').split('---')[1];
+      const tools = fs.readFileSync(path.join(target, 'agents', f), 'utf8').split('---')[1];
+      // OpenCode folds write into edit and the later entry wins: the last write/edit line decides
+      const last = [...tools.matchAll(/^  (?:write|edit): (true|false)$/gm)].pop();
+      if (/^tools:.*\bWrite\b/m.test(claude)) { writers++; assert.equal(last && last[1], 'true', `${f} can write`); }
+      if (/^disallowedTools:.*\bBash\b/m.test(claude)) assert.match(tools, /^  bash: false$/m, `${f}: no shell`);
+      if (/^tools: \S/m.test(claude) && !/^tools:.*\bWebFetch\b/m.test(claude)) assert.match(tools, /^  webfetch: false$/m, `${f}: unlisted tool off`);
+    }
+    assert.ok(writers >= 7, `checked the writing agents (${writers})`);
+  });
+
+  it('sibling .md files get the runtime conversion, not only SKILL.md', () => {
+    const skills = { opencode: path.join(tmpDir, 'opencode', 'skills'), gemini: path.join(tmpDir, 'gemini', 'skills'), codex: path.join(tmpDir, 'home', '.agents', 'skills') };
+    for (const [runtime, dir] of Object.entries(skills)) {
+      assert.equal(runInstaller(path.join(tmpDir, runtime), `--${runtime}`).status, 0, runtime);
+      const md = walkFiles(dir).filter(f => f.endsWith('.md'));
+      const has = re => md.filter(f => re.test(fs.readFileSync(f, 'utf8'))).map(f => path.relative(dir, f));
+      assert.deepEqual(has(/AskUserQuestion|~\/\.claude\b/), [], `${runtime}: Claude tool name or config dir left`);
+      if (runtime === 'codex') assert.deepEqual(has(/(?<![\w.}~$-])\/gsp-[a-z]/), [], 'codex: /gsp- commands left');
+    }
+  });
+
+  it("0.10.1's agents/CLAUDE.md is removed on upgrade and uninstall; a user's own is kept", () => {
+    const shipped = '# Authoring GSP agents\n\nRules for agent files.\n';
+    for (const runtime of ['claude', 'opencode', 'gemini']) {
+      // straight from 0.10.1 (no manifest)
+      let target = path.join(tmpDir, `${runtime}-legacy`);
+      seed(target, { 'VERSION': '0.10.1', 'agents/CLAUDE.md': shipped, 'agents/gsp-polisher.md': 'old' });
+      assert.equal(runInstaller(target, `--${runtime}`).status, 0, runtime);
+      assert.ok(!fs.existsSync(path.join(target, 'agents', 'CLAUDE.md')), `${runtime}: removed on upgrade`);
+
+      // already upgraded by 0.11.0, which left the doc behind and out of the manifest
+      target = path.join(tmpDir, `${runtime}-upgraded`);
+      assert.equal(runInstaller(target, `--${runtime}`).status, 0, runtime);
+      fs.writeFileSync(path.join(target, 'agents', 'CLAUDE.md'), shipped);
+      assert.equal(runInstaller(target, `--${runtime}`, '--uninstall').status, 0, runtime);
+      assert.ok(!fs.existsSync(path.join(target, 'agents')), `${runtime}: agents/ gone after uninstall`);
+    }
+    const target = path.join(tmpDir, 'mine');
+    seed(target, { 'VERSION': '0.10.1', 'agents/CLAUDE.md': '# My agents\n\n# Authoring GSP agents\n' });
+    assert.equal(runInstaller(target).status, 0);
+    assert.equal(runInstaller(target, '--uninstall').status, 0);
+    assert.ok(fs.existsSync(path.join(target, 'agents', 'CLAUDE.md')), "user's CLAUDE.md kept");
+  });
+});
+
+// #262: the runtime and location prompts need a TTY. On piped stdin they must not block or read answers.
+describe('#262 — no flags on piped stdin falls back to the documented defaults', () => {
+  beforeEach(() => { tmpDir = makeTmp(); });
+  afterEach(() => { cleanup(tmpDir); });
+
+  const runPiped = (...args) => {
+    const project = path.join(tmpDir, 'project');
+    fs.mkdirSync(project, { recursive: true });
+    // "5\n1\n" would mean "all runtimes, global" if the prompts read stdin
+    return spawnSync(process.execPath, [INSTALLER, ...args], { env: installerEnv(path.join(tmpDir, 'home')), cwd: project, input: '5\n1\n', encoding: 'utf8', timeout: 60000 });
+  };
+
+  it('no runtime flag: Claude Code, local, nothing in HOME', () => {
+    const r = runPiped();
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /Non-interactive terminal detected/);
+    const project = path.join(tmpDir, 'project');
+    assert.ok(fs.existsSync(path.join(project, '.claude', 'skills', 'gsp-start', 'SKILL.md')));
+    for (const d of ['.opencode', '.gemini', '.codex', '.agents']) assert.ok(!fs.existsSync(path.join(project, d)), `${d} not installed`);
+    assert.ok(!fs.existsSync(path.join(tmpDir, 'home', '.claude')), 'HOME untouched');
+  });
+
+  it('runtime flag without a location: that runtime, local', () => {
+    const r = runPiped('--opencode');
+    assert.equal(r.status, 0, r.stderr);
+    const project = path.join(tmpDir, 'project');
+    assert.ok(fs.existsSync(path.join(project, '.opencode')));
+    assert.ok(!fs.existsSync(path.join(project, '.claude')));
+    assert.ok(!fs.existsSync(path.join(tmpDir, 'home', '.config')), 'HOME untouched');
+  });
+});
+
+// #262: the prompts themselves. A preload marks piped stdin as a TTY so they run; each answer is sent when its prompt shows.
+// shortcut: no real pty, so terminal behaviour (Ctrl-C, raw mode) is not covered; needs a pty helper in dev/.
+describe('#262 — interactive prompts install what was answered', () => {
+  beforeEach(() => { tmpDir = makeTmp(); });
+  afterEach(() => { cleanup(tmpDir); });
+
+  function runTty(args, answers) {
+    const project = path.join(tmpDir, 'project');
+    fs.mkdirSync(project, { recursive: true });
+    const preload = path.join(tmpDir, 'tty.js');
+    fs.writeFileSync(preload, 'process.stdin.isTTY = true;\n');
+    const child = require('child_process').spawn(process.execPath, ['-r', preload, INSTALLER, ...args], { env: installerEnv(path.join(tmpDir, 'home')), cwd: project });
+    let stdout = '', stderr = '', asked = 0;
+    child.stdout.on('data', (d) => {
+      stdout += d;
+      while ((stdout.match(/Choice /g) || []).length > asked) {
+        if (asked >= answers.length) { child.kill(); return; }
+        child.stdin.write(answers[asked++] + '\n');
+        if (asked === answers.length) child.stdin.end(); // an open pipe, unlike a paused TTY, keeps the installer alive
+      }
+    });
+    child.stderr.on('data', (d) => { stderr += d; });
+    const timer = setTimeout(() => child.kill(), 60000);
+    return new Promise((resolve) => child.on('close', (status) => { clearTimeout(timer); resolve({ status, stdout, stderr, asked }); }));
+  }
+
+  it('runtime 2 (OpenCode) + location 2 (Local) installs OpenCode in the project only', async () => {
+    const r = await runTty([], ['2', '2']);
+    assert.equal(r.status, 0, r.stderr + r.stdout);
+    assert.equal(r.asked, 2, 'both prompts were shown');
+    const project = path.join(tmpDir, 'project');
+    assert.ok(fs.existsSync(path.join(project, '.opencode', 'skills', 'gsp-start', 'SKILL.md')));
+    assert.ok(!fs.existsSync(path.join(project, '.claude')), 'Claude Code not installed');
+    assert.ok(!fs.existsSync(path.join(tmpDir, 'home', '.config')), 'HOME untouched');
+  });
+
+  it('empty answers take the defaults: Claude Code, global', async () => {
+    const r = await runTty([], ['', '']);
+    assert.equal(r.status, 0, r.stderr + r.stdout);
+    assert.ok(fs.existsSync(path.join(tmpDir, 'home', '.claude', 'skills', 'gsp-start', 'SKILL.md')));
+    assert.ok(!fs.existsSync(path.join(tmpDir, 'project', '.claude')), 'nothing in the project');
+  });
+
+  for (const [answer, replaced] of [['1', false], ['', false], ['2', true]]) {
+    it(`statusline prompt, answer "${answer}": ${replaced ? 'replaces' : 'keeps'} the existing statusline`, async () => {
+      const mine = { type: 'command', command: 'my-statusline' };
+      seed(path.join(tmpDir, 'home', '.claude'), { 'settings.json': JSON.stringify({ statusLine: mine }) });
+      const r = await runTty(['--claude'], ['1', answer]);
+      assert.equal(r.status, 0, r.stderr + r.stdout);
+      assert.match(r.stdout, /Existing statusline detected/);
+      const { statusLine } = JSON.parse(fs.readFileSync(path.join(tmpDir, 'home', '.claude', 'settings.json'), 'utf8'));
+      if (replaced) assert.match(statusLine.command, /statusline-dispatcher\.js/);
+      else assert.deepEqual(statusLine, mine);
+    });
+  }
 });

@@ -12,7 +12,7 @@ tools:
   grep: true
   webfetch: true
   websearch: true
-  agent: true
+  task: true
   mcp__github__search: true
   notebookedit: false
   todowrite: false
