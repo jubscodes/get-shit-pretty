@@ -7,7 +7,6 @@ allowed-tools:
   - Glob
   - Grep
   - Bash(ls:*)
-  - Bash(npx shadcn@4.24.1 info:*)
 ---
 <context>
 Diagnostic tool for GSP design projects. Pure pattern matching — no agents, no file writes.
