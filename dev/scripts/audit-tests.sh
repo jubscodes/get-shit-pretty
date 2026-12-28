@@ -458,6 +458,7 @@ if should_run contracts; then
     # templated names: match on the fixed stem (screen-{NN}-{name}.md → "screen-")
     needle="${name%%\{*}"
     # No grep -q: it exits on the first match, and pipefail turns the upstream SIGPIPE into a false failure.
+    # shellcheck disable=SC2143
     [[ -n "$(grep -rnF --include='*.md' --exclude=output-modes.md -- "$needle" gsp/skills \
       | grep -v '/methodology/' | grep -vF "templates/phases/$needle" | grep -E '[Rr]ead|[Ll]oad|Glob')" ]] \
       || C17_BAD+="$name(no skill reads it) "
