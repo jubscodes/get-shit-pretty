@@ -32,10 +32,10 @@ If a pattern would catch something those skills own, it's been stripped from thi
 <objective>
 Detect and fix craft-level failures in the codebase.
 
-**Input:** Codebase (default scope: `git diff` since HEAD or last polish run) + project config + brand `STYLE.md`
+**Input:** Codebase (default scope: files changed since HEAD, including new untracked files) + project config + brand `STYLE.md`
 **Output:** `{project}/polish/` (findings.md, applied-fixes.md, proposed-fixes.md, INDEX.md)
 **Agent:** `gsp-polisher`
-**Output volume:** Honor `skip-if-not-present` doctrine — omit any pattern that returned zero findings. If `preferences.project_size` exists in config, polish writes a single consolidated `polish/PHASE.md` for `compact`; emits the full file set for `full`; returns to chat for `chat`.
+**Output volume:** Honor `skip-if-not-present` doctrine — omit any pattern that returned zero findings. The file names are the same in every `preferences.project_size` mode. `compact` and `full` write the files above (`compact` keeps each entry to one line per site); `chat` writes nothing to `polish/` and returns the findings in the agent's reply.
 </objective>
 
 <execution_context>
@@ -46,7 +46,7 @@ Detect and fix craft-level failures in the codebase.
 - Always use `AskUserQuestion` for user interaction — never prompt via plain text.
 - One decision per question — never batch multiple questions in a single message.
 - Never auto-apply a `safe-auto` fix without wrapping in the polish safety wrap (`SAFETY_WRAP`, Step 4) — backup → apply → tsc check → commit or rollback.
-- Never touch files outside the scope returned by `git diff` unless invoked with `--full`.
+- Never touch files outside the scope computed in Step 3 (changed + new untracked files) unless invoked with `--full`.
 - Respect escape hatches: skip any element with `data-polish-ignore` attribute or preceded by a `{/* polish-ignore */}` comment.
 - Respect brand overrides: each pattern declares which `STYLE.md` keys mute it (e.g., `constraints.never: ["soft-edges"]` mutes `mask-image-on-scrolling-text`).
 - Auto-fix is opt-out via `--no-fix` flag — default is to apply safe-auto.
@@ -58,7 +58,7 @@ Detect and fix craft-level failures in the codebase.
 
 | Input | Mode |
 |-------|------|
-| `/gsp-polish` (no args) | Default — scan `git diff`, apply safe-auto, propose review-required |
+| `/gsp-polish` (no args) | Default — scan changed and new files, apply safe-auto, propose review-required |
 | `/gsp-polish --scan` | Scan only — produce findings.md, no fixes |
 | `/gsp-polish --full` | Scan entire project (not just diff) |
 | `/gsp-polish --scope <path>` | Limit scope to a relative path (directory or file) |
@@ -90,12 +90,16 @@ If React + Tailwind are absent, output: *"Polish targets React + Tailwind codeba
 ## Step 3: Determine scope
 
 ```bash
-SCOPE_FILES=$(git diff --name-only HEAD -- '*.tsx' '*.jsx' '*.ts' '*.js' '*.mdx' 2>/dev/null \
+SCOPE_FILES=$({ git diff --name-only HEAD -- '*.tsx' '*.jsx' '*.ts' '*.js' '*.mdx'; \
+    git ls-files --others --exclude-standard -- '*.tsx' '*.jsx' '*.ts' '*.js' '*.mdx'; } 2>/dev/null \
+  | sort -u \
   | grep -v -E '(node_modules|\.next|dist|build|\.test\.|\.stories\.)' \
   | head -200)
 ```
 
-For `--full`: replace with `find` over the entire project. For `--scope`: limit to the path, single-quoted in the command (`find '{scope-path}' …`, or the `git diff` pathspec `-- '{scope-path}'`). Cap at 200 files per run (perf guardrail).
+`git diff` alone lists only tracked files; the build agents leave new screens untracked, so `git ls-files --others --exclude-standard` adds them (ignored paths stay out).
+
+For `--full`: replace with `find` over the entire project. For `--scope`: limit to the path, single-quoted in the command (`find '{scope-path}' …`, or the pathspec `-- '{scope-path}'` in both the `git diff` and the `git ls-files` command). Cap at 200 files per run (perf guardrail).
 
 **Validate the `--scope` path before any shell use:** it must be a relative path matching `^[A-Za-z0-9._/-]+$` with no `..` segment, and not start with `-`. Otherwise stop and tell the user the `--scope` path is invalid. Single-quote it in every command.
 
@@ -123,7 +127,7 @@ The agent reads each pattern file as needed. It does NOT load all 10 into contex
 
 ## Step 5: Agent reports back
 
-After the agent completes, read `polish/findings.md`. Summarize for the user:
+After the agent completes, read `polish/findings.md` (in `chat` mode there is no file: use the agent's reply). Summarize for the user:
 
 ```
   polish — {N} findings, {auto} auto-fixed, {prop} proposed, {flag} flagged
@@ -146,7 +150,7 @@ If the safety wrap rolled back any auto-fix (tsc failure), it appears as flagged
 
 ## Step 6: Pipeline integration
 
-When invoked with `--pipeline` flag (from `gsp-project-build` finalize), polish runs silently — no `AskUserQuestion` prompts (its `git diff` scope command may still ask for permission), all fixes auto-applied where classification permits, output written to `polish/`. Build's BUILD-LOG.md gets a single line: `Polish: {N} findings, {auto} applied`.
+When invoked with `--pipeline` flag (from `gsp-project-build` finalize), polish runs silently — no `AskUserQuestion` prompts (its Step 3 scope command may still ask for permission), all fixes auto-applied where classification permits, output written to `polish/` (nothing in `chat` mode). Build's BUILD-LOG.md gets a single line: `Polish: {N} findings, {auto} applied`.
 
 For other modes (manual user invocation), Step 5's summary is shown.
 </process>

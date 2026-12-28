@@ -28,13 +28,15 @@ Critique design quality and audit accessibility compliance.
 
 If `.design/projects/` does not exist: output "No GSP project found. Run `/gsp-start` to begin." and stop.
 
-Resolve project from `.design/projects/` (one → use it, multiple → ask). Set `PROJECT_PATH`.
+Resolve project from `.design/projects/`: if an argument was passed and it is exactly the name of a directory there, use it; otherwise if there is exactly one project, use it; otherwise output the project names and "Several projects found — re-run `/gsp-project-critique {project-name}`." and stop (this skill runs forked and can't ask). Set `PROJECT_PATH`.
 
 Read `{PROJECT_PATH}/brand.ref` → set `BRAND_PATH`.
 
 ## Step 1: Load context
 
 Read `{PROJECT_PATH}/config.json` to get `implementation_target`, `design_scope`, and `accessibility_level`.
+
+Read `{PROJECT_PATH}/STATE.md` and note the current Phase 4 (Critique) status as `PRIOR_CRITIQUE_STATUS` (used in Step 2).
 
 ### Load all prior chunks (chunk-first with fallbacks)
 
@@ -74,11 +76,13 @@ Read these reference files and hold their content for inlining into agent prompt
 - `${CLAUDE_SKILL_DIR}/../gsp-accessibility/methodology/gsp-accessibility-auditor.md`
 - `${CLAUDE_SKILL_DIR}/../../templates/phases/critique.md` — critique output template
 
+If the auditor methodology contains the unresolved skill-directory placeholder (a dollar sign followed by `{CLAUDE_SKILL_DIR}`), replace every occurrence with `${CLAUDE_SKILL_DIR}/../gsp-accessibility` before inlining — the agent cannot resolve the placeholder itself.
+
 > **Note:** Nielsen's heuristics, visual taste, and anti-patterns are distilled into the `gsp-project-critic` agent prompt. anti-patterns.md is a critic-owned consolidated checklist; canonical sources are gsp-typography, gsp-color, gsp-visuals — update those when fixing drift, not the consolidated checklist alone.
 
 ## Step 1.9: Load agent methodology
 
-Read `${CLAUDE_SKILL_DIR}/methodology/gsp-project-critic.md`. Include the full content as **Agent methodology** in the gsp-project-critic agent prompt below.
+Read `${CLAUDE_SKILL_DIR}/methodology/gsp-project-critic.md`. Include the full content as **Agent methodology** in the gsp-project-critic agent prompt below. If the text contains the unresolved skill-directory placeholder (a dollar sign followed by `{CLAUDE_SKILL_DIR}`), replace every occurrence with `${CLAUDE_SKILL_DIR}` before inlining — the agent cannot resolve the placeholder itself.
 
 ## Step 2: Spawn critics (parallel)
 
@@ -100,7 +104,7 @@ Read `${CLAUDE_SKILL_DIR}/methodology/gsp-project-critic.md`. Include the full c
 - `references_path`: `${CLAUDE_SKILL_DIR}/` — for supplementary Read access to visual-taste.md, anti-patterns.md
 - Output path: `{PROJECT_PATH}/critique/`
 
-**Agent 2: gsp-accessibility-auditor** — Check if `{PROJECT_PATH}/critique/accessibility-audit.md` already exists from a prior `/gsp-accessibility` run. If yes, skip spawning the accessibility auditor — reuse the existing output. If no, pass in the agent prompt:
+**Agent 2: gsp-accessibility-auditor** — Reuse an existing `{PROJECT_PATH}/critique/accessibility-audit.md` only when `PRIOR_CRITIQUE_STATUS` is `pending` and its first line does not start with `stale:`: no critique has run yet, so the file came from a standalone `/gsp-accessibility --design` run on this design — skip spawning the auditor. On any other status (`needs-revision`, `complete`), or when the file is a `stale:` stub (design writes one when it re-runs), an existing audit predates the revised design: spawn the auditor anyway, it overwrites the old audit and fixes. When spawning, pass in the agent prompt:
 - **Content of** all design chunks (loaded in Step 1)
 - **Content of** identity color-system.md and typography.md (loaded in Step 1)
 - **Content of** patterns tokens chunks (loaded in Step 1)
@@ -113,7 +117,7 @@ Read `${CLAUDE_SKILL_DIR}/methodology/gsp-project-critic.md`. Include the full c
 
 ## Step 3: Write critique INDEX.md
 
-After both agents complete, write `{PROJECT_PATH}/critique/INDEX.md`:
+After both agents complete, write `{PROJECT_PATH}/critique/INDEX.md`. In both tables below, list only the files that exist for the output mode (compact folds strengths and alternative directions into `critique.md`; chat writes no INDEX):
 
 ```markdown
 # Critique
@@ -153,7 +157,7 @@ Update `{PROJECT_PATH}/exports/INDEX.md`:
 
 ## Step 4: Assess results
 
-Read `critique/critique.md` for the heuristics score (X/50) and brand contract score (X/25, present when STYLE.md was used). Read `critique/prioritized-fixes.md` for critical issues. Determine verdict:
+In `chat` mode take the scores and verdict from the agent's reply. Otherwise read `critique/critique.md` for the heuristics score (X/50) and brand contract score (X/25, present when STYLE.md was used). Read `critique/prioritized-fixes.md` for critical issues. Determine verdict:
 
 **Pass:** Nielsen ≥ 40/50 AND brand contract ≥ 20/25 (when present) AND no critical fixes. Design is solid, proceed to build.
 **Conditional Pass:** Nielsen 30-39/50 OR brand contract 15-19/25 OR critical fixes are minor. Shippable with notes, proceed to build.

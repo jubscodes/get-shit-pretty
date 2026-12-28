@@ -2,7 +2,7 @@
 
 Template for brand-derived style preset files (`{brand-name}.yml`). All token values must trace to foundation chunks. See any preset in `styles/` for a complete example.
 
-Token names map 1:1 to shadcn/ui CSS variables — no translation layer. `theme-css.js` (in `gsp-brand-guidelines/bin/`) reads this file and outputs a ready-to-paste `:root`/`.dark` block.
+Token names map 1:1 to shadcn/ui CSS variables — no translation layer. `theme-css.js` (in `gsp-brand-guidelines/bin/`) reads this file and outputs a `:root`/`.dark` block, or with `--registry` the `{brand-name}.theme.json` that `/gsp-brand-apply` installs.
 
 **Value formats:**
 - Solid colors: `"#RRGGBB"` hex — theme-css.js converts to OKLCH
@@ -92,7 +92,7 @@ tokens:
 
 dark_mode:
   color:
-    # Only list tokens that differ from light mode
+    # Only list tokens that differ from light mode — theme-css.js fills the rest of the dark block from tokens.color
     background: "{hex}"
     foreground: "{hex}"
     card: "{hex}"

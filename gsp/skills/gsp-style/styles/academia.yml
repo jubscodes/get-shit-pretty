@@ -1,7 +1,6 @@
 name: academia
 description: Scholarly gravitas — mahogany, brass accents, serif typography, Victorian study halls
 tags: [scholarly, classic, refined, educational, serif]
-trend_ref: trends/academia.md
 
 tokens:
   color:

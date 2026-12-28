@@ -16,7 +16,7 @@ Output ONLY the reference content below. Do NOT add:
 <process>
 ## Version
 
-GSP version: !`cat ${CLAUDE_SKILL_DIR}/../../VERSION 2>/dev/null || echo "0.4.3"`
+GSP version: !`cat "${CLAUDE_SKILL_DIR}/../../VERSION" 2>/dev/null || echo "unknown"`
 
 ## Output the reference
 
@@ -103,7 +103,7 @@ Skill names are left-padded with 4 spaces. Descriptions start at column 27 (4 in
     │       ├── discover/         research chunks
     │       ├── strategy/         strategy + voice and messaging
     │       ├── identity/         visual identity
-    │       └── system/           tokens + components
+    │       └── patterns/         tokens + components
     └── projects/
         └── {project}/
             ├── config.json       project config

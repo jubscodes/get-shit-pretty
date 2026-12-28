@@ -1,7 +1,6 @@
 name: liquid-glass
 description: Apple 2025 design language — refractive translucency, fluid morphing, specular highlights
 tags: [premium, translucent, modern, apple, fluid]
-trend_ref: trends/liquid-glass.md
 
 tokens:
   color:

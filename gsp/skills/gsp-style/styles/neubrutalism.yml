@@ -1,7 +1,6 @@
 name: neubrutalism
 description: Bold flat aesthetic — thick borders, hard-offset shadows, bright accents
 tags: [bold, flat, high-contrast, playful, developer]
-trend_ref: trends/neubrutalism.md
 
 tokens:
   color:

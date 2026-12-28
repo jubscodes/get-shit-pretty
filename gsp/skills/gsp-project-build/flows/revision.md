@@ -20,8 +20,8 @@ Spawn a single `gsp-project-builder` agent with:
 - `execution_mode: full`
 - `revision: true`
 - Full content of `review/issues.md` inlined
-- Agent methodology (loaded in Step 2.5 of main flow)
-- Visual effects and block patterns refs (loaded in Step 2.6 of main flow)
+- Agent methodology (loaded in Step 1.5 of main flow)
+- Visual effects and block patterns refs (loaded in Step 1.6 of main flow)
 
 Agent instructions:
 
@@ -57,7 +57,8 @@ After the revision agent completes, run the build command:
 After the revision agent completes, check if any QA fixes changed token-level values (colors, typography, spacing, shadows). If so:
 
 1. Ask: "These revisions changed brand-level values. Update brand patterns so future projects inherit the fix?"
-2. If yes, spawn a background `gsp-brand-engineer` agent with the changed values to update `{BRAND_PATH}/patterns/`.
+2. If yes, spawn a `gsp-brand-engineer` agent **synchronously** (NOT `run_in_background`) with the changed values to update `{BRAND_PATH}/patterns/`.
+3. When it finishes, run the **Theme regeneration command** from SKILL.md Step 4 yourself. Otherwise `{brand-name}.theme.json` keeps the old values and the next `/gsp-brand-apply` reinstalls them.
 
 ### 5. Finalize
 

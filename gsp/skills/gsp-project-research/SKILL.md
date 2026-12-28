@@ -51,9 +51,9 @@ Read `{PROJECT_PATH}/brand.ref` → set `BRAND_PATH`.
 
 ### Brief (chunk-first)
 
-Read `{PROJECT_PATH}/brief/INDEX.md`. If it exists, load `scope.md` and `target-adaptations.md`.
+Read `{PROJECT_PATH}/STATE.md`. If Brief (Phase 1) is not `complete`: "Brief hasn't been completed yet. Run `/gsp-project-brief` first." Then stop.
 
-If brief doesn't exist, tell the user to run `/gsp-project-brief` first.
+Read `{PROJECT_PATH}/brief/INDEX.md`. If it exists, load `scope.md` and `target-adaptations.md`. If it doesn't (a `chat`-mode brief writes no files), continue from `BRIEF.md` and `config.json` only — do not send the user back to the brief.
 
 ### Brand system (selective)
 
@@ -105,7 +105,7 @@ Use `WebFetch` only on the URLs the user confirmed. This warms content for the r
 ## Step 2: Spawn project researcher
 
 ### Load agent methodology
-Read `${CLAUDE_SKILL_DIR}/methodology/gsp-project-researcher.md`. Include the full content as **Agent methodology** in the agent prompt below.
+Read `${CLAUDE_SKILL_DIR}/methodology/gsp-project-researcher.md`. Include the full content as **Agent methodology** in the agent prompt below. If the text contains the unresolved skill-directory placeholder (a dollar sign followed by `{CLAUDE_SKILL_DIR}`), replace every occurrence with `${CLAUDE_SKILL_DIR}` before inlining — the agent cannot resolve the placeholder itself.
 
 Spawn the `gsp-project-researcher` agent. **Inline all content** — the agent should not need to read any input files.
 
@@ -132,10 +132,12 @@ The agent fills gaps with targeted WebSearch and writes chunks directly:
 - `research/recommendations.md`
 - `research/INDEX.md`
 
+In `compact` mode (per output-modes.md) only `ux-patterns.md`, `reference-specs.md`, `recommendations.md` and `INDEX.md` are written; the other four chunks become H2 sections of those. The exports table below lists only the files that exist.
+
 ## Step 2.5: Write exports
 
 Update `{PROJECT_PATH}/exports/INDEX.md`:
-- If INDEX.md doesn't exist, copy it from `templates/exports-index.md`
+- If INDEX.md doesn't exist, copy it from `${CLAUDE_SKILL_DIR}/../../templates/exports-index.md`
 - Replace everything between `<!-- BEGIN:research -->` and `<!-- END:research -->` with populated table:
 
 ```markdown

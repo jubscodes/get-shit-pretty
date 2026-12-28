@@ -1,7 +1,6 @@
 name: bauhaus
 description: Functionalist geometric minimalism — primary colors, hard shadows, constructivist modernism
 tags: [functionalist, geometric, minimal, modernist, primary-colors]
-trend_ref: trends/bauhaus.md
 
 tokens:
   color:

@@ -1,7 +1,6 @@
 name: industrial
 description: Raw mechanical aesthetic — neumorphic dual-shadows, carbon fiber, precision machinery
 tags: [raw, mechanical, utilitarian, factory, industrial]
-trend_ref: trends/industrial.md
 
 tokens:
   color:

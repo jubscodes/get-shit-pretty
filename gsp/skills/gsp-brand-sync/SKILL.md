@@ -7,6 +7,7 @@ allowed-tools:
   - Write
   - Edit
   - Bash(mkdir:*)
+  - Bash(node '${CLAUDE_SKILL_DIR}/../gsp-brand-guidelines/bin/theme-css.js' *)
   - Glob
   - Grep
   - AskUserQuestion
@@ -25,7 +26,7 @@ This is the standalone version of the feedback loop built into `/gsp-project-bui
 Compare a project's shipped state against its source brand across all dimensions — tokens, voice, visual patterns, and personality — surface divergences, and update the brand if confirmed.
 
 **Input:** A project with a linked brand (via project config or `.design/branding/`)
-**Output:** Updated brand tokens, strategy chunks, identity chunks, and style preset (as applicable)
+**Output:** Updated brand tokens, strategy chunks, identity chunks, style preset and regenerated `{brand-name}.theme.json` (as applicable)
 </objective>
 
 <execution_context>
@@ -144,6 +145,14 @@ Use the Update Map from the sync report. For each confirmed change:
 **Personality** — update `{BRAND_PATH}/strategy/archetype.md` and `positioning.md`. Update `brand-platform.md` if values/promise shifted.
 
 Preserve chunk format per `chunk-format.md`. Update INDEX.md files if chunks were added.
+
+**Regenerate theme.json** — if the brand `.yml` changed (Tokens or Visual patterns), regenerate the artifact `/gsp-brand-apply` installs. Otherwise the next apply reinstalls the pre-sync values and undoes the sync:
+
+```bash
+node '${CLAUDE_SKILL_DIR}/../gsp-brand-guidelines/bin/theme-css.js' '{BRAND_PATH}/patterns/{brand-name}.yml' --registry --output '{BRAND_PATH}/patterns/{brand-name}.theme.json'
+```
+
+Run it exactly in this form (one line, quoted script path) — `allowed-tools` only permits this command. If it fails, surface the error — the `.yml` is updated but the theme artifact is stale.
 
 ## Step 4: Summary
 

@@ -302,6 +302,6 @@ export function MicroButton({ title, onPress }) {
 
 ## Related
 
-- [Kinetic Typography](./kinetic-typography.md) — complementary animation system for text
+- [Kinetic Typography](../styles/kinetic.md) — complementary animation system for text
 - [Bento Grid](./bento-grid.md) — card hover and entrance animations pair well
-- [Claymorphism](./claymorphism.md) — tactile squish feedback enhances the clay feel
+- [Claymorphism](../styles/claymorphism.md) — tactile squish feedback enhances the clay feel

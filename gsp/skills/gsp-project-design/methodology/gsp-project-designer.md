@@ -116,7 +116,7 @@ Link to brand components: `{BRAND_PATH}/patterns/components/{name}.md`.
 
 ### Shared chunks
 
-Write to `design/shared/` (~50-100L each):
+Write to `design/shared/` (~50-100L each; in `compact` mode write only `information-architecture.md` and make the other five H2 sections of it):
 1. `personas.md` — name, goals, pain points, context
 2. `information-architecture.md` — hierarchy, grouping
 3. `navigation.md` — pattern, items, responsive behavior
@@ -130,5 +130,5 @@ Write at design root with frontmatter `> Phase: design | Project: {name} | Gener
 
 ### Update project exports/INDEX.md
 
-If the project's `exports/INDEX.md` doesn't exist, copy from `templates/exports-index.md`. Then replace everything between `<!-- BEGIN:design -->` and `<!-- END:design -->` with the same `### Screens` + `### Shared` tables, but with `../design/...` relative paths.
+If the project's `exports/INDEX.md` doesn't exist, copy from `${CLAUDE_SKILL_DIR}/../../templates/exports-index.md`. Then replace everything between `<!-- BEGIN:design -->` and `<!-- END:design -->` with the same `### Screens` + `### Shared` tables, but with `../design/...` relative paths.
 </output>

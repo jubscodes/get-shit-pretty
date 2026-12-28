@@ -7,7 +7,7 @@ Common guardrails for `gsp-project-builder` agent spawns. Each spawn references 
 - **Write code directly to the codebase** — not to `.design/`
 - **Leave changes unstaged** — orchestrator handles commits
 - **Do NOT write to BUILD-LOG.md directly** — orchestrator merges per-agent logs after each phase. Each agent writes to `{PROJECT_PATH}/build/logs/{phase}-{name}.md`
-- For component/screen modes, also write `{PROJECT_PATH}/build/status/{phase}-{name}.json` with `{"status": "complete", "timestamp": "{ISO}"}` for resume support
+- For component/screen modes, also write `{PROJECT_PATH}/build/status/{phase}-{name}.json` with `{"status": "complete", "timestamp": "{ISO}"}` for resume support (the orchestrator and `/gsp-project-design` overwrite these with `{"status": "stale"}` to force a rebuild)
 
 ## Mode-specific guardrails
 

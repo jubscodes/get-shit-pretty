@@ -32,11 +32,11 @@ Scope the project and plan adaptations from the brand system.
 <process>
 ## Step 0: Resolve project and brand
 
-If `.design/projects/` does not exist: output "No GSP project found. Run `/gsp-start` to begin." and stop.
+If `.design/projects/` does not exist or holds no project directory: output "No GSP project found. Run `/gsp-start` and pick a project option — it creates the project folder, then brings you back here." and stop.
 
-Resolve project from `.design/projects/` (one → use it, multiple → ask). Set `PROJECT_PATH`.
+Resolve project from `.design/projects/` (project slug passed by the invoking skill → use it, one → use it, multiple → ask). Set `PROJECT_PATH`.
 
-Read `{PROJECT_PATH}/brand.ref` → set `BRAND_PATH`. If brand.ref doesn't exist, tell the user to run `/gsp-start`.
+Read `{PROJECT_PATH}/brand.ref` (one line: the brand directory name) → set `BRAND_PATH` = `.design/branding/{brand}`. If brand.ref doesn't exist, tell the user to run `/gsp-start`.
 
 ## Step 1: Load context
 
@@ -51,7 +51,7 @@ Also read the brand `.yml` preset from `{BRAND_PATH}/patterns/`.
 ### Project context
 
 Read:
-- `{PROJECT_PATH}/BRIEF.md` — what we're building, platforms, tech stack
+- `{PROJECT_PATH}/BRIEF.md` — what we're building, platforms, tech stack (written by `/gsp-start` when the project is created; `TBD` fields are yours to resolve while scoping, and if the file is missing, scope from the user's description instead of stopping)
 - `{PROJECT_PATH}/config.json` — get `implementation_target`, `design_scope`, `codebase_type`, `app_path`, `repo_type`, `accessibility_level`, `style_preset`
 
 After reading config, check if `app_path` is empty. If empty AND (`repo_type` is `monorepo` OR multiple `package.json` files are found at `apps/*/package.json` or `packages/*/package.json`), set flag `NEEDS_APP_SELECTION = true`.
@@ -143,6 +143,8 @@ Use the brief output template from execution_context for chunk formatting.
 4. **`gap-analysis.md`** (existing target only) — components/tokens in brand system but not in codebase
 5. **`file-references.md`** (existing target only) — paths to existing components/tokens being used
 
+In `compact` mode (per output-modes.md) chunks 4 and 5 are not written: gap analysis and file references become H2 sections of `scope.md`. The INDEX and exports tables below list only the files written.
+
 Cross-references: `target-adaptations.md` links to `{BRAND_PATH}/patterns/components/{name}.md`; `gap-analysis.md` links to brand system components and tokens; `scope.md` references the project BRIEF.md.
 
 ### Write `INDEX.md`
@@ -167,7 +169,7 @@ Only include rows for chunks that were actually produced.
 ## Step 3: Write exports
 
 Update `{PROJECT_PATH}/exports/INDEX.md`:
-- If INDEX.md doesn't exist, copy it from `templates/exports-index.md`
+- If INDEX.md doesn't exist, copy it from `${CLAUDE_SKILL_DIR}/../../templates/exports-index.md`
 - Replace everything between `<!-- BEGIN:brief -->` and `<!-- END:brief -->` with populated table:
 
 ```markdown

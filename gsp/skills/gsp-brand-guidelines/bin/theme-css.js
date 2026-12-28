@@ -227,9 +227,8 @@ function generateBlock(colorObj, shapeObj, typographyObj, selector) {
     }
   }
 
-  // Chart vars — emit in both :root and .dark (dark falls back to light values if not set)
+  // Chart vars — emit in both :root and .dark
   {
-    // For :root use light palette; for .dark use dark overrides falling back to light
     const chartColors = [
       colorObj['chart-1'] || colorObj.primary,
       colorObj['chart-2'] || colorObj.secondary,
@@ -326,7 +325,8 @@ function buildRegistryItem(preset, inputPath) {
   const description = preset.description || '';
 
   const colorLight = (preset.tokens && preset.tokens.color) || {};
-  const colorDark = (preset.dark_mode && preset.dark_mode.color) || {};
+  // dark_mode lists only overrides: emit the full set so dark never depends on what the target CSS already holds
+  const colorDark = { ...colorLight, ...((preset.dark_mode && preset.dark_mode.color) || {}) };
   const shape = (preset.tokens && preset.tokens.shape) || {};
   const typography = (preset.tokens && preset.tokens.typography) || {};
 
@@ -351,7 +351,7 @@ function buildRegistryItem(preset, inputPath) {
     light['radius'] = String(lg);
   }
 
-  // Build cssVars.dark — dark_mode color overrides
+  // Build cssVars.dark — light colors with dark_mode overrides on top (no radius: mode-independent)
   const dark = colorObjToCssVars(colorDark);
 
   const registryItem = {
@@ -394,7 +394,12 @@ function main() {
   }
 
   const outputIdx = args.indexOf('--output');
-  const outputPath = outputIdx !== -1 ? path.resolve(args[outputIdx + 1]) : null;
+  const outputArg = args[outputIdx + 1];
+  if (outputIdx !== -1 && (!outputArg || outputArg.startsWith('--'))) {
+    console.error('Error: --output needs a file path');
+    process.exit(1);
+  }
+  const outputPath = outputIdx !== -1 ? path.resolve(outputArg) : null;
   const toStdout = args.includes('--stdout') || !outputPath;
   const asRegistry = args.includes('--registry');
 
@@ -414,7 +419,8 @@ function main() {
   }
 
   const colorLight = (preset.tokens && preset.tokens.color) || {};
-  const colorDark = (preset.dark_mode && preset.dark_mode.color) || {};
+  // dark_mode lists only overrides: emit the full set so dark never depends on what the target CSS already holds
+  const colorDark = { ...colorLight, ...((preset.dark_mode && preset.dark_mode.color) || {}) };
   const shape = (preset.tokens && preset.tokens.shape) || {};
   const typography = (preset.tokens && preset.tokens.typography) || null;
 

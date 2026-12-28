@@ -9,6 +9,8 @@ Read whichever of these exist:
 - `{PROJECT_PATH}/critique/accessibility-token-audit.md` (token audit)
 - `{PROJECT_PATH}/review/accessibility-audit.md` (code audit)
 
+A file whose first line starts with `stale:` counts as missing (the design or code changed after that audit).
+
 If none exist, tell the user to run an audit first (`/gsp-accessibility` with no flags will pick the right mode from project state) and stop.
 
 ## Generate statement

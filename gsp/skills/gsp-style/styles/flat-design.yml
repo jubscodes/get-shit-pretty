@@ -1,7 +1,6 @@
 name: flat-design
 description: Clean 2D aesthetic — solid colors, zero shadows, bold color blocks as structure
 tags: [flat, 2d, minimal, clean, colorful]
-trend_ref: trends/flat-design.md
 
 tokens:
   color:

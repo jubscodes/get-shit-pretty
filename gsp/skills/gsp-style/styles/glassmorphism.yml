@@ -1,7 +1,6 @@
 name: glassmorphism
 description: Frosted-glass UI with backdrop blur, translucency, and layered depth
 tags: [translucent, depth, premium, modern, elegant]
-trend_ref: trends/glassmorphism.md
 
 tokens:
   color:

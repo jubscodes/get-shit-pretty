@@ -46,7 +46,7 @@ Parse the user's argument:
 Set `BRAND_PATH=.design/branding/{BRAND}`.
 Set `THEME_JSON={BRAND_PATH}/patterns/{BRAND}.theme.json`.
 
-If `THEME_JSON` does not exist → error: "Brand '{BRAND}' has no theme.json. Run `/gsp-brand-guidelines {BRAND}` to generate it." Stop.
+If `THEME_JSON` does not exist → error: "Brand '{BRAND}' has no theme.json. Run `/gsp-brand-guidelines {BRAND}` to generate it." For a style-only brand (`BRAND` starts with `_style-`) say instead: "Run `/gsp-style {preset}` to generate it", where `{preset}` is `BRAND` without the `_style-` prefix (guidelines needs an identity phase a style-only brand does not have). Stop.
 
 ## Step 0.5: Pre-flight — preserve user work
 
@@ -55,10 +55,10 @@ If `THEME_JSON` does not exist → error: "Brand '{BRAND}' has no theme.json. Ru
 Resolve and validate `TARGET` (Step 1) first. If `{TARGET}` is inside a git repository, run:
 
 ```bash
-git -C '{TARGET}' diff --quiet -- package.json package-lock.json components.json 2>/dev/null
+git -C '{TARGET}' diff HEAD --quiet -- package.json package-lock.json components.json 2>/dev/null
 ```
 
-If the exit code is non-zero (uncommitted changes exist in any of those three files), use `AskUserQuestion`:
+`diff HEAD` compares against the last commit, so staged changes count too (plain `git diff` only sees unstaged ones). If the exit code is non-zero (uncommitted changes exist in any of those three files, or the repo has no commit yet), use `AskUserQuestion`:
 
 - Question: "`{TARGET}` has uncommitted changes in `package.json`, `package-lock.json`, or `components.json`. `shadcn apply` may modify these (preflight bumps versions). Continue anyway?"
 - Options:

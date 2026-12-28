@@ -9,4 +9,5 @@ If the user requests adjustments during foundation review:
    - Pass: `{BRAND_PATH}/patterns/{brand-name}.yml` and relevant identity chunks
    - Agent updates the `.yml` preset, foundation chunks, and STYLE.md if applicable
    - Agent writes to `{BRAND_PATH}/` — the brand source of truth
-4. **Wait for brand sync to complete**, then continue to Step 4.5
+4. **Wait for brand sync to complete**, then run the **Theme regeneration command** from SKILL.md Step 4 yourself (not the agent). Otherwise the next `/gsp-brand-apply` reinstalls the old values.
+5. Continue to Step 4.5

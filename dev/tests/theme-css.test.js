@@ -52,3 +52,47 @@ describe('theme-css hex conversion', () => {
     assert.equal(light.accent, 'rgba(0,0,0,0.5)');
   });
 });
+
+describe('theme-css dark mode', () => {
+  const STYLES = path.join(__dirname, '..', '..', 'gsp', 'skills', 'gsp-style', 'styles');
+  const presets = fs.readdirSync(STYLES).filter(f => f.endsWith('.yml') && f !== 'INDEX.yml');
+  const exec = (...a) => execFileSync('node', [SCRIPT, ...a], { encoding: 'utf8' });
+  // radius and fonts are mode-independent: :root / cssVars.light and cssVars.theme only
+  const vars = (css, sel) => [...css.split(sel + ' {')[1].split('}')[0].matchAll(/--([a-z0-9-]+):/g)]
+    .map(m => m[1]).filter(k => k !== 'radius' && !k.startsWith('font-'));
+
+  it('every preset: dark has every colour key light has, in both outputs', () => {
+    assert.ok(presets.length > 30, `only ${presets.length} presets found`);
+    for (const f of presets) {
+      const { light, dark } = JSON.parse(exec(path.join(STYLES, f), '--registry')).cssVars;
+      const missing = Object.keys(light).filter(k => k !== 'radius' && !(k in dark));
+      assert.deepEqual(missing, [], `${f} registry dark`);
+      const css = exec(path.join(STYLES, f));
+      assert.deepEqual(vars(css, ':root').filter(k => !vars(css, '.dark').includes(k)), [], `${f} css .dark`);
+    }
+  });
+
+  it('dark_mode overrides win, the rest falls back to light', () => {
+    const preset = path.join(tmp, 'd.yml');
+    fs.writeFileSync(preset, [
+      'name: d', 'tokens:', '  color:', '    background: "#ffffff"', '    primary: "#112233"',
+      'dark_mode:', '  color:', '    background: "#000000"', '',
+    ].join('\n'));
+    const { light, dark } = JSON.parse(exec(preset, '--registry')).cssVars;
+    assert.notEqual(dark.background, light.background);
+    assert.equal(dark.primary, light.primary);
+    assert.match(exec(preset).split('.dark {')[1], /--primary: oklch\(24\.62% /);
+  });
+});
+
+describe('theme-css --output', () => {
+  it('fails with a clear message when the path is missing', () => {
+    const preset = path.join(tmp, 'p.yml');
+    for (const flags of [['--output'], ['--output', '--registry']]) {
+      let err;
+      try { execFileSync('node', [SCRIPT, preset, ...flags], { encoding: 'utf8', stdio: 'pipe' }); } catch (e) { err = e; }
+      assert.equal(err && err.status, 1);
+      assert.match(err.stderr, /^Error: --output needs a file path\n$/);
+    }
+  });
+});

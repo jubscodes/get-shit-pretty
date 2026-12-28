@@ -1,7 +1,6 @@
 name: enterprise
 description: Professional corporate — indigo-to-violet gradient, colored shadows, dashboard-dense
 tags: [corporate, professional, scalable, business, b2b]
-trend_ref: trends/enterprise.md
 
 tokens:
   color:

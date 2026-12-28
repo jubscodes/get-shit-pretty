@@ -240,6 +240,6 @@ The CSS implementation above is pure vanilla. Use CSS `@property` for smoother g
 
 ## Related
 
-- [Glassmorphism](./glassmorphism.md) — the canonical foreground pairing: frosted glass cards over aurora backgrounds
-- [Liquid Glass](./liquid-glass.md) — advanced foreground with refraction over aurora
+- [Glassmorphism](../styles/glassmorphism.md) — the canonical foreground pairing: frosted glass cards over aurora backgrounds
+- [Liquid Glass](../styles/liquid-glass.md) — advanced foreground with refraction over aurora
 - [Dark Mode OLED](./dark-mode-oled.md) — aurora on true black (#000000) is visually stunning

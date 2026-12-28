@@ -277,6 +277,6 @@ On dark surfaces, use high-contrast focus rings:
 
 ## Related
 
-- [Glassmorphism](./glassmorphism.md) — dark glassmorphism variant with adjusted opacity and border values
+- [Glassmorphism](../styles/glassmorphism.md) — dark glassmorphism variant with adjusted opacity and border values
 - [Aurora Gradients](./aurora-gradients.md) — aurora on true black is visually stunning
-- [Liquid Glass](./liquid-glass.md) — surface token adaptation needed for dark liquid glass
+- [Liquid Glass](../styles/liquid-glass.md) — surface token adaptation needed for dark liquid glass

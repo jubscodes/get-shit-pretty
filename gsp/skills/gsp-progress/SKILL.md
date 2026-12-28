@@ -180,6 +180,9 @@ For each in-progress instance, identify the next pending phase and suggest the s
 - Critique pending -> `/gsp-project-critique`
 - Build pending -> `/gsp-project-build`
 - Review pending -> `/gsp-project-review`
+- Design `needs-revision` -> `/gsp-project-design` (build refuses a design that failed critique)
+- Critique `needs-revision` with Design `complete` -> `/gsp-project-critique`
+- With several projects, add the project name: `/gsp-project-design`, `/gsp-project-critique` and `/gsp-project-review` take it as an argument and stop without it
 
 Output this as a single block. Do NOT add commentary or suggestions beyond the dashboard content.
 </process>
