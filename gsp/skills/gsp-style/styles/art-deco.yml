@@ -1,7 +1,6 @@
 name: art-deco
 description: 1920s glamour — geometric ornamentation, gold on black, theatrical presentation
 tags: [luxury, 1920s, glamour, geometric, vintage]
-trend_ref: trends/art-deco.md
 
 tokens:
   color:

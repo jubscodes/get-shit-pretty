@@ -1,7 +1,6 @@
 name: bold-typography
 description: Type-driven editorial design — massive headlines, extreme scale contrast, poster aesthetic
 tags: [type-driven, editorial, bold, dark, expressive]
-trend_ref: trends/bold-typography.md
 
 tokens:
   color:

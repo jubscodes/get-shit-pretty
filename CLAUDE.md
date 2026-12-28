@@ -104,11 +104,12 @@ Key points:
 - Codex has a **split layout**: config/bundles at `~/.codex/`, skills at `~/.agents/skills/`
 - Codex does **not** install agents — agent `.md` files are skipped
 - Tool names are mapped per runtime (e.g. `Bash` → `shell` for Codex, `run_shell_command` for Gemini)
+- OpenCode agents with a `tools` allow list get every other gated built-in (`read`, `write`, `edit`, `bash`, `glob`, `grep`, `webfetch`, `websearch`, `task`) set to `false`; `write` and `edit` are emitted together because OpenCode treats them as one `edit` permission
 - Body-level replacements convert paths, invocation syntax (`/gsp-` → `$gsp-` for Codex), and variables
 
 ## Local development
 
-`.claude/agents/`, `.claude/skills/*` (GSP skills), `.claude/{prompts,templates}` are **symlinks** to `gsp/` source dirs. Edit source under `gsp/` directly — changes reflect immediately without reinstalling. These paths are gitignored. Domain knowledge lives as sibling files inside skill directories — no separate `references/` runtime directory.
+`.claude/agents/`, `.claude/skills/*` (GSP skills), `.claude/templates` are **symlinks** to `gsp/` source dirs. Edit source under `gsp/` directly — changes reflect immediately without reinstalling. These paths are gitignored. Domain knowledge lives as sibling files inside skill directories — no separate `references/` runtime directory.
 
 To reinstall after adding/removing files: `node bin/install.js --claude --local`
 
@@ -147,7 +148,7 @@ Zero production dependencies is enforced by CI (`dev/scripts/check-zero-prod-dep
 
 ## npm publication
 
-Published as `get-shit-pretty` on npm. Use `/gspdev-publish` — it runs the audit suite, bumps versions, updates CHANGELOG, and prompts `npm publish`. Manual steps in `dev/skills/gspdev-publish/SKILL.md`.
+Published as `get-shit-pretty` on npm. Use `/gspdev-publish` — it runs the audit suite, bumps versions, updates CHANGELOG and creates the GitHub release; CI (`.github/workflows/publish.yml`) publishes to npm once the maintainer approves the `npm-publish` deployment. Never run `npm publish` by hand. Manual steps in `dev/skills/gspdev-publish/SKILL.md`.
 
 ### Dependencies rule
 
@@ -180,6 +181,7 @@ bash dev/scripts/audit-tests.sh runtime      # runtime compatibility
 bash dev/scripts/audit-tests.sh templates    # template coherence
 bash dev/scripts/audit-tests.sh tokenbudget  # token budget analysis
 bash dev/scripts/audit-tests.sh references   # cross-skill / template / hook ref resolution
+bash dev/scripts/audit-tests.sh hooks        # hooks.json wiring
 ```
 
 ### Using dev skills

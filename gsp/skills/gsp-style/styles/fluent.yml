@@ -1,7 +1,6 @@
 name: fluent
 description: Microsoft Fluent 2 design — acrylic materials, semantic tokens, double focus rings
 tags: [fluent, microsoft, modern, professional, accessibility]
-trend_ref: trends/fluent.md
 
 tokens:
   color:

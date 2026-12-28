@@ -469,5 +469,5 @@ These token values represent the consensus across Apple, Linear, Vercel, and Not
 ## Related
 
 - [Micro-Interactions](./micro-interactions.md) — card hover and entrance animations pair well with bento
-- [Glassmorphism](./glassmorphism.md) — frosted card surfaces used by Vercel-style bento grids
-- [Neubrutalism](./neubrutalism.md) — high-contrast card borders as an alternative bento aesthetic
+- [Glassmorphism](../styles/glassmorphism.md) — frosted card surfaces used by Vercel-style bento grids
+- [Neubrutalism](../styles/neubrutalism.md) — high-contrast card borders as an alternative bento aesthetic

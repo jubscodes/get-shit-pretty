@@ -120,7 +120,7 @@ function parseConfigDirArg() {
   }
   const eqArg = args.find(a => a.startsWith('--config-dir=') || a.startsWith('-c='));
   if (eqArg) {
-    const val = eqArg.split('=')[1];
+    const val = eqArg.slice(eqArg.indexOf('=') + 1);
     if (!val) {
       console.error(`  ${yellow}--config-dir requires a non-empty path${reset}`);
       process.exit(1);
@@ -200,6 +200,15 @@ const banner = '\n' +
   `  ${c.dim}${tagline}${c.reset}\n`;
 
 console.log(banner);
+
+// A typo (--uninstal, --glboal) must stop the run, not fall through to an install
+const KNOWN_FLAGS = ['--global', '-g', '--local', '-l', '--claude', '--opencode', '--gemini', '--codex', '--all',
+  '--uninstall', '-u', '--config-dir', '-c', '--force-statusline', '--quiet', '-q', '--help', '-h'];
+const unknownArg = args.find((a, i) => !KNOWN_FLAGS.includes(a) && !/^(--config-dir|-c)=/.test(a) && !['--config-dir', '-c'].includes(args[i - 1]));
+if (unknownArg !== undefined && require.main === module) {
+  console.error(`  ${yellow}unknown option: ${unknownArg}${reset}\n  Run with --help to see the options.\n`);
+  process.exit(1);
+}
 
 // Help
 if (hasHelp) {
@@ -550,7 +559,7 @@ function removeLegacyInstall(targetDir, runtime, isGlobal) {
   for (const agentsSrc of [path.join(gspRoot, 'agents'), path.join(gspRoot, 'agents', 'custom')]) {
     if (!fs.existsSync(agentsSrc)) continue;
     for (const file of fs.readdirSync(agentsSrc)) {
-      // gsp-* only: a pre-manifest agents/CLAUDE.md can't be told apart from the user's own
+      // gsp-* only: agents/CLAUDE.md may be the user's own (removeShippedAgentsDoc takes GSP's, by its title)
       if (!file.endsWith('.md') || (agentsSrc === path.join(gspRoot, 'agents') && !file.startsWith('gsp-'))) continue;
       try { fs.unlinkSync(path.join(targetDir, 'agents', file)); count++; } catch {}
     }
@@ -588,16 +597,28 @@ function removeLegacyInstall(targetDir, runtime, isGlobal) {
   return count;
 }
 
+// 0.10.1 shipped all of gsp/, so its installs hold GSP's agent authoring doc as agents/CLAUDE.md, in no manifest.
+// Only that file goes (by its title); a user's own CLAUDE.md stays.
+function removeShippedAgentsDoc(targetDir) {
+  const doc = path.join(targetDir, 'agents', 'CLAUDE.md');
+  try {
+    if (fs.lstatSync(doc).isFile() && fs.readFileSync(doc, 'utf8').split(/\r?\n/)[0] === '# Authoring GSP agents') { fs.unlinkSync(doc); return 1; }
+  } catch {}
+  return 0;
+}
+
 /** Remove what a previous install created. Returns its manifest (null for legacy/fresh), the count removed, and manifest entries skipped. */
 function removePreviousInstall(targetDir, runtime, isGlobal) {
   const manifest = readManifest(targetDir);
   if (manifest) {
+    // the doc is in no manifest: 0.11.0's legacy cleanup left it behind on upgrades from 0.10.1
+    const doc = removeShippedAgentsDoc(targetDir);
     const { count, skipped } = removeManifestEntries(targetDir, manifest.files || [], manifestRoots(targetDir, runtime, isGlobal), isGlobal);
-    return { manifest, removed: count, skipped };
+    return { manifest, removed: count + doc, skipped };
   }
   // Legacy cleanup runs only on proof of an old install: VERSION here (0.5 to 0.10), or inside the <=0.4 bundle dir
   if (fs.existsSync(path.join(targetDir, 'VERSION')) || isLegacyBundle(path.join(targetDir, 'get-shit-pretty'))) {
-    return { manifest: null, removed: removeLegacyInstall(targetDir, runtime, isGlobal), skipped: 0 };
+    return { manifest: null, removed: removeLegacyInstall(targetDir, runtime, isGlobal) + removeShippedAgentsDoc(targetDir), skipped: 0 };
   }
   return { manifest: null, removed: 0, skipped: 0 };
 }
@@ -615,6 +636,7 @@ function isGspStatusline(statusLine, targetDir) {
 // ──────────────────────────────────────────────────────
 
 const claudeToOpencodeTools = {
+  Agent: 'task',
   AskUserQuestion: 'question',
   SlashCommand: 'skill',
   TodoWrite: 'todowrite',
@@ -645,6 +667,9 @@ const claudeToCodexTools = {
   WebSearch: 'web_search',
   WebFetch: 'web_fetch',
 };
+
+// OpenCode allows every tool an agent does not deny, so a Claude allow list has to switch the rest of these off
+const OPENCODE_GATED_TOOLS = ['read', 'write', 'edit', 'bash', 'glob', 'grep', 'webfetch', 'websearch', 'task'];
 
 const colorNameToHex = {
   cyan: '#00FFFF', red: '#FF0000', green: '#00FF00', blue: '#0000FF',
@@ -713,7 +738,7 @@ function applyOpencodeBodyReplacements(content) {
  *
  * Claude fields that map:
  *   description → description
- *   tools (csv)  → tools (boolean map, all true)
+ *   tools (csv)  → tools (boolean map: listed true, every other gated built-in false)
  *   disallowedTools → tools (boolean map, set false)
  *   maxTurns → steps
  *   permissionMode → permission section
@@ -827,13 +852,18 @@ function convertClaudeToOpencodeAgent(content) {
 
   // Build tools map (OpenCode uses boolean map, not list)
   if (enabledTools.length > 0 || disabledTools.length > 0) {
-    newLines.push('tools:');
+    const tools = new Map();
     for (const tool of enabledTools) {
-      newLines.push(`  ${convertToolName(tool)}: true`);
+      if (!disabledTools.includes(tool)) tools.set(convertToolName(tool), true);
     }
-    for (const tool of disabledTools) {
-      newLines.push(`  ${convertToolName(tool)}: false`);
+    const off = [...disabledTools.map(convertToolName), ...(enabledTools.length > 0 ? OPENCODE_GATED_TOOLS : [])];
+    for (const tool of off) {
+      if (!tools.has(tool)) tools.set(tool, false);
     }
+    // OpenCode reads write and edit as one `edit` permission and the later entry wins: either one allowed allows both
+    if (tools.get('write') || tools.get('edit')) { tools.set('write', true); tools.set('edit', true); }
+    newLines.push('tools:');
+    for (const [tool, on] of tools) newLines.push(`  ${tool}: ${on}`);
   }
 
   return `---\n${newLines.join('\n').trim()}\n---${body}`;
@@ -1110,8 +1140,10 @@ function installedSkillDir(skillDest, isGlobal) {
  * YAML frontmatter with name (required, must match dir), description (required).
  * Also copies any sibling files in the skill directory (scripts, references, assets).
  */
-// convert: the runtime's skill converter. localDir: what ./.claude/ becomes (Codex leaves it).
-function copyConvertedSkills(srcDir, destDir, pathPrefix, isGlobal, convert, localDir) {
+// convert: the runtime's skill converter. applyBody: its body replacements, for the sibling .md files.
+// localDir: what ./.claude/ becomes (Codex leaves it).
+// bundleDir: what ${CLAUDE_SKILL_DIR}/../../ becomes when skills live outside the runtime dir (Codex: .agents/skills vs .codex).
+function copyConvertedSkills(srcDir, destDir, pathPrefix, isGlobal, convert, applyBody, localDir, bundleDir) {
   if (!fs.existsSync(srcDir)) return 0;
   mkdirp(destDir);
 
@@ -1126,13 +1158,17 @@ function copyConvertedSkills(srcDir, destDir, pathPrefix, isGlobal, convert, loc
     const skillDest = path.join(destDir, dir.name);
     mkdirp(skillDest);
 
-    let content = fs.readFileSync(skillMd, 'utf8');
-    content = content.replace(/~\/\.claude\//g, pathPrefix);
-    if (localDir) content = content.replace(/\.\/\.claude\//g, localDir);
     const skillDir = installedSkillDir(skillDest, isGlobal);
-    content = convert(content, dir.name, skillDir);
-    writeOut(path.join(skillDest, 'SKILL.md'), content);
-    copySiblingFiles(path.join(srcDir, dir.name), skillDest, skillDir);
+    const paths = (content) => {
+      content = content.replace(/~\/\.claude\//g, pathPrefix);
+      if (localDir) content = content.replace(/\.\/\.claude\//g, localDir);
+      if (bundleDir) content = content.replace(/\$\{CLAUDE_SKILL_DIR\}\/\.\.\/\.\.\//g, () => bundleDir);
+      return content;
+    };
+    writeOut(path.join(skillDest, 'SKILL.md'), convert(paths(fs.readFileSync(skillMd, 'utf8')), dir.name, skillDir));
+    // Sibling .md files are read by the same model: same rewrites as the SKILL.md body
+    copySiblingFiles(path.join(srcDir, dir.name), skillDest,
+      content => applyBody(paths(content)).replace(/\$\{CLAUDE_SKILL_DIR\}/g, () => skillDir));
     count++;
   }
 
@@ -1140,7 +1176,7 @@ function copyConvertedSkills(srcDir, destDir, pathPrefix, isGlobal, convert, loc
 }
 
 function copyOpencodeSkills(srcDir, destDir, pathPrefix, isGlobal = true) {
-  return copyConvertedSkills(srcDir, destDir, pathPrefix, isGlobal, convertClaudeSkillToOpencode, './.opencode/');
+  return copyConvertedSkills(srcDir, destDir, pathPrefix, isGlobal, convertClaudeSkillToOpencode, applyOpencodeBodyReplacements, './.opencode/');
 }
 
 /**
@@ -1150,7 +1186,8 @@ function copyOpencodeSkills(srcDir, destDir, pathPrefix, isGlobal = true) {
  * Codex expects: .agents/skills/<name>/SKILL.md with YAML frontmatter (name + description).
  */
 function copyCodexSkillsFromSource(srcDir, destDir, pathPrefix, isGlobal = true) {
-  return copyConvertedSkills(srcDir, destDir, pathPrefix, isGlobal, convertClaudeSkillToCodex);
+  // pathPrefix is the Codex config dir (templates/, VERSION); without the leading ./ like the skill dir in a local install
+  return copyConvertedSkills(srcDir, destDir, pathPrefix, isGlobal, convertClaudeSkillToCodex, applyCodexBodyReplacements, null, pathPrefix.replace(/^\.\//, ''));
 }
 
 /**
@@ -1160,7 +1197,7 @@ function copyCodexSkillsFromSource(srcDir, destDir, pathPrefix, isGlobal = true)
  * Gemini expects: .gemini/skills/<name>/SKILL.md with YAML frontmatter (name + description).
  */
 function copyGeminiSkills(srcDir, destDir, pathPrefix, isGlobal = true) {
-  return copyConvertedSkills(srcDir, destDir, pathPrefix, isGlobal, convertClaudeSkillToGemini, './.gemini/');
+  return copyConvertedSkills(srcDir, destDir, pathPrefix, isGlobal, convertClaudeSkillToGemini, c => stripSubTags(applyGeminiBodyReplacements(c)), './.gemini/');
 }
 
 /**
@@ -1228,17 +1265,17 @@ function cleanStaleGspDirs(dir) {
 /**
  * Recursively copy sibling files in a skill directory (everything except SKILL.md).
  */
-// skillDir: non-Claude runtimes have no ${CLAUDE_SKILL_DIR}, so .md bodies get the same rewrite as SKILL.md
-function copySiblingFiles(srcDir, destDir, skillDir = null) {
+// rewrite: non-Claude runtimes convert .md bodies the way they convert SKILL.md (Claude copies them as they are)
+function copySiblingFiles(srcDir, destDir, rewrite = null) {
   for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
     if (entry.name === 'SKILL.md') continue;
     const srcPath = path.join(srcDir, entry.name);
     const destPath = path.join(destDir, entry.name);
     if (entry.isDirectory()) {
       mkdirp(destPath);
-      copySiblingFiles(srcPath, destPath, skillDir);
-    } else if (skillDir && entry.name.endsWith('.md')) {
-      writeOut(destPath, fs.readFileSync(srcPath, 'utf8').replace(/\$\{CLAUDE_SKILL_DIR\}/g, () => skillDir));
+      copySiblingFiles(srcPath, destPath, rewrite);
+    } else if (rewrite && entry.name.endsWith('.md')) {
+      writeOut(destPath, rewrite(fs.readFileSync(srcPath, 'utf8')));
     } else {
       copyOut(srcPath, destPath);
     }

@@ -404,9 +404,8 @@ GSP works across all major AI coding tools. The installer converts Claude Code's
 | Skills | 35 | 35 | 35 | 35 |
 | Agents | 13 | 13 | 13 | — |
 | Slash syntax | `/gsp-command` | `/gsp-command` | `/gsp-command` | `$gsp-command` |
-| MCP servers | Figma + GitHub | — | — | — |
 | Statusline hooks | Yes | — | — | — |
-| Prompts + templates | Yes | Yes | Yes | Yes |
+| Templates | Yes | Yes | Yes | Yes |
 
 ### Runtime directories
 

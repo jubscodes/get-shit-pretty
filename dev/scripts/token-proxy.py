@@ -56,10 +56,13 @@ class TokenLogger:
                 if line.startswith("data: "):
                     try:
                         data = json.loads(line[6:])
-                        if "usage" in data:
-                            usage = data["usage"]
-                        if "model" in data:
-                            model = data["model"]
+                        # message_start nests usage (input + cache tokens) and model under
+                        # "message"; message_delta carries the final usage at the top level
+                        for src in (data.get("message") or {}, data):
+                            if src.get("usage"):
+                                usage = {**(usage or {}), **src["usage"]}
+                            if src.get("model"):
+                                model = src["model"]
                         if "delta" in data and "stop_reason" in data["delta"]:
                             stop_reason = data["delta"]["stop_reason"]
                     except json.JSONDecodeError:
@@ -104,9 +107,11 @@ class TokenLogger:
         self.log_file.write(json.dumps(entry) + "\n")
         self.log_file.flush()
 
+        # input_tokens excludes cached tokens, so the prompt is all three added up
+        prompt_tokens = input_tokens + cache_creation + cache_read
         cache_pct = (
-            f"{cache_read / input_tokens * 100:.0f}% cached"
-            if input_tokens > 0
+            f"{cache_read / prompt_tokens * 100:.0f}% cached"
+            if prompt_tokens > 0
             else "n/a"
         )
         print(
@@ -118,9 +123,10 @@ class TokenLogger:
         mins = int(elapsed // 60)
         secs = int(elapsed % 60)
 
+        total_prompt = self.total_input + self.total_cache_creation + self.total_cache_read
         cache_rate = (
-            f"{self.total_cache_read / self.total_input * 100:.0f}%"
-            if self.total_input > 0
+            f"{self.total_cache_read / total_prompt * 100:.0f}%"
+            if total_prompt > 0
             else "n/a"
         )
 

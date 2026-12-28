@@ -1,12 +1,13 @@
 # Doctor check catalog
 
-Detailed check definitions loaded on demand by `gsp-doctor/SKILL.md` Step 3. Each check below describes what it catches, how it runs, and the verdict thresholds. Run only the check sets applicable to the detected structure (B for brands, P for projects, I and S for installation health, X for cross-instance).
+Detailed check definitions loaded on demand by `gsp-doctor/SKILL.md` Step 3. Each check below describes what it catches, how it runs, and the verdict thresholds. Run only the check sets applicable to the detected structure (B for brands, P for projects, I and S for installation health).
 
 ## Per-Brand Checks (4-phase)
 
 **Check B1: Brand Structure**
 Required: config.json, STATE.md, BRIEF.md
 Required dirs: discover/, strategy/, identity/, patterns/
+Quick-flow brands (`brand_mode: "quick"` in config.json, created by `/gsp-start` as `_style-{preset}`) only need config.json, STATE.md and patterns/.
 Missing → FAIL
 
 **Check B2: Brand Phase Ordering**
@@ -32,11 +33,12 @@ For each brand phase directory (discover, strategy, identity, patterns):
 **What it catches:** Missing core files, incomplete setup.
 
 Required: config.json, STATE.md, BRIEF.md, brand.ref
-Required dirs: brief/, research/, design/, critique/, build/, review/
+Required dirs: the directory of every phase that STATE.md marks `in-progress`, `complete` or `needs-revision` (brief/, research/, design/, critique/, build/, review/). A phase that is `pending` or `skipped` has no directory yet — that is not an issue. When config.json `preferences.project_size` is `chat`, only build/ is required: the other phases write no files in that mode.
 
 Check each exists:
 - All present → PASS
-- Core files missing → FAIL: list which are missing, suggest `/gsp-start`
+- Whole project missing → FAIL: suggest `/gsp-start`
+- Project exists but a core file is missing → FAIL: name the file to restore (`/gsp-start` only creates new projects; `brand.ref` is one line with the brand directory name)
 
 **Monorepo app_path check:**
 - If `repo_type` is `monorepo` (in config.json) and `app_path` is empty → WARN: "Project has no `app_path` set. Run `/gsp-project-brief` to assign a target app."
@@ -50,16 +52,10 @@ Legacy detection: if system/, screens/, specs/, plan/ dirs exist → WARN: "Lega
 
 **Check P2: Brand Reference**
 Read brand.ref → check brand exists in `.design/branding/{name}/`
-Check brand system is complete (system phase = complete)
-WARN if brand referenced but system not complete
+Check the brand's Patterns phase is `complete` in its STATE.md (phase 4 — quick-flow and older brands label it "System")
+WARN if brand referenced but that phase is not complete
 
-**Check P3: Brand Drift**
-Read `identity_hash` from brand.ref
-If brand identity/IDENTITY.md exists, compute current hash (first 8 chars of md5)
-If hashes differ → WARN: "Brand identity has changed since project consumed it. Consider re-running `/gsp-project-brief`."
-If identity_hash is "pending" → INFO: "Brand identity wasn't complete when project was created."
-
-**Check P4: Phase Ordering**
+**Check P3: Phase Ordering**
 
 **What it catches:** Phases completed out of order, skipped prerequisites.
 
@@ -75,7 +71,7 @@ brief < research < design < critique < build < review
 
 All phases in order (or validly skipped) → PASS
 
-**Check P5: Stale Outputs**
+**Check P4: Stale Outputs**
 
 **What it catches:** Output content that doesn't match current config expectations.
 
@@ -99,7 +95,7 @@ Only check phases that are `complete`. All paths relative to the project instanc
 
 No stale outputs detected → PASS
 
-**Check P6: Config Drift**
+**Check P5: Config Drift**
 
 **What it catches:** Config says one thing, outputs reflect another.
 
@@ -117,9 +113,11 @@ No stale outputs detected → PASS
 
 No drift detected → PASS
 
-**Check P7: Missing Chunks**
+**Check P6: Missing Chunks**
 
 **What it catches:** Chunk directories missing, INDEX.md references broken.
+
+Skip this per-phase check when config.json `preferences.project_size` is `chat`, except for build: chat mode writes no planning chunks and no `{phase}/INDEX.md`, and re-running the phase would not create one.
 
 For each completed project phase (brief, research, design, critique, build, review):
 - Check for `{phase}/INDEX.md` — if missing → WARN: "Phase {phase} is complete but has no INDEX.md. Re-run `/gsp-{command}` to generate chunks."
@@ -136,7 +134,7 @@ All chunks present and references valid → PASS
 
 Legacy path detection: if `screens/` exists instead of `design/` → WARN
 
-**Check P8: Broken References**
+**Check P7: Broken References**
 
 **What it catches:** Cross-file references that point to non-existent content.
 
@@ -152,7 +150,7 @@ Screens referenced in critique but not in designs → WARN: "Critique references
 
 No broken references → PASS
 
-**Check P9: Review Status**
+**Check P8: Review Status**
 
 **What it catches:** Stuck review loops, unaddressed critical issues.
 
@@ -162,13 +160,14 @@ Read STATE.md review loop table:
 
 If critique phase status is `needs-revision`:
 - Check if any later phase (build, review) is `complete` → FAIL: "Build/Review completed while critique still needs revision."
+- If design is `complete` → INFO: "Design was revised. Re-run `/gsp-project-critique`."
 
 If critique/ contains chunks with "Critical" severity items:
 - If critique phase status is `complete` (not `needs-revision`) → INFO: "Critique has critical items but phase is marked complete. Verify issues were addressed."
 
 No review issues → PASS
 
-**Check P10: Upgrade Detection**
+**Check P9: Upgrade Detection**
 
 **What it catches:** Project created with older GSP version, missing features now available.
 
@@ -178,7 +177,7 @@ No review issues → PASS
 - If no `version` field → INFO: "Config has no version stamp. Project may predate versioned configs."
 
 **Chunk format check:**
-- If any phase is complete but has no INDEX.md and no chunk files → WARN: "Project may predate chunked exports. Consider re-running phases to get chunked output."
+- If any phase is complete but has no INDEX.md and no chunk files, and `preferences.project_size` is not `chat` (chat mode writes none) → WARN: "Project may predate chunked exports. Consider re-running phases to get chunked output."
 
 **palettes.json check:**
 - If brand's identity phase is complete, check for `identity/palettes.json`
@@ -188,32 +187,35 @@ No upgrade concerns → PASS
 
 ## Installation Health Checks
 
+These run against the installed tree, using `SKILLS_DIR` and `BUNDLE_DIR` from SKILL.md Step 3.
+
 **Check I1: Skills have `user-invocable: true`**
-Glob for all SKILL.md files in the skills directory (`{runtime-dir}/skills/*/SKILL.md` — e.g. `.claude/skills/` for Claude Code, `.opencode/skills/` for OpenCode, `.gemini/skills/` for Gemini). For each skill (except the entry point `get-shit-pretty`), check frontmatter for `user-invocable: true`.
+Claude Code only — the installer removes the field for OpenCode, Gemini and Codex, so on those runtimes report PASS (n/a) without reading anything.
+Glob `{SKILLS_DIR}/gsp-*/SKILL.md`. For each skill except `gsp-phase-transition` (internal, `user-invocable: false` on purpose), check frontmatter for `user-invocable: true`.
 - All present → PASS
 - Missing → WARN: "Skills missing `user-invocable: true`: {list}. They won't appear in the slash-command menu. Re-run the installer or add the field manually."
 
 **Check I2: Skill directories are complete (not just SKILL.md)**
-For each gsp-* skill directory, check if `SKILL.md` references sibling files via `${CLAUDE_SKILL_DIR}/` paths (e.g. `styles/INDEX.yml`). If it does, verify those files/dirs exist in the installed skill directory.
-- All referenced siblings present → PASS
-- Missing siblings → FAIL: "Skill {name} references {path} but it's missing. Re-run the installer: `pnpm dlx get-shit-pretty` (or `bunx get-shit-pretty`)"
+For each `{SKILLS_DIR}/gsp-*/SKILL.md`, collect the file paths it references under the installed tree: in Claude Code they start with the `CLAUDE_SKILL_DIR` variable (e.g. `styles/INDEX.yml` after it); on other runtimes the installer has already written them out as real paths into `{SKILLS_DIR}` (project-relative for a local install). Skip any path that contains a `{placeholder}` or a glob. Verify the rest exist.
+- All referenced files present → PASS
+- Missing → FAIL: "Skill {name} references {path} but it's missing. Re-run the installer: `pnpm dlx get-shit-pretty` (or `bunx get-shit-pretty`)"
 
-**Check I3: Bundle directories accessible**
-Check that the runtime bundle directories exist (`{runtime-dir}/templates/`, `{runtime-dir}/references/`). Skills reference these via `${CLAUDE_SKILL_DIR}/../../`.
-- All present → PASS
+**Check I3: Bundle directory accessible**
+Check that `{BUNDLE_DIR}/templates/` exists.
+- Present → PASS
 - Missing → FAIL: "Bundle directory {dir} missing. Re-run the installer: `pnpm dlx get-shit-pretty` (or `bunx get-shit-pretty`)"
 
 **Check I4: VERSION file present**
-Check `{runtime-dir}/VERSION` exists and contains a valid semver string.
+Check `{BUNDLE_DIR}/VERSION` exists and contains a valid semver string.
 - Present and valid → PASS (show version)
 - Missing → WARN: "VERSION file missing. Re-run the installer."
-- Mismatched with source → INFO: "Installed version {installed} differs from source {source}."
 
-**Check I5: No duplicate skills (stale global install)**
-Check if `~/.claude/skills/` contains `gsp-*` directories when running from a local install. These cause duplicates between global and local.
-- Run: `ls ~/.claude/skills/ | grep '^gsp-'`
-- No matches → PASS
-- Matches found → FAIL: "Found {N} stale GSP skills in ~/.claude/skills/. Fix: run `pnpm dlx get-shit-pretty --claude --local` (or `bunx get-shit-pretty --claude --local`) to reinstall (the installer cleans stale globals automatically), or uninstall the global copy: `pnpm dlx get-shit-pretty --claude --global --uninstall`"
+**Check I5: No duplicate skills (global + local install)**
+Claude Code only, and only when doctor is running from a project-local install (`SKILLS_DIR` is this project's `.claude/skills`). In every other case — another runtime, or a global install — report PASS (n/a) and do not list anything: a global install is supposed to have `gsp-*` skills in its global directory.
+The global directory is `$CLAUDE_CONFIG_DIR` if set, otherwise `~/.claude`. If it is the same directory as this project's `.claude` → PASS (n/a).
+- Run: `ls ~/.claude/skills/` (or the `$CLAUDE_CONFIG_DIR` path) and look for `gsp-*` entries
+- Directory missing or no `gsp-*` entries → PASS
+- Entries found → FAIL: "Found {N} GSP skills in {global dir}/skills/ as well as in this project — every skill shows up twice. Fix: uninstall the global copy with `pnpm dlx get-shit-pretty --claude --global --uninstall` (or `bunx get-shit-pretty --claude --global --uninstall`)"
 
 ## Stack Compliance Checks (shadcn targets)
 
@@ -227,13 +229,13 @@ Read `config.json` → `preferences.app_path`. Set `APP_PATH` (default `.` if em
 
 **Validate `app_path` before any shell use:** it must be a relative path matching `^[A-Za-z0-9._/-]+$` with no `..` segment, and not start with `-`. Otherwise stop and tell the user `app_path` is invalid. Single-quote it in every command. (In doctor: report the check as FAIL with that message and skip the S-checks.)
 
-Run `cd '{APP_PATH}' && npx shadcn@4.24.1 info --json` and extract `aliases.components`. Compare to `## Key Paths → Components` in STACK.md.
+Run `npx shadcn@4.24.1 info --json --cwd '{APP_PATH}'` and extract `aliases.components`. Compare to `## Key Paths → Components` in STACK.md.
 
 If mismatch → FAIL: "shadcn alias drift — STACK.md declares `{declared}` but live config has `{live}`. Imports will break. Fix by updating `components.json` or `STACK.md`."
 
 **Check S2: Tailwind version drift**
 
-Run `cd '{APP_PATH}' && node -e "console.log(require('tailwindcss/package.json').version)"`. Compare major version to `## Tech Stack → Styling` in STACK.md.
+Read `{APP_PATH}/node_modules/tailwindcss/package.json` → `version` (dependencies hoisted in a monorepo: the nearest `node_modules/tailwindcss/package.json` going up from `APP_PATH`). No shell needed. Compare major version to `## Tech Stack → Styling` in STACK.md.
 
 If major version differs → FAIL: "Tailwind version drift — STACK.md declares `{declared}` but `{live}` is installed. Run `/gsp-scaffold` to realign or update STACK.md."
 
@@ -245,7 +247,7 @@ If mismatch → WARN: "Icon library drift — STACK.md declares `{declared}` but
 
 **Check S4: Token presence in globals.css**
 
-Find the global CSS file (from `cd '{APP_PATH}' && npx shadcn@4.24.1 info --json` → `tailwindCssFile`, or glob for `globals.css` inside `APP_PATH`). Check it contains `--background`, `--foreground`, `--primary` CSS custom properties.
+Find the global CSS file (from the S1 `npx shadcn@4.24.1 info --json` output → `tailwindCssFile`, or glob for `globals.css` inside `APP_PATH`). Check it contains `--background`, `--foreground`, `--primary` CSS custom properties.
 
 If missing → WARN: "CSS custom properties not found in `{file}`. Token integration may be incomplete. Run `/gsp-project-build` foundations phase to regenerate."
 
@@ -254,8 +256,3 @@ If missing → WARN: "CSS custom properties not found in `{file}`. Token integra
 If Tailwind v4 detected, check `globals.css` for `@import "tailwindcss"`. If present without `source(...)` modifier, and the repo contains non-source directories with Tailwind class names (like `.design/`) → WARN: "Tailwind v4 source not scoped. Add `source(\"../\")` to avoid scanning `.design/` spec files."
 
 All S checks pass → single PASS line: "S1-S5. Stack compliance .......... PASS"
-
-## Cross-Instance
-
-**Check X1: Multiple projects, same brand**
-If multiple projects reference the same brand, and brand has changed since any project consumed it → WARN with list of affected projects.

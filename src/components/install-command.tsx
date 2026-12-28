@@ -20,7 +20,7 @@ export function InstallCommand({ className, command }: { className?: string; com
     } catch {
       toast.error("Failed to copy");
     }
-  }, []);
+  }, [cmd]);
 
   return (
     <div

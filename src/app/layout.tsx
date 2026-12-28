@@ -47,7 +47,7 @@ export default function RootLayout({
     >
       <body className="min-h-dvh flex flex-col">
         <SiteHeader />
-        <main className="flex-1">{children}</main>
+        <main id="main" className="flex-1">{children}</main>
         <SiteFooter />
       </body>
     </html>

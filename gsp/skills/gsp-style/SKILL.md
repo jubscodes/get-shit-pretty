@@ -22,7 +22,7 @@ This is a standalone composable skill. It works two ways:
 Apply a named style preset to produce production-ready design tokens and foundation chunks.
 
 **Input:** Style name(s), optional flags (`--list`, `--preview`)
-**Output:** `{preset-name}.yml` + `STYLE.md` + `INDEX.md` in the target system directory
+**Output:** `{brand-name}.yml` + `{brand-name}.theme.json` + `STYLE.md` + `INDEX.md` in the brand's `patterns/` directory (`{brand-name}` = the brand directory's name, `_style-{preset-name}` for a style-only brand)
 **Agent:** None — token expansion from YAML presets is handled inline
 </objective>
 
@@ -53,6 +53,7 @@ Read the user's input to determine the mode:
 | `/gsp-style --preview cyberpunk` | Show tokens without writing files |
 | `/gsp-style cyberpunk` | Apply single style |
 | `/gsp-style cyberpunk + neubrutalism` | Mix styles (check compatibility) |
+| `/gsp-style cyberpunk --brand acme` | Apply to the named brand directory (`/gsp-start` passes `--brand _style-{preset}`) |
 | `/gsp-style` (no args) | Interactive — browse and pick |
 
 ## Step 1: List mode (`--list`)
@@ -98,23 +99,35 @@ If multiple styles are specified (e.g., `cyberpunk + bento-grid`):
 
 ## Step 4: Resolve output path
 
-Determine where to write the system output:
+Determine where to write the system output. `{brand-name}` is the name of the brand directory under `.design/branding/`. The `.yml` and `.theme.json` are named after it in every mode, because `/gsp-project-build` and `/gsp-brand-apply` look for `{BRAND_PATH}/patterns/{brand-name}.yml` and `{brand-name}.theme.json`.
+
+Pick the target brand in this order. Never pick an existing brand on your own: the preset replaces that brand's tokens, `theme.json` and `STYLE.md`.
+
+1. `--brand {name}` was passed → that brand ("Within a brand" below). Create `.design/branding/{name}/patterns/` if it is missing.
+2. Invoked from a project context → "Within a project" below.
+3. `.design/branding/` has no brand other than `_style-{preset-name}` → "Standalone" below.
+4. Other brands exist → `AskUserQuestion`: "Which brand should get the {preset-name} style?" with one option per existing brand (say that its current tokens will be replaced) plus **New style-only brand (`_style-{preset-name}`)**, listed first.
 
 ### Within a brand
-If a brand context exists (`.design/branding/{brand}/`):
+For the brand chosen in rule 1 or 4 (`.design/branding/{brand}/`):
+- `{brand-name}` = that directory's name (a Quick-flow brand created by `/gsp-start` is `_style-{preset-name}`)
 - Write to `{BRAND_PATH}/patterns/`
 - This replaces the patterns phase of the branding diamond
 
 ### Within a project (quick mode)
 If invoked from a project context (`.design/projects/{project}/`):
 - Check if a `brand.ref` exists pointing to a brand with a completed system
-- If no brand system exists, write to `.design/branding/_style-{preset-name}/patterns/`
+- If no brand system exists, `{brand-name}` = `_style-{preset-name}`: write to `.design/branding/_style-{preset-name}/patterns/`
 - Create a minimal brand directory with just the system output
 - Update the project's `brand.ref` to point to this auto-generated brand
 
-### Standalone (no .design/ context)
-- Write to `.design/branding/_style-{preset-name}/patterns/`
+### Standalone (no other brand)
+- `{brand-name}` = `_style-{preset-name}`: write to `.design/branding/_style-{preset-name}/patterns/`
 - Create minimal brand directory structure
+
+Set `BRAND_PATH=.design/branding/{brand-name}` and `OUTPUT_PATH={BRAND_PATH}/patterns`.
+
+**Validate the preset name and `{brand-name}` before any shell use:** each must match `^[a-z0-9_-]+$` and not start with `-`. Otherwise stop and tell the user the name is invalid. Single-quote every path built from them in shell commands.
 
 ## Step 5: Preview mode (`--preview`)
 
@@ -122,15 +135,19 @@ If `--preview`, display expanded tokens grouped by section (Color, Typography, S
 
 ## Step 6: Copy preset as brand style
 
-Copy the preset `.yml` to the output path as the brand's style source:
-- If within a brand: `{OUTPUT_PATH}/{preset-name}.yml`
-- If standalone: `{OUTPUT_PATH}/_style-{preset-name}.yml`
+Copy the preset `.yml` to `{BRAND_PATH}/patterns/{brand-name}.yml` as the brand's style source. The file is named after the brand directory, not the preset (a style-only brand gets `_style-{preset-name}.yml`).
 
 If a `.yml` already exists at the output path, use `AskUserQuestion`: "A style preset already exists — overwrite?" with options **Overwrite** and **Cancel**. If cancelled, skip and proceed.
 
-The `.yml` IS the token source of truth — no separate `tokens.json` needed. Token names in `.yml` map 1:1 to shadcn/ui CSS variable names. Run `node '${CLAUDE_SKILL_DIR}/../gsp-brand-guidelines/bin/theme-css.js' '{preset-name}.yml'` to generate a ready-to-paste `:root`/`.dark` CSS block. Run it exactly in this form (one line, quoted script path) — `allowed-tools` only permits this command.
+The `.yml` IS the token source of truth — no separate `tokens.json` needed. Token names in `.yml` map 1:1 to shadcn/ui CSS variable names.
 
-**Validate the preset name before any shell use:** it must match `^[a-z0-9_-]+$` and not start with `-`. Otherwise stop and tell the user the preset name is invalid. Single-quote every path built from it in shell commands.
+Then generate `{brand-name}.theme.json` (registry:theme) from it. This is the artifact `/gsp-brand-apply` installs into the codebase and `/gsp-project-build` checks the app against:
+
+```bash
+node '${CLAUDE_SKILL_DIR}/../gsp-brand-guidelines/bin/theme-css.js' '{BRAND_PATH}/patterns/{brand-name}.yml' --registry --output '{BRAND_PATH}/patterns/{brand-name}.theme.json'
+```
+
+Run it exactly in this form (one line, quoted script path) — `allowed-tools` only permits this command. If the command fails, surface the error and stop — without this file the brand cannot be applied.
 
 ## Step 7: Write STYLE.md
 
@@ -160,7 +177,7 @@ Write to `{OUTPUT_PATH}/STYLE.md`.
 
 ## Step 8: Write INDEX.md
 
-Write `{OUTPUT_PATH}/INDEX.md` — header with phase/style/date, applied style name + description, file table ({preset-name}.yml, STYLE.md).
+Write `{OUTPUT_PATH}/INDEX.md` — header with phase/style/date, applied style name + description, file table ({brand-name}.yml, {brand-name}.theme.json, STYLE.md).
 
 Foundation chunks (color-system.md, typography.md, etc.) are NOT written in the quick path — the `.yml` has the token values, STYLE.md has the composition rules. Foundation chunks are only produced by the full branding diamond where the brand-engineer adds deeper analysis (WCAG ratios, font loading, semantic rationale).
 
@@ -176,5 +193,5 @@ If a project config.json exists:
 
 ## Step 10: Completion output
 
-Show: header (`/gsp-style — {name} applied`), file tree ({name}.yml + STYLE.md + INDEX.md). Then `AskUserQuestion`: Start a project → `/gsp-project-brief`, Build components → `/gsp-brand-guidelines`, Preview tokens, Try a different style → restart Step 2.
+Show: header (`/gsp-style — {name} applied`), file tree ({brand-name}.yml + {brand-name}.theme.json + STYLE.md + INDEX.md). Then `AskUserQuestion`: Start a project → `/gsp-start` (pick "Design project" there; it creates the project folder), Build components → `/gsp-brand-guidelines`, Preview tokens, Try a different style → restart Step 2.
 </process>

@@ -10,6 +10,7 @@ allowed-tools:
   - Grep
   - Skill
   - AskUserQuestion
+  - Bash(node '${CLAUDE_SKILL_DIR}/../gsp-brand-guidelines/bin/theme-css.js' *)
 ---
 <context>
 Phase 5 of the GSP project diamond. Uses a 7-phase pipeline with verification checkpoints to implement designs directly in the codebase as production-ready frontend components.
@@ -75,12 +76,13 @@ If `.design/projects/` does not exist: output "No GSP project found. Run `/gsp-s
 
 Resolve project from `.design/projects/` (one → use it, multiple → ask). Set `PROJECT_PATH`.
 
-Read `{PROJECT_PATH}/brand.ref` → set `BRAND_PATH`.
+Read `{PROJECT_PATH}/brand.ref` → set `BRAND_PATH`. Set `{brand-name}` = the last path segment of `BRAND_PATH` (the brand directory name, e.g. `_style-cyberpunk` for a style-only brand).
 
 ## Step 0.5: Validate prerequisites
 
-Read `{PROJECT_PATH}/STATE.md`. Check that Design (Phase 3) is `complete` or `needs-revision` (revision means critique ran and is feeding back).
-If design is `pending` or missing: "No designs found. Run `/gsp-project-design` first — building without designs leads to poor results." Then stop.
+Read `{PROJECT_PATH}/STATE.md`. Design (Phase 3) must be `complete`.
+If design is `needs-revision`: "The design failed critique. Run `/gsp-project-design` to revise it, then `/gsp-project-critique`, before building." Then stop.
+If design is anything else or missing: "No designs found. Run `/gsp-project-design` first — building without designs leads to poor results." Then stop.
 
 Exception: if `design_scope` is `tokens` in config.json, skip this check (tokens-only projects don't need design).
 
@@ -95,6 +97,22 @@ Set `APP_PATH` = value of `app_path`. If empty, default to `.` (repo root).
 ### Branch check
 
 Read `config.json` `git.branch`. If set, check current branch with `git branch --show-current`. If different, warn: "⚠️ Expected branch `{git.branch}`, currently on `{current}`. Switch branches or continue?"
+
+## Step 1.5: Load agent methodology
+
+Read `${CLAUDE_SKILL_DIR}/methodology/gsp-project-builder.md`. Include the full content as **Agent methodology** in all agent prompts below (Steps 3, 4.5, 5, 7, 8). If the text contains the unresolved skill-directory placeholder (a dollar sign followed by `{CLAUDE_SKILL_DIR}`), replace every occurrence with `${CLAUDE_SKILL_DIR}` before inlining — the agent cannot resolve the placeholder itself.
+
+## Step 1.6: Load build references
+
+Read these reference files:
+- `${CLAUDE_SKILL_DIR}/visual-effects.md`
+- `${CLAUDE_SKILL_DIR}/../gsp-project-design/block-patterns.md`
+- `${CLAUDE_SKILL_DIR}/shadcn-composition.md`
+- `${CLAUDE_SKILL_DIR}/agent-rules.md` — common spawn guardrails (universal + per-mode)
+
+Hold their content for inlining into agent prompts in Steps 3, 4.5, 5, 7, and 8.
+
+## Step 1.7: Choose flow
 
 ### Figma scope check
 
@@ -130,20 +148,6 @@ After scaffold completes, verify `{PROJECT_PATH}/build/SCAFFOLD-LOG.md` exists. 
 
 **Gate:** If scaffold reports build failure, stop and surface the error. Do not proceed to foundations with a broken build.
 
-## Step 2.5: Load agent methodology
-
-Read `${CLAUDE_SKILL_DIR}/methodology/gsp-project-builder.md`. Include the full content as **Agent methodology** in all agent prompts below (Steps 3, 4.5, 5, 7, 8).
-
-## Step 2.6: Load build references
-
-Read these reference files:
-- `${CLAUDE_SKILL_DIR}/visual-effects.md`
-- `${CLAUDE_SKILL_DIR}/../gsp-project-design/block-patterns.md`
-- `${CLAUDE_SKILL_DIR}/shadcn-composition.md`
-- `${CLAUDE_SKILL_DIR}/agent-rules.md` — common spawn guardrails (universal + per-mode)
-
-Hold their content for inlining into agent prompts in Steps 3, 4.5, 5, 7, and 8.
-
 ## Step 2.7: Theme apply gate
 
 Verify brand tokens are installed in the codebase before spawning foundations. Foundations no longer pastes tokens — `/gsp-brand-apply` is the install primitive.
@@ -154,7 +158,7 @@ Verify brand tokens are installed in the codebase before spawning foundations. F
    - Contains `oklch(`
    - Has both `:root {` and `.dark {` blocks
    - Declares `--background`, `--foreground`, `--primary`, `--radius`
-   - **If** `{BRAND_PATH}/patterns/{brand-name}.theme.json` exists: contains the brand's signature `cssVars.light.background` value from that file (this distinguishes the applied brand from shadcn's nova defaults). If `{brand-name}.theme.json` does NOT exist (older brand from before Task 4 landed), skip the brand-signature check and rely on the structural checks only — log `⚠ Brand theme.json not found — skipping brand-signature check.`
+   - **If** `{BRAND_PATH}/patterns/{brand-name}.theme.json` exists: contains the brand's signature `cssVars.light.background` value from that file (this distinguishes the applied brand from shadcn's nova defaults). If `{brand-name}.theme.json` does NOT exist (older brand from before Task 4 landed), skip the brand-signature check and rely on the structural checks only — log `⚠ Brand theme.json not found — skipping brand-signature check.` For a `_style-*` brand add: `Run /gsp-style {preset} to generate it` (preset = brand-name without `_style-`).
 
 If any required check fails, brand tokens are not applied (or the wrong brand is applied). Use `AskUserQuestion`:
 - Question: "Brand tokens for **{brand-name}** not detected in `{APP_PATH}/{cssPath}`. Run `/gsp-brand-apply {brand-name}` now?"
@@ -185,9 +189,9 @@ Spawn `gsp-project-builder` agent with **execution_mode: foundations**.
 | `{PROJECT_PATH}/config.json` | Tech stack, target, `app_path` |
 | `APP_PATH = {APP_PATH}` | Working directory — all file writes and build commands run here |
 | Build output template (from execution_context) | Build log structure |
-| Token mapping ref (loaded in Step 2.6) | shadcn component composition rules, semantic token usage, `cn()`, `cva`, RSC patterns |
-| Visual effects, block patterns refs (loaded in Step 2.6) | Design patterns + CSS recipes |
-| Agent methodology (loaded in Step 2.5) | Builder role, process, quality standards |
+| Token mapping ref (loaded in Step 1.6) | shadcn component composition rules, semantic token usage, `cn()`, `cva`, RSC patterns |
+| Visual effects, block patterns refs (loaded in Step 1.6) | Design patterns + CSS recipes |
+| Agent methodology (loaded in Step 1.5) | Builder role, process, quality standards |
 
 ### Agent instructions:
 
@@ -201,7 +205,7 @@ Spawn `gsp-project-builder` agent with **execution_mode: foundations**.
 > 4. Apply STYLE.md bold bets + effects as CSS utilities / Tailwind extensions; validate against never/always constraints
 > 5. For shadcn targets: semantic tokens (`bg-primary`), never raw values (`bg-blue-500`); `gap-*` not `space-y-*`; `size-*` when w/h equal
 >
-> See `agent-rules.md` (loaded in Step 2.6) for universal + per-mode guardrails (write to codebase, leave unstaged, log to `build/logs/foundations.md`, no BUILD-LOG.md direct write).
+> See `agent-rules.md` (loaded in Step 1.6) for universal + per-mode guardrails (write to codebase, leave unstaged, log to `build/logs/foundations.md`, no BUILD-LOG.md direct write).
 
 ### Checkpoint: Compile check
 
@@ -258,6 +262,14 @@ Use `AskUserQuestion`: "Foundations look good? Continue building components, or 
 
 Read `${CLAUDE_SKILL_DIR}/brand-feedback.md` for the full procedure. Key constraint: the `gsp-brand-engineer` re-sync runs synchronously before Step 4.5 begins.
 
+**Theme regeneration command** — run after every brand `.yml` update made from this skill (the feedback loop here and Step 8 revision mode). Without it the next `/gsp-brand-apply` reinstalls the old values. It lives here, not in the files those steps read, because the skill-directory path only resolves in this file:
+
+```bash
+node '${CLAUDE_SKILL_DIR}/../gsp-brand-guidelines/bin/theme-css.js' '{BRAND_PATH}/patterns/{brand-name}.yml' --registry --output '{BRAND_PATH}/patterns/{brand-name}.theme.json'
+```
+
+Run it exactly in this form (one line, quoted script path). If it fails, surface the error and tell the user `{brand-name}.theme.json` is stale.
+
 ## Step 4.5: Phase 4 — COMPONENTS
 
 ### Build component manifest + classify + partition
@@ -266,7 +278,7 @@ Read `${CLAUDE_SKILL_DIR}/component-classification.md` for the manifest schema, 
 
 ### Resume check
 
-Check for existing `build/status/component-*.json` files. For each partition with a `"status": "complete"` file, skip that agent — log: "Skipping {name} — already complete."
+Check for existing `build/status/component-*.json` files. For each partition with a `"status": "complete"` file, skip that agent — log: "Skipping {name} — already complete." Any other status (e.g. `stale`) means build it.
 
 ### Progress log
 
@@ -296,8 +308,8 @@ Context per component agent:
 | Design chunk excerpts (only sections referencing these components) | Usage context — how screens use them |
 | `{PROJECT_PATH}/brief/target-adaptations.md` | Component adaptations for target |
 | `{PROJECT_PATH}/config.json` | Tech stack, implementation target |
-| Visual effects, block patterns refs (loaded in Step 2.6) | Design patterns + CSS recipes |
-| Agent methodology (loaded in Step 2.5) | Builder role, process, quality standards |
+| Visual effects, block patterns refs (loaded in Step 1.6) | Design patterns + CSS recipes |
+| Agent methodology (loaded in Step 1.5) | Builder role, process, quality standards |
 
 Agent instructions template:
 
@@ -307,7 +319,7 @@ Agent instructions template:
 >
 > Install, customize, or create the assigned components per their classification (library-default → install as-is; library-customize → install + STYLE.md overrides; custom → create from scratch).
 >
-> See `agent-rules.md` (loaded in Step 2.6) for guardrails (read foundations from codebase, do not modify foundation files, log to `build/logs/component-{partition-name}.md`, write `build/status/component-{partition-name}.json` for resume support).
+> See `agent-rules.md` (loaded in Step 1.6) for guardrails (read foundations from codebase, do not modify foundation files, log to `build/logs/component-{partition-name}.md`, write `build/status/component-{partition-name}.json` for resume support).
 
 ### Checkpoint: Compile check
 
@@ -338,14 +350,14 @@ Build all screens in parallel. Components exist in the codebase from Phase 4.
 | `{PROJECT_PATH}/research/reference-specs.md` (if exists) | Technical specs — include only sections relevant to this screen |
 | `{PROJECT_PATH}/critique/prioritized-fixes.md` (if exists) | Critique fixes — include only fixes tagged to this screen |
 | Build output template (from execution_context) | Build log structure |
-| Visual effects, block patterns refs (loaded in Step 2.6) | Design patterns + CSS recipes |
-| Agent methodology (loaded in Step 2.5) | Builder role, process, quality standards |
+| Visual effects, block patterns refs (loaded in Step 1.6) | Design patterns + CSS recipes |
+| Agent methodology (loaded in Step 1.5) | Builder role, process, quality standards |
 
 **Does NOT receive:** other screen chunks, brand `.yml` (already in codebase), full brand system, research monoliths, component source code (agent reads from codebase).
 
 ### Resume check
 
-Check for existing `build/status/screen-*.json` files. For each screen with a `"status": "complete"` file, skip that agent — log: "Skipping screen-{NN}-{name} — already complete."
+Check for existing `build/status/screen-*.json` files. For each screen with a `"status": "complete"` file, skip that agent — log: "Skipping screen-{NN}-{name} — already complete." Any other status (e.g. `stale`) means build it.
 
 ### Progress log
 
@@ -376,7 +388,7 @@ Agent instructions per screen:
 > 3. Wire imports to existing foundation + component files
 > 4. The brand's visual effects exist as utilities/classes from foundations — use them, don't redefine
 >
-> See `agent-rules.md` (loaded in Step 2.6) for guardrails (no modifying foundations or shared components, log to `build/logs/screen-{NN}-{name}.md`, write `build/status/screen-{NN}-{name}.json` for resume support).
+> See `agent-rules.md` (loaded in Step 1.6) for guardrails (no modifying foundations or shared components, log to `build/logs/screen-{NN}-{name}.md`, write `build/status/screen-{NN}-{name}.json` for resume support).
 
 ### Checkpoint: Compile check
 
@@ -419,7 +431,7 @@ Write `{PROJECT_PATH}/build/INDEX.md`:
 
 ### Write manifest
 
-Write `{PROJECT_PATH}/codebase/MANIFEST.md` from `templates/manifest.md`:
+Write `{PROJECT_PATH}/codebase/MANIFEST.md` from `${CLAUDE_SKILL_DIR}/../../templates/manifest.md`:
 1. **Components table** — one row per component produced. Action = `added` or `modified` based on `.design/system/COMPONENTS.md`. File paths reference actual codebase locations.
 2. **Patterns table** — patterns established (infer from BUILD-LOG.md).
 3. **Files Touched** — flat list of all codebase file paths from BUILD-LOG.md.
@@ -435,9 +447,13 @@ Update `{PROJECT_PATH}/STATE.md`:
 - Record completion date
 - Update `## Screen Build Status` table — set Build Status per screen (complete/partial/pending)
 
+If Build was set to `complete`: Glob `{PROJECT_PATH}/build/status/*.json` and overwrite each file with `{"status": "stale"}` using Write. Status files only resume an interrupted build; left as `complete` they make the next build skip screens that were redesigned since. Leave them untouched on a partial build.
+
+If `{PROJECT_PATH}/review/accessibility-audit.md` exists, it audited the code before this build. Overwrite it using Write with the single line `stale: the code changed after this audit — re-run `/gsp-accessibility --code``, so review and `/gsp-accessibility` audit the new code instead of reusing it.
+
 ### Polish pass
 
-Auto-invoke `/gsp-polish --pipeline` via the Skill tool. Polish scans the `git diff` produced by the build (changed `.tsx`/`.jsx`/`.ts`/`.js` files), applies safe-auto craft fixes wrapped in a file-backup safety net, and writes proposed fixes for review-required findings to `{PROJECT_PATH}/polish/`.
+Auto-invoke `/gsp-polish --pipeline` via the Skill tool. Polish scans the files the build changed or created (tracked changes plus new untracked `.tsx`/`.jsx`/`.ts`/`.js` files), applies safe-auto craft fixes wrapped in a file-backup safety net, and writes proposed fixes for review-required findings to `{PROJECT_PATH}/polish/`.
 
 Polish is **opt-out**, not opt-in. If `preferences.skip_polish` is `true` in `config.json`, or the user passed `--skip-polish` to `/gsp-project-build`, skip this step and add a one-line note to BUILD-LOG.md.
 

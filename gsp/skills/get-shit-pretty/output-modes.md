@@ -12,8 +12,8 @@ Single source of truth for **project-pipeline** output adaptation. Pipeline skil
 
 | Mode | Persistence | When to use |
 |---|---|---|
-| `chat` | Phase brief returned in conversation. Only `STATE.md` updated. No phase chunks land on disk. | One-off questions, exploration, brainstorming a feature shape. User has not committed to building. |
-| `compact` *(default)* | One file per phase (`{phase}/PHASE.md`) with H2 sections matching the chunk vocabulary. | Focused refactors, single-component features, small new screens. The 80% case. |
+| `chat` | Phase result returned in conversation. Only `STATE.md` updated; no planning chunks land on disk (build still writes code and `build/BUILD-LOG.md`). | One-off questions, exploration, brainstorming a feature shape. User has not committed to building. |
+| `compact` *(default)* | The same chunk file names as `full`, but only the ones a later phase reads, each shorter, with the other chunks folded in as H2 sections. | Focused refactors, single-component features, small new screens. The 80% case. |
 | `full` | Today's chunk-per-axis structure (5–13 files per phase). | New multi-screen app, brand-defining work, large pivots, anything where pivot-resilience matters. |
 
 **Default for new projects:** `compact`. Declared at `/gsp-start` and stored in `config.json` `preferences.project_size`.
@@ -24,55 +24,78 @@ Single source of truth for **project-pipeline** output adaptation. Pipeline skil
 
 The chunk *vocabulary* is preserved across all modes — only the **file partitioning** changes. A designer reading any mode sees the same H2 headers (Personas, IA, Component Spec, Microcopy, Accessibility, Visual Design, UX Flows, Responsive, Micro-interactions).
 
+**File names are a contract.** Later phases open prior-phase output by fixed name (the "Read by" lists below). No mode may rename a file or invent a new one: a mode only decides which of the standard chunks are written and how long they are. Every mode that writes files also writes `{phase}/INDEX.md`, listing only the files that exist — readers find the phase through it.
+
 ### Brief
 
 | Mode | Files | Sections |
 |---|---|---|
 | `chat` | none (brief lives in conversation) | scope, target adaptations, install manifest, gap analysis, file references |
-| `compact` | `brief/PHASE.md` (≤300 lines) | same H2 sections |
+| `compact` | `scope.md`, `target-adaptations.md`, `install-manifest.md` (shadcn/rn-reusables only) + `INDEX.md` (≤300 lines total) | `scope.md` also carries gap analysis and file references as H2 sections (existing targets only) |
 | `full` | 5 files: `scope.md`, `target-adaptations.md`, `install-manifest.md`, `gap-analysis.md`, `file-references.md` + `INDEX.md` | one file per concern |
+
+**Read by:** research, design, critique, review → `brief/INDEX.md`, `scope.md`, `target-adaptations.md`. Build → `brief/target-adaptations.md`. `/gsp-scaffold` → `brief/install-manifest.md`.
 
 ### Research
 
 | Mode | Files | Sections |
 |---|---|---|
 | `chat` | none | recommendations only, returned to chat |
-| `compact` | `research/PHASE.md` (≤400 lines) | UX patterns, competitor UX, technical research, accessibility patterns, content strategy, reference specs, recommendations |
-| `full` | 7 files + INDEX | one per concern |
+| `compact` | `ux-patterns.md`, `reference-specs.md`, `recommendations.md` + `INDEX.md` (≤400 lines total) | `ux-patterns.md` also carries competitor UX, accessibility patterns and content strategy; `reference-specs.md` also carries technical research |
+| `full` | 7 files: `ux-patterns.md`, `competitor-ux.md`, `technical-research.md`, `accessibility-patterns.md`, `content-strategy.md`, `reference-specs.md`, `recommendations.md` + `INDEX.md` | one per concern |
+
+**Read by:** design → `research/INDEX.md`, `ux-patterns.md`, `recommendations.md`, `reference-specs.md`. Critique → `recommendations.md`. Build, review → `reference-specs.md`.
 
 ### Design
 
 | Mode | Files | Sections |
 |---|---|---|
 | `chat` | none | high-level shape returned to chat |
-| `compact` | `design/PHASE.md` per screen + `design/SHARED.md` | per-screen H2s for component-spec, visual-design, ux-flows, microcopy, accessibility; shared = personas, IA, nav, micro-interactions, responsive, component-plan |
-| `full` | `screen-NN-name.md` × N + `shared/` folder (6 files) + INDEX | today's structure |
+| `compact` | `screen-{NN}-{name}.md` per screen (≤120 lines each) + `shared/information-architecture.md` + `INDEX.md` | screen chunks as in `full`, shorter; the one shared file carries personas, IA, navigation, micro-interactions, responsive and component plan as H2 sections |
+| `full` | `screen-{NN}-{name}.md` × N + `shared/` folder (6 files) + `INDEX.md` | today's structure |
+
+**Read by:** build → every `design/screen-{NN}-{name}.md` (it stops when there is none). Critique, review, `/gsp-accessibility --design` → `design/INDEX.md`, then the chunks it lists.
 
 ### Critique
 
 | Mode | Files | Sections |
 |---|---|---|
-| `chat` | none | top-3 blockers + verdict to chat |
-| `compact` | `critique/PHASE.md` (≤300 lines) | critique + heuristics score, prioritized fixes, strengths, alternative directions, accessibility audit, accessibility fixes |
-| `full` | 6 files + INDEX | today's structure |
+| `chat` | none on an approved verdict; on a revision verdict, `prioritized-fixes.md` (plus `accessibility-fixes.md` when there are accessibility fixes) | top-3 blockers + scores + verdict to chat |
+| `compact` | `critique.md`, `prioritized-fixes.md`, `accessibility-audit.md`, `accessibility-fixes.md` + `INDEX.md` (≤400 lines total) | `critique.md` (scores stay) also carries strengths and alternative directions |
+| `full` | 6 files: `critique.md`, `prioritized-fixes.md`, `alternative-directions.md`, `strengths.md`, `accessibility-audit.md`, `accessibility-fixes.md` + `INDEX.md` | today's structure |
+
+**Read by:** the critique skill → `critique.md` (scores), `prioritized-fixes.md`, `accessibility-audit.md` (present = auditor already ran). Design revision → `prioritized-fixes.md`, `accessibility-fixes.md`. Build → `prioritized-fixes.md`. Review → `critique/INDEX.md`, both fixes files.
 
 ### Build
 
-Build phase persists code, not planning. Mode affects only the **build log** verbosity:
+Build phase persists code, not planning. The log file names are the same in every mode — each build agent writes `build/logs/{phase}-{name}.md` (and its `build/status/*.json`), the build skill merges them into `build/BUILD-LOG.md` and writes `build/INDEX.md`. Mode affects only the **verbosity** of each log entry:
 
 | Mode | Build logs |
 |---|---|
-| `chat` | summary log only |
-| `compact` | one `build/BUILD-LOG.md` consolidated across foundations/components/screens |
-| `full` | per-execution log (today: foundations.md, component-*.md, screen-*.md) |
+| `chat` | files created/modified only, one line each |
+| `compact` | files created/modified + component map, as tables; no narrative |
+| `full` | full per-execution log (today's behavior) |
+
+**Read by:** review, `/gsp-accessibility --code` → `build/BUILD-LOG.md`. The build skill → `build/logs/*.md`, `build/status/*.json`, `build/SCAFFOLD-LOG.md`.
 
 ### Review
 
 | Mode | Files | Sections |
 |---|---|---|
-| `chat` | verdict + top issues to chat | n/a |
-| `compact` | `review/PHASE.md` | acceptance report + issues |
-| `full` | acceptance-report.md, issues.md, INDEX | today |
+| `chat` | none on Pass; on Conditional Pass or Fail, `issues.md` | verdict + top issues to chat |
+| `compact` | `acceptance-report.md`, `issues.md` (omit when there are no issues) + `INDEX.md` (≤250 lines total) | same sections as `full`, shorter |
+| `full` | `acceptance-report.md`, `issues.md` + `INDEX.md` | today |
+
+**Read by:** the review skill → `acceptance-report.md` (verdict). Build revision → `review/issues.md`.
+
+### What `chat` mode means downstream
+
+A phase run in `chat` mode leaves nothing for the next phase to load, so:
+
+- The skill that spawned the agent takes the verdict and scores from the agent's reply, not from a file.
+- Brief and research are optional inputs: later phases run without them.
+- Design is not: critique, build and review need `design/INDEX.md` and the screen chunks. To continue the pipeline past a chat-mode design, set `project_size` to `compact` and re-run design.
+- A revision verdict still writes the fix files named above, because the revision run reads them by name.
 
 ---
 
@@ -111,7 +134,7 @@ If the user pivots from a focused refactor into a larger scope mid-pipeline, the
 
 1. Edit `config.json` to upgrade `project_size`
 2. Re-run the phase that needs expansion — the agent will re-emit at the new mode
-3. Existing compact-mode `PHASE.md` files are preserved as the synthesis input
+3. Existing compact-mode chunks keep their names, so they are the synthesis input: the agent splits their extra H2 sections out into the `full` files
 
 A future `/gsp-resize` skill may automate step 2; not required for v1.
 
@@ -139,11 +162,11 @@ Prompt-level guidance alone is unreliable — agents have historically padded ch
 Therefore each project-pipeline agent runs a **self-check** before finishing:
 
 1. Reads `project_size` from `.design/projects/{slug}/config.json` (or fallback to `preferences.project_size` in the parent config)
-2. Counts files emitted in the relevant phase directory
-3. Compares against the mode's budget (see per-phase table above)
-4. If over budget: consolidates before completing
+2. Lists the files emitted in the relevant phase directory
+3. Compares them against the mode's row in the per-phase table above: same names, no extra files, within the line budget
+4. If over budget: folds the extra chunks into the files the mode names (never into a new file name) before completing
 
-In the GSP repo (from a clone), the `SubagentStop` hook in `gsp/hooks/hooks.json` (`scripts/check-artifact-size.sh`) also checks this. The installer does not install it, so for users the self-check is the only enforcement.
+In the GSP repo (from a clone), the `SubagentStop` hook in `gsp/hooks/hooks.json` (`scripts/check-artifact-size.sh`) also checks file counts, but still with the caps from before this table changed ([#261](https://github.com/jubscodes/get-shit-pretty/issues/261)): where it disagrees with the table, the table wins. The installer does not install it, so for users the self-check is the only enforcement.
 
 ---
 

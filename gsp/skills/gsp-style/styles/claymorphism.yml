@@ -1,7 +1,6 @@
 name: claymorphism
 description: Soft clay 3D — 4-layer shadow stacks, super-rounded, candy colors, squish interactions
 tags: [clay, 3d, soft, playful, tactile]
-trend_ref: trends/claymorphism.md
 
 tokens:
   color:

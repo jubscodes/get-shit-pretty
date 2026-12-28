@@ -103,6 +103,8 @@ Read these files and hold their content for inlining into the agent prompt:
 - `${CLAUDE_SKILL_DIR}/voice-tone.md` — voice-tone reference
 - `${CLAUDE_SKILL_DIR}/methodology/gsp-brand-strategist.md` — agent methodology
 
+If the methodology contains the unresolved skill-directory placeholder (a dollar sign followed by `{CLAUDE_SKILL_DIR}`), replace every occurrence with `${CLAUDE_SKILL_DIR}` before inlining — the agent cannot resolve the placeholder itself.
+
 With confirmed archetype, positioning, and voice direction, spawn the `gsp-brand-strategist` agent with:
 - BRIEF.md content
 - All discover chunks

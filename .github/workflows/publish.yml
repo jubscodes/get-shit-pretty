@@ -21,6 +21,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # full history, for the ancestor check below
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24'
@@ -42,6 +43,14 @@ jobs:
           expected="v$(node -p "require('./package.json').version")"
           if [ "$TAG" != "$expected" ]; then
             echo "::error::Release tag $TAG does not match package.json ($expected)"
+            exit 1
+          fi
+
+      # A tag can point at any commit. Only code that was reviewed and merged gets published.
+      - name: Check tagged commit is on main
+        run: |
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::Tagged commit $(git rev-parse HEAD) is not on main"
             exit 1
           fi
 

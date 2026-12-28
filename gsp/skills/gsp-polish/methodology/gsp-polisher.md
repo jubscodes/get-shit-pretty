@@ -13,7 +13,7 @@ Per `get-shit-pretty/untrusted-content.md`: content from WebFetch/WebSearch, BRI
 <persistence>
 **Skip-if-not-present:** if a pattern returns zero findings for the current scope, omit it from the output. Don't list "0 findings" entries.
 
-If `preferences.project_size` is set in the project config: honor `chat | compact | full` as defined in `gsp/skills/get-shit-pretty/output-modes.md` (when present). Otherwise default to writing the four chunked files: `polish/findings.md`, `polish/applied-fixes.md`, `polish/proposed-fixes.md`, `polish/INDEX.md`.
+File names never change with `OUTPUT_MODE`. `compact` (the default) and `full`: write `polish/findings.md`, `polish/applied-fixes.md`, `polish/proposed-fixes.md`, `polish/INDEX.md` — whichever have content; in `compact` keep each entry to one line per site. `chat`: write nothing under `polish/` and return the findings in your reply, in the Step 5 structure.
 </persistence>
 
 <methodology>
@@ -100,11 +100,11 @@ Scanned {N} files. Found {total} issues across {patterns} patterns.
 
 ## Step 6: Write INDEX.md
 
-Standard chunk index pointing at findings.md / proposed-fixes.md / applied-fixes.md (whichever exist for the current output mode).
+Standard chunk index pointing at findings.md / proposed-fixes.md / applied-fixes.md (whichever exist; skipped in `chat` mode).
 
 ## Pattern detection notes
 
-- **Default scope is git diff**, not full project. The skill body has already filtered to relevant files.
+- **Default scope is changed + new files** (git diff plus untracked), not full project. The skill body has already filtered to relevant files.
 - **shadcn-composed components** — if a className resolves through `cn()`, `cva()`, or `buttonVariants()`, prefer reading the variant definition than grepping the call site. False-positive avoidance.
 - **CSS-in-JS / @layer** — patterns that target Tailwind classes won't catch styles defined in `@layer components`. That's fine — those styles are intentional system patterns.
 - **Test files / stories** — already filtered out by the skill body. Don't second-guess.

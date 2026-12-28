@@ -69,6 +69,8 @@ When invoked with no mode flag, pick the right mode from project state:
 5. **Project exists with both audits present** → offer `--statement`
 6. **Project exists with neither phase complete** → tell user to complete a phase first; offer `--tokens` if a brand exists
 
+An existing audit may be stale: if its first line starts with `stale:` (design and build leave that stub when they re-run), or the design or the code was revised after it was written (Critique or Review is `needs-revision`, or the phase was re-run), treat it as missing and pick `--design` / `--code` again instead of offering `--statement`.
+
 Once the mode is resolved (explicit or auto-picked), continue to Step 3.
 
 ## Step 3: Route to mode
@@ -83,6 +85,8 @@ Load the matching sibling and follow its instructions:
 - `${CLAUDE_SKILL_DIR}/modes/statement.md`
 
 Each mode file is self-contained: it resolves its own context (project, brand, conformance level), describes its checks, and specifies its output. Agent-spawning modes (`--design`, `--code`) also reference `${CLAUDE_SKILL_DIR}/wcag-checklist.md` and `${CLAUDE_SKILL_DIR}/methodology/gsp-accessibility-auditor.md`.
+
+The mode files and the auditor methodology are read from disk, so they may still contain the unresolved skill-directory placeholder (a dollar sign followed by `{CLAUDE_SKILL_DIR}`). It means this skill's directory: replace every occurrence with `${CLAUDE_SKILL_DIR}` before you read a path from a mode file or inline the methodology into an agent prompt — the agent cannot resolve the placeholder itself.
 
 ## Step 4: Update STATE.md (chunk-writing modes only)
 

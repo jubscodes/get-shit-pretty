@@ -1,7 +1,6 @@
 name: botanical
 description: Nature-inspired organic — deep greens, floral accents, serif typography, paper grain texture
 tags: [nature, botanical, green, organic, serif]
-trend_ref: trends/botanical.md
 
 tokens:
   color:

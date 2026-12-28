@@ -15,7 +15,7 @@ Diagnostic tool for GSP design projects. Pure pattern matching — no agents, no
 <objective>
 Health check on `.design/` — all brands and projects. Terminal-only output.
 
-**Checks:** structure, phase ordering, stale outputs, config drift, missing chunks, broken references, review status, brand drift, upgrade detection
+**Checks:** structure, phase ordering, stale outputs, config drift, missing chunks, broken references, review status, upgrade detection, installation health
 </objective>
 
 <process>
@@ -48,22 +48,23 @@ For legacy: run legacy checks (same as v0.3.0 doctor). For new: run multi-instan
 For each instance, read:
 - `config.json` — configuration
 - `STATE.md` — phase progress
-- `BRIEF.md` — brief
+- `BRIEF.md` — brief (quick-flow brands have none)
 - `brand.ref` — brand reference (projects only)
 
 ## Step 3: Run checks per instance
 
 Load `${CLAUDE_SKILL_DIR}/checks.md` — the full check catalog with pass/warn/fail criteria. Read it once at this step; do not load it before Step 2 because the applicable check sets depend on what was scanned.
 
+For the installation checks, set `SKILLS_DIR` = `${CLAUDE_SKILL_DIR}/..` (the installed `skills/` directory this skill runs from) and `BUNDLE_DIR` = the parent of `SKILLS_DIR` — except on Codex, where skills live in `.agents/skills/` and the bundle is the `.codex/` directory next to `.agents/`.
+
 Run only the sets applicable to the detected state:
 
 | Detected | Run |
 |----------|-----|
 | Each brand instance | B1, B2, B3, B4 |
-| Each project instance | P1–P10 |
+| Each project instance | P1–P9 |
 | Always (installation) | I1, I2, I3, I4, I5 |
 | Project has `implementation_target: shadcn` and `.design/system/STACK.md` exists | S1–S5 |
-| Multiple projects reference the same brand | X1 |
 
 For each check, record the verdict (PASS/WARN/FAIL/INFO) plus a short instance-tagged message for issues.
 
@@ -81,7 +82,7 @@ Overall score: average of all instance scores.
 
 ## Step 5: Display diagnostic
 
-Render to terminal only (no file writes). One section per instance, then installation, stack, cross-instance, then issues, then summary.
+Render to terminal only (no file writes). One section per instance, then installation, stack, then issues, then summary.
 
 ```
 🩺 GSP Doctor — Project Health Check
@@ -101,7 +102,7 @@ Overall Health: {SCORE}/100 {emoji}
 ─── Project: {name} (brand: {brand}) ──
   Phases: {N}/6 complete
   P1. Structure .................. {verdict}
-  ... (P2–P10)
+  ... (P2–P9)
 
 ─── Installation Health ───────────────
   I1. Skills invocable ........... {verdict}
@@ -109,9 +110,6 @@ Overall Health: {SCORE}/100 {emoji}
 
 ─── Stack Compliance (shadcn) ─────────   (only if S checks ran)
   S1–S5. Stack compliance ........ {aggregate verdict}
-
-─── Cross-Instance ────────────────────
-  X1. Brand Consistency .......... {verdict}
 
 ─── Issues Found ──────────────────────
 

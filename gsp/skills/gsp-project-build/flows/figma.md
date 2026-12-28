@@ -20,7 +20,7 @@ Spawn a single `gsp-project-builder` agent with:
 - All design chunks from `{PROJECT_PATH}/design/` inlined
 - Brand system: `{BRAND_PATH}/patterns/STYLE.md` and `{BRAND_PATH}/patterns/{brand-name}.yml`
 - Brief: `{PROJECT_PATH}/brief/target-adaptations.md` and `{PROJECT_PATH}/brief/scope.md`
-- Agent methodology (loaded in Step 2.5 of main flow)
+- Agent methodology (loaded in Step 1.5 of main flow)
 
 Agent instructions:
 

@@ -34,7 +34,7 @@ Design core UI/UX screens and interaction flows.
 
 If `.design/projects/` does not exist: output "No GSP project found. Run `/gsp-start` to begin." and stop.
 
-Resolve project from `.design/projects/` (one → use it, multiple → ask). Set `PROJECT_PATH`.
+Resolve project from `.design/projects/`: if an argument was passed and it is exactly the name of a directory there, use it; otherwise if there is exactly one project, use it; otherwise output the project names and "Several projects found — re-run `/gsp-project-design {project-name}`." and stop (this skill runs forked and can't ask). Set `PROJECT_PATH`.
 
 Read `{PROJECT_PATH}/brand.ref` → set `BRAND_PATH`.
 
@@ -122,7 +122,7 @@ Hold their content for inlining into the agent prompt in Step 3.
 
 ## Step 2.8: Load agent methodology
 
-Read `${CLAUDE_SKILL_DIR}/methodology/gsp-project-designer.md`. Include the full content as **Agent methodology** in the agent prompt below.
+Read `${CLAUDE_SKILL_DIR}/methodology/gsp-project-designer.md`. Include the full content as **Agent methodology** in the agent prompt below. If the text contains the unresolved skill-directory placeholder (a dollar sign followed by `{CLAUDE_SKILL_DIR}`), replace every occurrence with `${CLAUDE_SKILL_DIR}` before inlining — the agent cannot resolve the placeholder itself.
 
 ## Step 3: Spawn designer
 
@@ -147,7 +147,7 @@ Pass in the agent prompt:
 
 The agent writes chunks directly:
 - `design/screen-{NN}-{name}.md` (one per screen)
-- `design/shared/` (personas, IA, navigation, micro-interactions, responsive, component-plan)
+- `design/shared/` (personas, IA, navigation, micro-interactions, responsive, component-plan; in `compact` mode these are H2 sections of the single `design/shared/information-architecture.md`)
 - `design/INDEX.md`
 - Updates `{PROJECT_PATH}/exports/INDEX.md` (design section)
 
@@ -156,6 +156,12 @@ The agent writes chunks directly:
 Update `{PROJECT_PATH}/STATE.md`:
 - Set Phase 3 (Design) status to `complete`
 - Record completion date
+
+Invalidate build resume state: Glob `{PROJECT_PATH}/build/status/*.json` and overwrite each file found with `{"status": "stale"}` using Write, so the next `/gsp-project-build` rebuilds the redesigned screens instead of skipping them as already complete.
+
+If Phase 5 (Build) is `needs-revision` or `complete`, set it back to `pending`: the next `/gsp-project-build` must run the full pipeline on the new screens. Left at `needs-revision` it would only fix the old `review/issues.md` and mark Build complete without building them.
+
+If `{PROJECT_PATH}/critique/accessibility-audit.md` exists, it audited the previous design. Overwrite it using Write with the single line `stale: the design changed after this audit — re-run `/gsp-accessibility --design``, so critique and `/gsp-accessibility` audit the new screens instead of reusing it.
 
 ## Step 5: Phase transition output
 
