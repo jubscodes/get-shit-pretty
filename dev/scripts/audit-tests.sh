@@ -1353,6 +1353,11 @@ if should_run unit; then
   else
     fail "U7 Polish safety-wrap tests" "see output above"
   fi
+  if node --test dev/tests/style-presets.test.js 2>&1; then
+    pass "U8 Style preset contrast and token references"
+  else
+    fail "U8 Style preset contrast and token references" "see output above"
+  fi
 
   # U3: theme-css.js --registry produces valid registry-item.json
   # macOS mktemp only fills a trailing XXXXXX, so the .json name goes inside a fresh temp dir

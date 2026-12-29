@@ -16,8 +16,8 @@ tokens:
     secondary: "#5D7052"
     secondary-foreground: "#FFFFFF"
     accent: "#C27B66"
-    accent-foreground: "#FFFFFF"
-    muted: "#8C9A84"
+    accent-foreground: "#000000"
+    muted: "#E9E9E4"
     muted-foreground: "#4D5C48"
     destructive: "#DC2626"
     border: "rgba(22,101,52,0.15)"
@@ -87,6 +87,8 @@ dark_mode:
     popover-foreground: "#E2EDE2"
     border: "rgba(22,101,52,0.25)"
     input: "rgba(22,101,52,0.25)"
+    muted: "#2A3D2A"
+    muted-foreground: "#98A698"
 
 intensity:
   variance: 4     # staggered card offsets, arch imagery, but structured overall
@@ -95,13 +97,13 @@ intensity:
 
 patterns:
   card:
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     shadow: "{elevation.shadow-sm} — green-tinted, diffused, never harsh"
     radius: "{shape.border-radius-lg}"
-    background: "#FFFFFF or {color.surface}"
+    background: "#FFFFFF or {color.card}"
     texture: "page-level paper grain at 1.5% opacity"
   button-primary:
-    background: "{color.on-background}"
+    background: "{color.foreground}"
     border: "none"
     shadow: "none"
     text: "uppercase, tracking-widest, text-sm, white"
@@ -109,17 +111,17 @@ patterns:
     hover: "lightens slightly or shifts to terracotta ({color.accent})"
   button-secondary:
     background: "transparent"
-    border: "{shape.border-width} solid {color.muted}"
-    text: "uppercase, tracking-widest, text-sm, {color.muted}"
+    border: "{shape.border-width} solid {color.muted-foreground}"
+    text: "uppercase, tracking-widest, text-sm, {color.muted-foreground}"
     shape: "rounded-full"
   input:
-    border: "border-b only or pill-shaped with light bg ({color.surface})"
+    border: "border-b only or pill-shaped with light bg ({color.card})"
     radius: "{shape.border-radius-lg} if pill, 0px if underline"
-    background: "{color.surface} or transparent"
-    focus: "border shifts to {color.muted} — soft sage green, no harsh rings"
+    background: "{color.card} or transparent"
+    focus: "border shifts to {color.muted-foreground} — soft sage green, no harsh rings"
   badge:
     shape: "rounded-full pill"
-    text: "text-xs, {color.muted}, soft earth tones"
+    text: "text-xs, {color.muted-foreground}, soft earth tones"
   nav:
     style: "clean horizontal with generous spacing"
     links: "sans-serif weight 500, hover deepens to {color.primary}"
@@ -161,7 +163,7 @@ effects:
   active:
     button: "soft-scale — slight darken, tactile but gentle"
   focus:
-    general: "ring-2 ring-{color.muted} ring-offset-2 — sage green soft glow"
+    general: "ring-2 ring-{color.muted-foreground} ring-offset-2 — sage green soft glow"
   transition: "duration-300 to duration-700, ease-out"
   ambient:
     - "parallax-float — subtle vertical shift on decorative elements during scroll"

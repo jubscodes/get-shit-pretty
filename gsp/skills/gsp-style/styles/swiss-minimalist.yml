@@ -17,7 +17,7 @@ tokens:
     secondary-foreground: "#FFFFFF"
     accent: "#2563EB"
     accent-foreground: "#FFFFFF"
-    muted: "#6B7280"
+    muted: "#ECECEC"
     muted-foreground: "#4B5563"
     destructive: "#DC2626"
     border: "#E5E7EB"
@@ -78,13 +78,15 @@ dark_mode:
     foreground: "#F5F5F5"
     card: "#1A1A1A"
     card-foreground: "#F5F5F5"
-    muted: "#9CA3AF"
-    muted-foreground: "#6B7280"
+    muted: "#232323"
+    muted-foreground: "#9CA3AF"
     border: "#333333"
     input: "#333333"
     sidebar: "#1A1A1A"
     sidebar-foreground: "#F5F5F5"
     sidebar-border: "#333333"
+    popover: "#1A1A1A"
+    popover-foreground: "#F5F5F5"
 
 intensity:
   variance: 2     # strict grid law, asymmetric but mathematically precise
@@ -93,10 +95,10 @@ intensity:
 
 patterns:
   card:
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     shadow: "none — depth from texture overlay only"
     radius: "0px"
-    background: "{color.surface} or {color.background}"
+    background: "{color.card} or {color.background}"
     padding: "p-8 to p-12 — generous and uniform"
   button-primary:
     background: "{color.primary}"
@@ -109,7 +111,7 @@ patterns:
     text: "uppercase, weight {typography.font-weight-heading}, tracking-wide"
     radius: "0px"
   input:
-    border: "border-b 2px solid {shape.border-color}"
+    border: "border-b 2px solid {color.border}"
     radius: "0px"
     background: "{color.background}"
     focus: "border-color shifts to {color.secondary} — no glow, no ring"

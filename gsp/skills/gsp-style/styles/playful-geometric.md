@@ -32,7 +32,7 @@ background:        #FFFDF5    // Warm Cream/Off-White (Paper feel)
 foreground:        #1E293B    // Slate 800 (Softer than black)
 muted:             #F1F5F9    // Slate 100
 mutedForeground:   #64748B    // Slate 500
-accent:            #8B5CF6    // Vivid Violet (Primary Brand)
+accent:            #8558EC    // Vivid Violet (Primary Brand)
 accentForeground:  #FFFFFF    // White
 secondary:         #F472B6    // Hot Pink (Playful pop)
 tertiary:          #FBBF24    // Amber/Yellow (Optimism)
@@ -40,7 +40,7 @@ quaternary:        #34D399    // Emerald/Mint (Freshness)
 border:            #E2E8F0    // Slate 200
 input:             #FFFFFF    // White
 card:              #FFFFFF    // White
-ring:              #8B5CF6    // Violet Focus
+ring:              #8558EC    // Violet Focus
 ```
 
 **Usage Rule**: Use `accent` for primary actions. Use `secondary`, `tertiary`, and `quaternary` rotationally for decorative shapes, icons, or emphasized words to create a "confetti" effect.
@@ -98,7 +98,7 @@ No blur. Solid offset colors.
 **Primary Button ("The Candy Button")**:
 
 ```
-- Bg: accent (#8B5CF6)
+- Bg: accent (#8558EC)
 - Text: white, font-weight: 700
 - Radius: rounded-full (Pill)
 - Border: 2px solid #1E293B (Dark border around color)

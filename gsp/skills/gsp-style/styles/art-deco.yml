@@ -95,10 +95,10 @@ intensity:
 
 patterns:
   card:
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     shadow: "{elevation.shadow-sm} — gold glow, never dark drop shadows"
     radius: "0px to 2px — sharp geometric precision"
-    background: "{color.surface}"
+    background: "{color.card}"
     decoration: "L-shaped brass corner brackets at opposing corners (top-right + bottom-left)"
   button-primary:
     background: "transparent"
@@ -118,7 +118,7 @@ patterns:
     radius: "0px"
     background: "transparent"
     focus: "border brightens to lighter gold, bottom shadow glow appears"
-    placeholder: "{color.on-background} at 50% opacity"
+    placeholder: "{color.foreground} at 50% opacity"
   badge:
     shape: "0px radius, gold border, optional rotated-diamond frame"
     text: "uppercase tracking-widest, {typography.font-family-display}, {color.primary}"

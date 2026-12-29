@@ -17,7 +17,7 @@ tokens:
     secondary-foreground: "#000000"
     accent: "#FFFFFF"
     accent-foreground: "#000000"
-    muted: "#71717A"
+    muted: "#1D1D22"
     muted-foreground: "#A1A1AA"
     destructive: "#EF4444"
     border: "rgba(255,255,255,0.06)"
@@ -91,24 +91,24 @@ patterns:
   card:
     background: "rgba(26,26,36,0.6)"
     blur: "backdrop-blur-[8px]"
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     shadow: "{elevation.shadow-md}"
     radius: "{shape.border-radius-md}"
   button-primary:
     background: "{color.primary}"
     border: "none"
     shadow: "0 0 20px rgba(245,158,11,0.15) resting"
-    text: "weight 500, sentence case, {color.on-primary}"
+    text: "weight 500, sentence case, {color.primary-foreground}"
     radius: "{shape.border-radius-sm}"
   button-secondary:
     background: "transparent"
     border: "{shape.border-width} solid rgba(255,255,255,0.15)"
-    text: "weight 400, {color.on-background}"
+    text: "weight 400, {color.foreground}"
     radius: "{shape.border-radius-sm}"
   input:
     background: "rgba(26,26,36,0.6)"
     blur: "backdrop-blur-[8px]"
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     radius: "{shape.border-radius-sm}"
     focus: "border-{color.primary}/50, ring-2 ring-{color.primary}/20, ambient glow"
   badge:
@@ -117,7 +117,7 @@ patterns:
     text: "text-xs, font-medium"
   nav:
     background: "glass panel — rgba(18,18,26,0.8) with backdrop-blur"
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     position: "sticky"
   layout:
     archetype: "floating-dark-space"

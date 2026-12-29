@@ -17,8 +17,8 @@ tokens:
     secondary-foreground: "#000000"
     accent: "#00E676"
     accent-foreground: "#000000"
-    muted: "#9E9E9E"
-    muted-foreground: "#6E6E6E"
+    muted: "#1C1C1E"
+    muted-foreground: "#9E9E9E"
     destructive: "#EF4444"
     border: "#424242"
     input: "#424242"
@@ -79,7 +79,7 @@ intensity:
 
 patterns:
   card:
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     shadow: "none — completely flat, depth from color layering only"
     radius: "0px — sharp corners, no exceptions"
     background: "{color.background}"
@@ -89,16 +89,16 @@ patterns:
     background: "{color.secondary}"
     border: "none"
     shadow: "none"
-    text: "uppercase tracking-tighter font-bold {color.on-primary}"
+    text: "uppercase tracking-tighter font-bold {color.primary-foreground}"
     radius: "0px"
     size: "h-14 px-8 default, h-20 px-12 large"
   button-secondary:
     background: "transparent"
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     shadow: "none"
-    text: "uppercase tracking-tighter font-bold {color.on-background}"
+    text: "uppercase tracking-tighter font-bold {color.foreground}"
     radius: "0px"
-    fill: "hover fills {color.on-background}, text inverts to {color.background} — hard color flip"
+    fill: "hover fills {color.foreground}, text inverts to {color.background} — hard color flip"
   input:
     border: "border-b-2 only — bottom border, no box"
     radius: "0px"
@@ -122,7 +122,7 @@ patterns:
     asymmetry: "sticky scroll card stacking, overlapping elements, uneven columns"
     surfaces: "flat solid colors only — no gradients, no patterns, SVG noise at 0.03 opacity"
     decoration: "massive background numbers (8-12rem) in muted tone as graphic shapes"
-    dividers: "full-width border-top/bottom in {shape.border-color}, accent bg flips for contrast"
+    dividers: "full-width border-top/bottom in {color.border}, accent bg flips for contrast"
 
 constraints:
   never:
@@ -151,7 +151,7 @@ effects:
   hover:
     card: "color-flood — background fills {color.secondary}, all text inverts to black, duration-300"
     button-primary: "scale-snap — scale-105%, instant feel"
-    button-secondary: "color-flood — bg fills {color.on-background}, text inverts"
+    button-secondary: "color-flood — bg fills {color.foreground}, text inverts"
     link: "text color shifts to {color.secondary}, underline appears"
     benefit: "slide-reveal — title translates-x-8, description fades in from opacity-0"
   active:

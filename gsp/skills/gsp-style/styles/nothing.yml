@@ -17,7 +17,7 @@ tokens:
     secondary-foreground: "#000000"
     accent: "#D71921"
     accent-foreground: "#FFFFFF"
-    muted: "#666666"
+    muted: "#131313"
     muted-foreground: "#999999"
     destructive: "#D71921"
     border: "#222222"
@@ -80,13 +80,15 @@ dark_mode:
     foreground: "#E8E8E8"
     card: "#111111"
     card-foreground: "#E8E8E8"
-    muted: "#666666"
+    muted: "#131313"
     muted-foreground: "#999999"
     border: "#222222"
     input: "#222222"
     sidebar: "#111111"
     sidebar-foreground: "#E8E8E8"
     sidebar-border: "#222222"
+    popover: "#111111"
+    popover-foreground: "#E8E8E8"
 
 light_mode:
   color:
@@ -94,7 +96,7 @@ light_mode:
     card: "#FFFFFF"
     foreground: "#1A1A1A"
     border: "#E8E8E8"
-    muted: "#999999"
+    muted: "#E3E3E3"
 
 intensity:
   variance: 3     # deliberate asymmetry but disciplined grid

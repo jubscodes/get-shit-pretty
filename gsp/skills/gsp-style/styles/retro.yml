@@ -13,11 +13,11 @@ tokens:
     popover-foreground: "#000000"
     primary: "#0000FF"
     primary-foreground: "#FFFFFF"
-    secondary: "#FF0000"
+    secondary: "#EE0000"
     secondary-foreground: "#FFFFFF"
     accent: "#FFFF00"
     accent-foreground: "#000000"
-    muted: "#808080"
+    muted: "#B1B1B1"
     muted-foreground: "#404040"
     destructive: "#FF0000"
     border: "#808080"
@@ -87,13 +87,15 @@ dark_mode:
     foreground: "#C0C0C0"
     card: "#000000"
     card-foreground: "#C0C0C0"
-    muted: "#404040"
-    muted-foreground: "#808080"
+    muted: "#0F0F85"
+    muted-foreground: "#919191"
     border: "#808080"
     input: "#808080"
     sidebar: "#000000"
     sidebar-foreground: "#C0C0C0"
     sidebar-border: "#808080"
+    popover: "#000000"
+    popover-foreground: "#C0C0C0"
 
 intensity:
   variance: 8     # chaotic layouts, clashing colors, deliberate visual excess
@@ -123,7 +125,7 @@ patterns:
   input:
     border: "{shape.border-width} with inset bevel ({bevel.inset})"
     radius: "0px"
-    background: "{color.surface}"
+    background: "{color.card}"
     focus: "dotted 2px black outline, 2px offset"
     height: "h-10"
   badge:

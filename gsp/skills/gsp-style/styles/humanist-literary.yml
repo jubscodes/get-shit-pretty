@@ -12,13 +12,13 @@ tokens:
     popover: "#F2F0EB"
     popover-foreground: "#383838"
     primary: "#DA7756"
-    primary-foreground: "#FFFFFF"
+    primary-foreground: "#000000"
     secondary: "#6B6960"
     secondary-foreground: "#FFFFFF"
     accent: "#FAF9F6"
     accent-foreground: "#383838"
-    muted: "#6B6960"
-    muted-foreground: "#9C9A94"
+    muted: "#EAEAE7"
+    muted-foreground: "#6B6960"
     destructive: "#DC2626"
     border: "#E8E6E0"
     input: "#E8E6E0"
@@ -27,7 +27,7 @@ tokens:
     sidebar: "#F2F0EB"
     sidebar-foreground: "#383838"
     sidebar-primary: "#DA7756"
-    sidebar-primary-foreground: "#FFFFFF"
+    sidebar-primary-foreground: "#000000"
     sidebar-accent: "#E8E6E0"
     sidebar-accent-foreground: "#383838"
     sidebar-border: "#E8E6E0"
@@ -83,6 +83,8 @@ dark_mode:
     popover-foreground: "#E8E6E0"
     border: "#3D3B36"
     input: "#3D3B36"
+    muted: "#2C2B29"
+    muted-foreground: "#9C9A94"
 
 intensity:
   variance: 2     # predictable, centered, calm — the interface recedes for content
@@ -91,10 +93,10 @@ intensity:
 
 patterns:
   card:
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     shadow: "{elevation.shadow-sm} — barely there, flat tile feel"
     radius: "{shape.border-radius-md}"
-    background: "{color.surface}"
+    background: "{color.card}"
   button-primary:
     background: "{color.primary}"
     border: "none"
@@ -103,11 +105,11 @@ patterns:
     radius: "{shape.border-radius-lg} — pill shape"
   button-secondary:
     background: "transparent"
-    border: "{shape.border-width} solid {shape.border-color}"
-    text: "weight 500, sentence case, {color.on-background}"
+    border: "{shape.border-width} solid {color.border}"
+    text: "weight 500, sentence case, {color.foreground}"
     radius: "{shape.border-radius-lg} — pill shape"
   input:
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     radius: "{shape.border-radius-md}"
     background: "{color.background}"
     focus: "border deepens slightly — no glowing rings, no blue outlines"

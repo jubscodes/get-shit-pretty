@@ -17,8 +17,8 @@ tokens:
     secondary-foreground: "#FFFFFF"
     accent: "#0C3B5E"
     accent-foreground: "#FFFFFF"
-    muted: "#616161"
-    muted-foreground: "#9E9E9E"
+    muted: "#E4E4E4"
+    muted-foreground: "#616161"
     destructive: "#C4314B"
     border: "#E0E0E0"
     input: "#E0E0E0"
@@ -86,6 +86,8 @@ dark_mode:
     popover-foreground: "#FFFFFF"
     border: "#404040"
     input: "#404040"
+    muted: "#3A3A3A"
+    muted-foreground: "#A5A5A5"
 
 intensity:
   variance: 2     # strict grid alignment, consistent density, OS-level predictability
@@ -94,10 +96,10 @@ intensity:
 
 patterns:
   card:
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     shadow: "{elevation.shadow-sm} resting, {elevation.shadow-md} on hover"
     radius: "{shape.border-radius-md}"
-    background: "{color.surface}"
+    background: "{color.card}"
     padding: "p-4 to p-6"
   button-primary:
     background: "{color.primary}"
@@ -108,14 +110,14 @@ patterns:
     hover: "bg darkens to {color.secondary}"
     pressed: "bg darkens further to {color.accent}, scale-[0.98]"
   button-secondary:
-    background: "{color.surface}"
-    border: "{shape.border-width} solid {shape.border-color}"
-    text: "weight 500, sentence case, {color.on-background}"
+    background: "{color.card}"
+    border: "{shape.border-width} solid {color.border}"
+    text: "weight 500, sentence case, {color.foreground}"
     radius: "{shape.border-radius-sm}"
     hover: "background shifts to neutral-light grey tint"
     focus: "double ring — 2px whitespace + 2px brand ring"
   input:
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     radius: "{shape.border-radius-sm}"
     background: "{color.background} or light grey fill"
     focus: "bottom border becomes 2px thick {color.primary} bar"

@@ -16,9 +16,9 @@ tokens:
     secondary: "#7C3AED"
     secondary-foreground: "#FFFFFF"
     accent: "#0EA5E9"
-    accent-foreground: "#FFFFFF"
-    muted: "#64748B"
-    muted-foreground: "#94A3B8"
+    accent-foreground: "#0F172A"
+    muted: "#E5E8EB"
+    muted-foreground: "#5C687C"
     destructive: "#EF4444"
     border: "#CBD5E1"
     input: "#CBD5E1"
@@ -85,6 +85,8 @@ dark_mode:
     popover-foreground: "#F1F5F9"
     border: "#334155"
     input: "#334155"
+    muted: "#21293B"
+    muted-foreground: "#94A3B8"
 
 intensity:
   variance: 3     # structured grids, predictable zig-zag layouts, controlled hierarchy
@@ -93,10 +95,10 @@ intensity:
 
 patterns:
   card:
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     shadow: "colored — {elevation.shadow-sm} resting, {elevation.shadow-md} on hover (indigo-tinted)"
     radius: "{shape.border-radius-lg}"
-    background: "{color.surface}"
+    background: "{color.card}"
     icon-container: "h-12 w-12 {shape.border-radius-lg} bg-{color.primary}/10 text-{color.primary}"
   button-primary:
     background: "{gradient.signature}"
@@ -105,15 +107,15 @@ patterns:
     text: "weight 600, sentence case, white"
     radius: "rounded-full or {shape.border-radius-lg}"
   button-secondary:
-    background: "{color.surface}"
-    border: "{shape.border-width} solid {shape.border-color}"
+    background: "{color.card}"
+    border: "{shape.border-width} solid {color.border}"
     text: "weight 500, sentence case, slate-700"
     radius: "rounded-full or {shape.border-radius-lg}"
     hover: "bg-slate-50, border darkens"
   input:
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     radius: "{shape.border-radius-lg}"
-    background: "{color.surface}"
+    background: "{color.card}"
     focus: "ring-2 ring-{color.primary} ring-offset-1, border-{color.primary}"
     label: "text-sm font-semibold text-slate-700"
   badge:
@@ -137,7 +139,7 @@ constraints:
   never:
     - "harsh geometric patterns or textures — clean, polished surfaces only"
     - "neutral gray shadows — all shadows must be indigo/violet tinted"
-    - "pure black text — use slate-900 ({color.on-background})"
+    - "pure black text — use slate-900 ({color.foreground})"
     - "small border radii on buttons — pills or rounded-lg minimum"
     - "flat backgrounds on dark CTA sections — use gradient from-indigo-900 to-indigo-950"
     - "single-layer shadows — combine ambient + colored for enterprise depth"

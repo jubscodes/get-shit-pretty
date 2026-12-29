@@ -16,9 +16,9 @@ tokens:
     secondary: "#475569"
     secondary-foreground: "#FFFFFF"
     accent: "#0EA5E9"
-    accent-foreground: "#FFFFFF"
-    muted: "#94A3B8"
-    muted-foreground: "#64748B"
+    accent-foreground: "#0F172A"
+    muted: "#ECECEE"
+    muted-foreground: "#5C6B81"
     destructive: "#DC2626"
     border: "#E2E8F0"
     input: "#E2E8F0"
@@ -78,13 +78,15 @@ dark_mode:
     foreground: "#F1F5F9"
     card: "#1E293B"
     card-foreground: "#F1F5F9"
-    muted: "#64748B"
+    muted: "#21293B"
     muted-foreground: "#94A3B8"
     border: "#334155"
     input: "#334155"
     sidebar: "#1E293B"
     sidebar-foreground: "#F1F5F9"
     sidebar-border: "#334155"
+    popover: "#1E293B"
+    popover-foreground: "#F1F5F9"
 
 intensity:
   variance: 2
@@ -93,10 +95,10 @@ intensity:
 
 patterns:
   card:
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     shadow: "{elevation.shadow-sm} resting, {elevation.shadow-md} on hover"
     radius: "{shape.border-radius-md}"
-    background: "{color.surface}"
+    background: "{color.card}"
   button-primary:
     background: "{color.primary}"
     border: "none"
@@ -105,11 +107,11 @@ patterns:
     radius: "{shape.border-radius-sm}"
   button-secondary:
     background: "transparent"
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     text: "weight 500, sentence case"
     radius: "{shape.border-radius-sm}"
   input:
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     radius: "{shape.border-radius-sm}"
     background: "{color.background}"
     focus: "ring-2 ring-{color.primary}/50 with ring-offset-1"

@@ -17,8 +17,8 @@ tokens:
     secondary-foreground: "#000000"
     accent: "#1A1A1A"
     accent-foreground: "#FFFFFF"
-    muted: "#6C6863"
-    muted-foreground: "#9C9690"
+    muted: "#E7E6E4"
+    muted-foreground: "#686461"
     destructive: "#DC2626"
     border: "rgba(26,26,26,0.1)"
     input: "rgba(26,26,26,0.1)"
@@ -93,7 +93,7 @@ dark_mode:
     accent: "#F5F5F0"
     accent-foreground: "#0A0A0A"
     muted: "#2A2A2A"
-    muted-foreground: "#6C6863"
+    muted-foreground: "#9C9690"
     destructive: "#DC2626"
     border: "rgba(245,245,240,0.1)"
     input: "rgba(245,245,240,0.1)"
@@ -115,7 +115,7 @@ intensity:
 
 patterns:
   card:
-    border: "border-t {shape.border-width} solid {color.on-background}"
+    border: "border-t {shape.border-width} solid {color.foreground}"
     shadow: "{elevation.shadow-sm} resting, {elevation.shadow-md} on hover — always subtle"
     radius: "0px — strictly rectangular, architectural precision"
     background: "transparent — defined by top-border, not fill"
@@ -129,18 +129,18 @@ patterns:
     decoration: "gold overlay slides from left on hover via translate-x"
   button-secondary:
     background: "transparent"
-    border: "{shape.border-width} solid {color.on-background}"
-    text: "uppercase, text-xs, tracking-[0.2em], {color.on-background}"
+    border: "{shape.border-width} solid {color.foreground}"
+    text: "uppercase, text-xs, tracking-[0.2em], {color.foreground}"
     radius: "0px"
   input:
-    border: "border-b only — {shape.border-width} solid {color.on-background}"
+    border: "border-b only — {shape.border-width} solid {color.foreground}"
     radius: "0px"
     background: "transparent"
     focus: "border-b-{color.primary} — gold underline, no ring, no glow"
-    placeholder: "italic serif ({typography.font-family-primary}), {color.muted}"
+    placeholder: "italic serif ({typography.font-family-primary}), {color.muted-foreground}"
   badge:
     shape: "0px radius, thin border"
-    text: "text-xs uppercase tracking-[0.25em], {color.muted}"
+    text: "text-xs uppercase tracking-[0.25em], {color.muted-foreground}"
   nav:
     style: "minimal horizontal with border-bottom separator"
     links: "uppercase text-xs tracking-[0.2em], hover shifts to {color.primary}"
@@ -186,7 +186,7 @@ effects:
     button: "shadow-deepen — shadow increases, no scale"
   focus:
     input: "border-b color shifts to {color.primary} — gold underline only"
-    general: "ring-1 ring-{color.on-background} — minimal, elegant"
+    general: "ring-1 ring-{color.foreground} — minimal, elegant"
   transition: "duration-500 to duration-700, ease-out or cubic-bezier(0.25, 0.46, 0.45, 0.94)"
   ambient:
     - "grayscale-hold — all images rest in grayscale, color is earned on interaction"

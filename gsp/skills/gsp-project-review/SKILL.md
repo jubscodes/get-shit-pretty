@@ -127,8 +127,8 @@ Update `{PROJECT_PATH}/exports/INDEX.md` (list only the files that exist):
 
 Read `review/acceptance-report.md` for the verdict (in `chat` mode take it from the agent's reply):
 
-**Pass:** All screens implemented, tokens used correctly, accessibility compliant.
-**Conditional Pass:** Minor issues found, but shippable.
+**Pass:** All screens implemented, tokens used correctly, accessibility compliant, no Critical or Major issue open (Minor polish items are fine).
+**Conditional Pass:** at least one Major issue open, none Critical. Shippable, but not finished.
 **Fail:** Critical issues — must address before shipping.
 
 ## Step 5: Update state
@@ -136,10 +136,11 @@ Read `review/acceptance-report.md` for the verdict (in `chat` mode take it from 
 Update `{PROJECT_PATH}/STATE.md`:
 - Set Phase 6 (Review) status to `complete` or `needs-revision`
 - Record completion date
-- If Pass or Conditional Pass: Set Prettiness Level to 100%
+- If Pass: Set Prettiness Level to 100%
+- If Conditional Pass: Set Prettiness Level to 90%, and add a line to `## Notes`: "Review {DATE}: conditional pass, {N} major and {N} minor issues open in review/issues.md". 100% is for a review with nothing major left
 - Update `## Screen Build Status` table — set Review Status per screen based on acceptance-report.md findings
 
-If Pass or Conditional Pass, update `.design/CLAUDE.md` — replace the existing `### {project-name}` entry (written by gsp-project-brief when started) with the completed entry:
+If Pass or Conditional Pass, update `.design/CLAUDE.md` — replace the existing `### {project-name}` entry (written by gsp-project-brief when started) with the completed entry (on Conditional Pass write `complete, issues open` instead of `complete`):
 
 ```markdown
 ### {project-name} · complete · {DATE}

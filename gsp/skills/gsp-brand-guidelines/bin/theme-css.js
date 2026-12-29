@@ -14,7 +14,8 @@
  *
  * Token → CSS var mapping is 1:1. No derivation, no LLM guesswork.
  * Hex values are converted to OKLCH. Alpha values (oklch with /) pass through.
- * Sidebar vars are output verbatim. Extras (success/warning/info) become custom props.
+ * Sidebar vars are output verbatim. Extras (success/warning/info) and any other
+ * colour the preset defines (e.g. a brand's `window`) become custom props.
  */
 
 'use strict';
@@ -200,6 +201,30 @@ const SIDEBAR_VARS = [
 
 const EXTRA_VARS = ['success', 'warning', 'info'];
 
+const KNOWN_COLORS = new Set([...CORE_VARS, ...SIDEBAR_VARS, ...EXTRA_VARS,
+  'chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5']);
+
+/**
+ * Colour keys a brand adds beyond the shadcn set. They are emitted too, so none is lost silently.
+ * An entry that cannot be a CSS custom property is skipped with a warning.
+ */
+function customColorKeys(colorObj) {
+  return Object.keys(colorObj).filter(key => {
+    if (KNOWN_COLORS.has(key)) return false;
+    const val = colorObj[key];
+    if (/^[A-Za-z0-9_-]+$/.test(key) && key !== 'radius' && typeof val === 'string' && !/[;{}]/.test(val)) return true;
+    warnSkipped(key);
+    return false;
+  });
+}
+
+const warned = new Set();
+function warnSkipped(key) {
+  if (warned.has(key)) return;
+  warned.add(key);
+  console.error(`Warning: colour "${key}" left out of the theme: it needs a plain name and a single colour value`);
+}
+
 // Shape tokens → CSS vars
 const SHAPE_VARS = {
   'border-radius-lg': '--radius',
@@ -264,8 +289,8 @@ function generateBlock(colorObj, shapeObj, typographyObj, selector) {
     }
   }
 
-  // Extras as custom properties
-  for (const key of EXTRA_VARS) {
+  // Extras and brand-specific colours as custom properties
+  for (const key of [...EXTRA_VARS, ...customColorKeys(colorObj)]) {
     if (colorObj[key] !== undefined) {
       lines.push(`  --${key}: ${formatValue(colorObj[key])};`);
     }
@@ -293,8 +318,8 @@ function generateBlock(colorObj, shapeObj, typographyObj, selector) {
 function colorObjToCssVars(colorObj) {
   if (!colorObj) return {};
   const out = {};
-  // Walk all known CSS var groups: core, sidebar, chart, extras
-  const allKeys = [...CORE_VARS, ...SIDEBAR_VARS, ...EXTRA_VARS];
+  // Walk all CSS var groups: core, sidebar, extras, brand-specific (chart below)
+  const allKeys = [...CORE_VARS, ...SIDEBAR_VARS, ...EXTRA_VARS, ...customColorKeys(colorObj)];
   for (const key of allKeys) {
     if (colorObj[key] !== undefined) {
       out[key] = formatValue(colorObj[key]);

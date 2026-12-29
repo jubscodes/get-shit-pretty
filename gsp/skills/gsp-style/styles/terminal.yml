@@ -17,8 +17,8 @@ tokens:
     secondary-foreground: "#000000"
     accent: "#F59E0B"
     accent-foreground: "#000000"
-    muted: "#8B949E"
-    muted-foreground: "#6E7681"
+    muted: "#1C2027"
+    muted-foreground: "#8B949E"
     destructive: "#F85149"
     border: "#30363D"
     input: "#30363D"
@@ -86,13 +86,15 @@ dark_mode:
     foreground: "#C9D1D9"
     card: "#0D1117"
     card-foreground: "#C9D1D9"
-    muted: "#8B949E"
-    muted-foreground: "#6E7681"
+    muted: "#11141A"
+    muted-foreground: "#8B949E"
     border: "#21262D"
     input: "#21262D"
     sidebar: "#0D1117"
     sidebar-foreground: "#C9D1D9"
     sidebar-border: "#21262D"
+    popover: "#0D1117"
+    popover-foreground: "#C9D1D9"
 
 intensity:
   variance: 3     # rigid character grid, tmux-like splits, uniform pane structure
@@ -101,22 +103,22 @@ intensity:
 
 patterns:
   card:
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     shadow: "none — flat panes, no elevation illusion"
     radius: "{shape.border-radius-sm}"
-    background: "{color.surface}"
+    background: "{color.card}"
     header: "title bar with ASCII decoration (+--- TITLE ---+) or solid inverted bar"
   button-primary:
     background: "{color.primary}"
     border: "{shape.border-width} solid {color.primary}"
     shadow: "none"
-    text: "uppercase, monospace, {color.on-primary}, bracketed ([ INITIATE ])"
+    text: "uppercase, monospace, {color.primary-foreground}, bracketed ([ INITIATE ])"
     radius: "{shape.border-radius-sm}"
   button-secondary:
     background: "transparent"
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     shadow: "none"
-    text: "uppercase, monospace, {color.on-background}"
+    text: "uppercase, monospace, {color.foreground}"
     radius: "{shape.border-radius-sm}"
   input:
     border: "none — prompt-style (user@host:~$ prefix before input)"
@@ -131,7 +133,7 @@ patterns:
   nav:
     style: "terminal tab bar with active/inactive pane indicators"
     background: "{color.background}"
-    border: "border-b {shape.border-width} {shape.border-color}"
+    border: "border-b {shape.border-width} {color.border}"
     links: "monospace, green text, > prefix on hover"
   layout:
     archetype: "terminal-panes"
@@ -165,7 +167,7 @@ effects:
   interaction-vocabulary: [video-invert, cursor-blink, type-reveal, glitch-offset]
   hover:
     card: "border color brightens to {color.primary}"
-    button: "video-invert — background fills {color.primary}, text becomes {color.on-primary}"
+    button: "video-invert — background fills {color.primary}, text becomes {color.primary-foreground}"
     link: "> prefix appears, color shifts to {color.primary}, no underline decoration"
   active:
     button: "translate-y-[1px], brief rapid blink"

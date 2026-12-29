@@ -8,6 +8,8 @@ Token names map 1:1 to shadcn/ui CSS variables — no translation layer. `theme-
 - Solid colors: `"#RRGGBB"` hex — theme-css.js converts to OKLCH
 - Alpha colors (translucent presets): `"oklch(L% C H / A)"` — passed through as-is
 - Shadows, borders, font stacks: raw CSS strings
+- `{color.x}` / `{shape.x}` references in patterns and effects: only names defined under `tokens` in the same file
+- Every `x` / `x-foreground` pair: ≥ 4.5:1 in light and dark (WCAG 2.2 AA)
 
 ```yaml
 name: {brand-slug}
@@ -30,8 +32,8 @@ tokens:
     secondary-foreground: "{hex}" # --secondary-foreground
     accent: "{hex}"               # --accent
     accent-foreground: "{hex}"    # --accent-foreground
-    muted: "{hex}"                # --muted
-    muted-foreground: "{hex}"     # --muted-foreground
+    muted: "{hex}"                # --muted (a quiet surface close to background, never a text color)
+    muted-foreground: "{hex}"     # --muted-foreground (secondary text; ≥ 4.5:1 on background, card and muted)
     destructive: "{hex}"          # --destructive (replaces legacy error)
     border: "{hex}"               # --border (absorbs legacy shape.border-color)
     input: "{hex}"                # --input (usually same as border)
@@ -58,6 +60,9 @@ tokens:
     success: "{hex}"
     warning: "{hex}"
     info: "{hex}"
+
+    # Brand-specific colors (optional) — any other key becomes a custom property of the same name (window → --window)
+    # {name}: "{hex}"
 
   typography:
     font-family-primary: "{font stack}"  # from identity/typography.md

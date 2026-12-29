@@ -16,8 +16,8 @@ tokens:
     secondary: "#2D5DA1"
     secondary-foreground: "#FFFFFF"
     accent: "#FF4D4D"
-    accent-foreground: "#FFFFFF"
-    muted: "#718096"
+    accent-foreground: "#000000"
+    muted: "#ECEBE7"
     muted-foreground: "#4A5568"
     destructive: "#FF4D4D"
     border: "#2D3748"
@@ -29,7 +29,7 @@ tokens:
     sidebar-primary: "#2D3748"
     sidebar-primary-foreground: "#FFFFFF"
     sidebar-accent: "#FF4D4D"
-    sidebar-accent-foreground: "#FFFFFF"
+    sidebar-accent-foreground: "#000000"
     sidebar-border: "#2D3748"
     sidebar-ring: "#2D3748"
     # Extras
@@ -79,13 +79,15 @@ dark_mode:
     foreground: "#FDFBF7"
     card: "#2D2D48"
     card-foreground: "#FDFBF7"
-    muted: "#4A5568"
-    muted-foreground: "#718096"
+    muted: "#2C2C3E"
+    muted-foreground: "#8D99A9"
     border: "#FDFBF7"
     input: "#FDFBF7"
     sidebar: "#2D2D48"
     sidebar-foreground: "#FDFBF7"
     sidebar-border: "#FDFBF7"
+    popover: "#2D2D48"
+    popover-foreground: "#FDFBF7"
 
 intensity:
   variance: 8     # wobbly borders, random rotations, asymmetric radii, tape/tack decorations
@@ -94,30 +96,30 @@ intensity:
 
 patterns:
   card:
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     shadow: "{elevation.shadow-md} — hard offset, zero blur"
     radius: "wobbly — border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px"
-    background: "{color.surface}"
+    background: "{color.card}"
     decoration: "tape (translucent gray bar, rotated) OR tack (red circle at top center) OR none"
     variants: "post-it yellow (#fff9c4) for features, speech-bubble tail for testimonials"
   button-primary:
-    background: "{color.surface}"
-    border: "border-[3px] solid {shape.border-color}"
+    background: "{color.card}"
+    border: "border-[3px] solid {color.border}"
     shadow: "{elevation.shadow-md}"
-    text: "{color.on-background}, {typography.font-family-secondary}"
+    text: "{color.foreground}, {typography.font-family-secondary}"
     radius: "wobbly oval — custom irregular border-radius"
-    fill: "hover fills {color.accent}, text turns white"
+    fill: "hover fills {color.accent}, text turns {color.accent-foreground}"
   button-secondary:
     background: "muted (#e5e0d8)"
-    border: "border-[3px] solid {shape.border-color}"
+    border: "border-[3px] solid {color.border}"
     shadow: "{elevation.shadow-sm}"
-    text: "{color.on-background}"
+    text: "{color.foreground}"
     radius: "wobbly oval"
     fill: "hover fills {color.secondary} (blue ballpoint)"
   input:
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     radius: "wobbly — irregular border-radius matching button aesthetic"
-    background: "{color.surface}"
+    background: "{color.card}"
     focus: "border-{color.secondary}, ring-2 ring-{color.secondary}/20"
     font: "{typography.font-family-secondary} — handwritten feel in inputs"
   badge:

@@ -97,10 +97,10 @@ intensity:
 
 patterns:
   card:
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     shadow: "{elevation.shadow-md} neon glow, intensifies on hover"
     radius: "clip-path chamfer — 45-degree corner cuts, never border-radius"
-    background: "{color.surface}"
+    background: "{color.card}"
     variants: "default (chamfered), terminal (traffic-light header bar), holographic (glass + corner accents)"
   button-primary:
     background: "transparent, border {shape.border-width} solid {color.primary}"
@@ -116,9 +116,9 @@ patterns:
     text: "uppercase, monospace, {color.secondary}"
     radius: "clip-path chamfer-sm"
   input:
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     radius: "clip-path chamfer-sm"
-    background: "{color.surface}"
+    background: "{color.card}"
     prefix: "> symbol in {color.primary}, absolute positioned left"
     focus: "border becomes {color.primary}, neon glow shadow, no outline"
   badge:

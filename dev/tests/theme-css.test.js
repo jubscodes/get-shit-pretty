@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { execFileSync } = require('child_process');
+const { execFileSync, spawnSync } = require('child_process');
 
 const SCRIPT = path.join(__dirname, '..', '..', 'gsp', 'skills', 'gsp-brand-guidelines', 'bin', 'theme-css.js');
 
@@ -82,6 +82,38 @@ describe('theme-css dark mode', () => {
     assert.notEqual(dark.background, light.background);
     assert.equal(dark.primary, light.primary);
     assert.match(exec(preset).split('.dark {')[1], /--primary: oklch\(24\.62% /);
+  });
+});
+
+describe('theme-css brand-specific colours', () => {
+  const preset = path.join(tmp, 'c.yml');
+  const write = (...extra) => fs.writeFileSync(preset, [
+    'name: c', 'tokens:', '  color:', '    background: "#ffffff"', '    window: "#FF7A00"', '    window-foreground: "#112233"', ...extra,
+    'dark_mode:', '  color:', '    window: "#112233"', '',
+  ].join('\n'));
+  const exec = (...a) => spawnSync('node', [SCRIPT, preset, ...a], { encoding: 'utf8' });
+
+  it('are kept in both outputs, with dark overrides', () => {
+    write();
+    const r = exec('--registry');
+    const { light, dark } = JSON.parse(r.stdout).cssVars;
+    assert.match(light.window, /^oklch\(/);
+    assert.equal(light['window-foreground'], dark.window);
+    assert.equal(dark['window-foreground'], light['window-foreground']);
+    assert.equal(r.stderr, '');
+    const [root, darkCss] = exec().stdout.split('.dark {');
+    assert.ok(root.includes(`--window: ${light.window};`));
+    assert.ok(darkCss.includes(`--window: ${dark.window};`));
+  });
+
+  it('that cannot be a CSS variable are skipped with a warning, once', () => {
+    write('    bad: "red; } body { color: red"', '    nested:', '      a: "#fff"');
+    const r = exec('--registry');
+    assert.equal(r.status, 0);
+    const { light } = JSON.parse(r.stdout).cssVars;
+    assert.ok(!('bad' in light) && !('nested' in light) && 'window' in light);
+    assert.equal(r.stderr.match(/"bad"/g).length, 1);
+    assert.equal(r.stderr.match(/"nested"/g).length, 1);
   });
 });
 

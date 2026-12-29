@@ -14,11 +14,11 @@ tokens:
     primary: "#7C3AED"
     primary-foreground: "#FFFFFF"
     secondary: "#EC4899"
-    secondary-foreground: "#FFFFFF"
+    secondary-foreground: "#000000"
     accent: "#0EA5E9"
-    accent-foreground: "#FFFFFF"
-    muted: "#635F69"
-    muted-foreground: "#9E9AA8"
+    accent-foreground: "#332F3A"
+    muted: "#E5E1EB"
+    muted-foreground: "#635F69"
     destructive: "#EF4444"
     border: "transparent"
     input: "transparent"
@@ -93,6 +93,8 @@ dark_mode:
     popover-foreground: "#E8E6F0"
     border: "transparent"
     input: "transparent"
+    muted: "#2E2B3E"
+    muted-foreground: "#9E9AA8"
 
 intensity:
   variance: 6     # bento grids with col-span mixing, overlapping badges, varied radii per nesting level
@@ -104,7 +106,7 @@ patterns:
     border: "none — depth from 4-layer shadow stack only"
     shadow: "{elevation.shadow-lg}"
     radius: "{shape.border-radius-md}"
-    background: "{color.surface} with backdrop-blur-xl"
+    background: "{color.card} with backdrop-blur-xl"
     texture: "glass-clay hybrid — semi-transparent white reveals background blobs"
   button-primary:
     background: "{gradient.button}"
@@ -116,7 +118,7 @@ patterns:
     background: "white"
     border: "none"
     shadow: "{elevation.shadow-md}"
-    text: "{color.on-background}, bold"
+    text: "{color.foreground}, bold"
     radius: "{shape.border-radius-sm}"
   input:
     border: "none — depth from inset shadow only"
@@ -148,7 +150,7 @@ constraints:
     - "sharp corners — minimum radius {shape.border-radius-sm} (20px), never rounded-md or rounded-sm"
     - "flat backgrounds without animated blobs — texture is mandatory"
     - "single-layer shadows — minimum 4-layer shadow stack for clay depth"
-    - "gray text lighter than {color.muted} (#635F69) — accessibility minimum"
+    - "gray text lighter than {color.muted-foreground} (#635F69) — accessibility minimum"
     - "gradient text below text-5xl — readability risk at small sizes"
     - "hard-offset shadows — all shadows soft, multi-layered, color-tinted"
     - "visible borders — depth communicated through shadow stacks only"

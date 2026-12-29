@@ -24,8 +24,8 @@
 
 The palette is built around a deep slate background that provides the dark canvas glass needs to read. Surface colors use RGBA with low alpha to let the background bleed through.
 
-- **Primary**: `#6366F1` — Indigo. Used for CTAs, active states, and primary actions.
-- **Secondary**: `#8B5CF6` — Violet. Used for secondary actions, gradients, and accent pairings.
+- **Primary**: `#6264ED` — Indigo. Used for CTAs, active states, and primary actions.
+- **Secondary**: `#8558EC` — Violet. Used for secondary actions, gradients, and accent pairings.
 - **Accent**: `#EC4899` — Pink. Used for highlights, notifications, and attention-drawing elements.
 - **Background**: `#0F172A` — Slate 900. The deep dark canvas. Glass does not read on light backgrounds.
 - **Surface**: `rgba(255, 255, 255, 0.12)` — The default glass fill. Translucent white at 12% opacity.

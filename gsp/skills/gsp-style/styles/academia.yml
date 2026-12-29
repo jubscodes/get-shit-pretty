@@ -18,7 +18,7 @@ tokens:
     accent: "#C9A962"
     accent-foreground: "#1C1917"
     muted: "#E7E5E4"
-    muted-foreground: "#78716C"
+    muted-foreground: "#6B6560"
     destructive: "#DC2626"
     border: "#D6D3D1"
     input: "#D6D3D1"
@@ -118,7 +118,7 @@ intensity:
 
 patterns:
   card:
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     shadow: "none resting, {elevation.shadow-lg} on hover — warm depth"
     radius: "{shape.border-radius-md}"
     background: "one layer above page — aged oak surface"
@@ -136,7 +136,7 @@ patterns:
     radius: "{shape.border-radius-md}"
     hover: "fills crimson — border + bg shift to accentSecondary, text inverts"
   input:
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     radius: "{shape.border-radius-md}"
     background: "aged oak surface"
     focus: "border-{color.accent}, ring-2 ring-{color.accent}/30 ring-offset-2"

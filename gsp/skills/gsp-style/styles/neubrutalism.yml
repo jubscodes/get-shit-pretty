@@ -110,25 +110,25 @@ intensity:
 
 patterns:
   card:
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     shadow: "{elevation.shadow-md} to {elevation.shadow-lg}"
     radius: "rounded-none"
     background: "{color.background}"
     header: "colored background with border-b-4 separator"
   button-primary:
     background: "{color.accent}"
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     shadow: "{elevation.shadow-sm}"
     text: "uppercase, weight {typography.font-weight-heading}, tracking-wide"
     radius: "rounded-none"
   button-secondary:
     background: "{color.secondary}"
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     shadow: "{elevation.shadow-sm}"
     text: "uppercase, weight {typography.font-weight-heading}, tracking-wide"
     radius: "rounded-none"
   input:
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     radius: "rounded-none"
     background: "{color.background}"
     focus: "background fills {color.secondary}, shadow appears, no ring"
