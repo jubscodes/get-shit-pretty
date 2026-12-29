@@ -14,11 +14,11 @@ tokens:
     primary: "#5E6AD2"
     primary-foreground: "#FFFFFF"
     secondary: "#EC4899"
-    secondary-foreground: "#FFFFFF"
+    secondary-foreground: "#050506"
     accent: "#06B6D4"
     accent-foreground: "#000000"
-    muted: "#A1A1AA"
-    muted-foreground: "#71717A"
+    muted: "#19191A"
+    muted-foreground: "#A1A1AA"
     destructive: "#EF4444"
     border: "rgba(255,255,255,0.06)"
     input: "rgba(255,255,255,0.06)"
@@ -103,7 +103,7 @@ patterns:
   button-secondary:
     background: "rgba(255,255,255,0.05)"
     border: "inset shadow only"
-    text: "weight 500, {color.on-background}"
+    text: "weight 500, {color.foreground}"
     radius: "{shape.border-radius-sm}"
     hover: "bg-white/[0.08], subtle outer glow"
   input:

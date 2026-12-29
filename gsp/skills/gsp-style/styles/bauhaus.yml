@@ -82,6 +82,8 @@ dark_mode:
     popover-foreground: "#F0F0F0"
     border: "#F0F0F0"
     input: "#F0F0F0"
+    muted: "#2B2B2B"
+    muted-foreground: "#929292"
 
 intensity:
   variance: 7     # asymmetric color-blocked sections, overlapping geometric shapes, broken grids
@@ -90,25 +92,25 @@ intensity:
 
 patterns:
   card:
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     shadow: "{elevation.shadow-md}"
     radius: "0px"
     background: "{color.background}"
     decoration: "small geometric shape (8px) in top-right corner — circle, square, or triangle in primary color"
   button-primary:
     background: "{color.primary}"
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     shadow: "{elevation.shadow-sm}"
     text: "uppercase, font-bold, tracking-wider, white"
     radius: "0px or rounded-full — binary extremes only"
   button-secondary:
     background: "{color.secondary}"
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     shadow: "{elevation.shadow-sm}"
     text: "uppercase, font-bold, tracking-wider, white"
     radius: "0px or rounded-full"
   input:
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     radius: "0px"
     background: "{color.background}"
     focus: "ring-2 ring-offset-2 ring-{color.primary}"
@@ -120,7 +122,7 @@ patterns:
   nav:
     logo: "three geometric shapes (circle, square, triangle) in primary colors"
     links: "uppercase font-bold tracking-wider, hover color shifts to primary"
-    border: "border-b-4 {shape.border-color}"
+    border: "border-b-4 {color.border}"
   layout:
     archetype: "constructivist-poster"
     max-width: "max-w-7xl"

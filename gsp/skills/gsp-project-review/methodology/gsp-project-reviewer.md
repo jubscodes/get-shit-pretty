@@ -39,7 +39,7 @@ Cross-reference these against design specs to validate the implementation.
 
 ## Quality Standards
 - Issues must reference actual codebase file paths and line numbers (not `.design/build/` paths)
-- Verdict must be clear: Pass, Conditional Pass, or Fail
+- Verdict must be clear: Pass (no Critical or Major issue open; Minor ones are fine), Conditional Pass (at least one Major issue open, none Critical), or Fail (any Critical issue)
 </methodology>
 
 <output>

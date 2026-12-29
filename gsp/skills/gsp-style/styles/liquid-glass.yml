@@ -11,33 +11,33 @@ tokens:
     card-foreground: "#1C1C1E"
     popover: "oklch(100% 0 0 / 0.60)"
     popover-foreground: "#1C1C1E"
-    primary: "#007AFF"
+    primary: "#0071ED"
     primary-foreground: "#FFFFFF"
     secondary: "#5856D6"
     secondary-foreground: "#FFFFFF"
     accent: "#FF2D55"
-    accent-foreground: "#FFFFFF"
+    accent-foreground: "#1C1C1E"
     muted: "#E5E5EA"
-    muted-foreground: "#8E8E93"
+    muted-foreground: "#656569"
     destructive: "#FF3B30"
     border: "oklch(100% 0 0 / 0.80)"
     input: "oklch(100% 0 0 / 0.80)"
-    ring: "#007AFF"
+    ring: "#0071ED"
     # Sidebar
     sidebar: "oklch(100% 0 0 / 0.60)"
     sidebar-foreground: "#1C1C1E"
-    sidebar-primary: "#007AFF"
+    sidebar-primary: "#0071ED"
     sidebar-primary-foreground: "#FFFFFF"
     sidebar-accent: "#E5E5EA"
     sidebar-accent-foreground: "#1C1C1E"
     sidebar-border: "oklch(100% 0 0 / 0.80)"
-    sidebar-ring: "#007AFF"
+    sidebar-ring: "#0071ED"
     # Extras
     success: "#34C759"
     warning: "#FF9500"
     info: "#5AC8FA"
     # Chart — data-viz colors (distinct, accessible at small sizes)
-    chart-1: "#007AFF"  # iOS blue (primary)
+    chart-1: "#0071ED"  # iOS blue (primary)
     chart-2: "#FF2D55"  # iOS red (accent)
     chart-3: "#34C759"  # iOS green (success)
     chart-4: "#FF9500"  # iOS orange (warning)
@@ -89,27 +89,27 @@ dark_mode:
     card-foreground: "#F5F5F7"
     popover: "oklch(100% 0 0 / 0.10)"
     popover-foreground: "#F5F5F7"
-    primary: "#007AFF"
+    primary: "#0071ED"
     primary-foreground: "#FFFFFF"
     secondary: "#5856D6"
     secondary-foreground: "#FFFFFF"
     accent: "#FF2D55"
-    accent-foreground: "#FFFFFF"
+    accent-foreground: "#000000"
     muted: "#1C1C1E"
     muted-foreground: "#8E8E93"
     destructive: "#FF3B30"
     border: "oklch(100% 0 0 / 0.18)"
     input: "oklch(100% 0 0 / 0.18)"
-    ring: "#007AFF"
+    ring: "#0071ED"
     # Sidebar
     sidebar: "oklch(100% 0 0 / 0.10)"
     sidebar-foreground: "#F5F5F7"
-    sidebar-primary: "#007AFF"
+    sidebar-primary: "#0071ED"
     sidebar-primary-foreground: "#FFFFFF"
     sidebar-accent: "#1C1C1E"
     sidebar-accent-foreground: "#F5F5F7"
     sidebar-border: "oklch(100% 0 0 / 0.18)"
-    sidebar-ring: "#007AFF"
+    sidebar-ring: "#0071ED"
 
 intensity:
   variance: 3     # clean Apple grid layouts, consistent spacing, restrained composition
@@ -118,9 +118,9 @@ intensity:
 
 patterns:
   card:
-    background: "{color.surface}"
+    background: "{color.card}"
     blur: "backdrop-blur-[2px] backdrop-saturate-[180%]"
-    border: "1px solid {shape.border-color}"
+    border: "1px solid {color.border}"
     shadow: "{elevation.shadow-md} with {glass.highlight}"
     radius: "{shape.border-radius-md}"
     inner-layer: "::after — backdrop-blur-[1px], bg-white/10, refraction edge shadow"
@@ -133,9 +133,9 @@ patterns:
     radius: "{shape.border-radius-sm}"
     hover: "bg darkens, shadow expands, specular brightens"
   button-secondary:
-    background: "{color.surface}"
+    background: "{color.card}"
     blur: "backdrop-blur-[2px] backdrop-saturate-[180%]"
-    border: "1px solid {shape.border-color}"
+    border: "1px solid {color.border}"
     text: "weight 600, {color.primary}"
     radius: "{shape.border-radius-sm}"
     shadow: "{elevation.shadow-sm}, inset 0 2px 8px white/20"

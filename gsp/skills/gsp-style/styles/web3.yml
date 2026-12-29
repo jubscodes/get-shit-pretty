@@ -17,8 +17,8 @@ tokens:
     secondary-foreground: "#000000"
     accent: "#FFD600"
     accent-foreground: "#000000"
-    muted: "#94A3B8"
-    muted-foreground: "#64748B"
+    muted: "#171718"
+    muted-foreground: "#94A3B8"
     destructive: "#EF4444"
     border: "rgba(247,147,26,0.3)"
     input: "rgba(247,147,26,0.3)"
@@ -86,13 +86,15 @@ dark_mode:
     foreground: "#FFFFFF"
     card: "#0F1115"
     card-foreground: "#FFFFFF"
-    muted: "#94A3B8"
-    muted-foreground: "#64748B"
+    muted: "#171718"
+    muted-foreground: "#94A3B8"
     border: "rgba(247,147,26,0.3)"
     input: "rgba(247,147,26,0.3)"
     sidebar: "#0F1115"
     sidebar-foreground: "#FFFFFF"
     sidebar-border: "rgba(247,147,26,0.3)"
+    popover: "#0F1115"
+    popover-foreground: "#FFFFFF"
 
 intensity:
   variance: 5     # asymmetric pricing scale, corner border accents, but grid-disciplined overall
@@ -104,7 +106,7 @@ patterns:
     border: "{shape.border-width} solid rgba(255,255,255,0.10)"
     shadow: "none resting, {elevation.shadow-md} on hover"
     radius: "{shape.border-radius-md}"
-    background: "{color.surface}"
+    background: "{color.card}"
     hover: "border shifts to {color.primary}/50, orange glow shadow appears, -translate-y-1"
   button-primary:
     background: "gradient from {color.secondary} to {color.primary}"

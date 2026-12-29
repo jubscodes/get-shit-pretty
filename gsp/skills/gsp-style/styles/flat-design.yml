@@ -12,12 +12,12 @@ tokens:
     popover: "#FAFAFA"
     popover-foreground: "#212121"
     primary: "#2196F3"
-    primary-foreground: "#FFFFFF"
+    primary-foreground: "#212121"
     secondary: "#4CAF50"
-    secondary-foreground: "#FFFFFF"
+    secondary-foreground: "#212121"
     accent: "#FF9800"
-    accent-foreground: "#FFFFFF"
-    muted: "#9E9E9E"
+    accent-foreground: "#212121"
+    muted: "#EDEDED"
     muted-foreground: "#616161"
     destructive: "#F44336"
     border: "transparent"
@@ -27,7 +27,7 @@ tokens:
     sidebar: "#FAFAFA"
     sidebar-foreground: "#212121"
     sidebar-primary: "#2196F3"
-    sidebar-primary-foreground: "#FFFFFF"
+    sidebar-primary-foreground: "#212121"
     sidebar-accent: "#F5F5F5"
     sidebar-accent-foreground: "#212121"
     sidebar-border: "transparent"
@@ -82,6 +82,8 @@ dark_mode:
     popover-foreground: "#FAFAFA"
     border: "transparent"
     input: "transparent"
+    muted: "#323232"
+    muted-foreground: "#9B9B9B"
 
 intensity:
   variance: 3     # rigid grid, predictable layout, geometric purity
@@ -93,7 +95,7 @@ patterns:
     border: "none"
     shadow: "none — zero shadows, ever"
     radius: "{shape.border-radius-md}"
-    background: "{color.surface} or soft color tint (blue-50, green-50)"
+    background: "{color.card} or soft color tint (blue-50, green-50)"
     padding: "p-6 to p-8"
   button-primary:
     background: "{color.primary}"
@@ -101,14 +103,14 @@ patterns:
     text: "weight 500, sentence case"
     radius: "{shape.border-radius-sm}"
   button-secondary:
-    background: "{color.surface}"
+    background: "{color.card}"
     border: "none"
-    text: "weight 500, {color.on-background}"
+    text: "weight 500, {color.foreground}"
     radius: "{shape.border-radius-sm}"
   input:
     border: "none resting, border-2 solid {color.primary} on focus"
     radius: "{shape.border-radius-sm}"
-    background: "{color.surface}"
+    background: "{color.card}"
     focus: "border-2 {color.primary} — hard border, no glow ring"
   badge:
     shape: "rounded-full, solid accent background"

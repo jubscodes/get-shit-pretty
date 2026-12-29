@@ -46,7 +46,7 @@ Count chunks per phase: count `.md` files in each phase directory (excluding IND
 ## Step 3: Calculate prettiness
 
 Brands: count completed/skipped phases out of 4
-Projects: count completed/skipped phases out of 6
+Projects: count completed/skipped phases out of 6. When all 6 are done but `review/acceptance-report.md` says Conditional Pass, show 90% with "issues open — see review/issues.md" instead of 100%
 
 Determine the Brand Mark diamond states:
 - First diamond = branding status (highest across all brands): `◇` none, `◈` in progress, `◆` all complete

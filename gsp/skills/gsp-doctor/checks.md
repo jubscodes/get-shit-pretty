@@ -165,6 +165,10 @@ If critique phase status is `needs-revision`:
 If critique/ contains chunks with "Critical" severity items:
 - If critique phase status is `complete` (not `needs-revision`) → INFO: "Critique has critical items but phase is marked complete. Verify issues were addressed."
 
+If the Review phase is `complete`, read the verdict in `review/acceptance-report.md`:
+- Conditional Pass → WARN: "Review passed with open issues. Fix them from `review/issues.md`, then re-run `/gsp-project-review`."
+- Fail → FAIL: "Review is marked complete but its verdict is Fail."
+
 No review issues → PASS
 
 **Check P9: Upgrade Detection**

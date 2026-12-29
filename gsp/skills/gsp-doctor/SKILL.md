@@ -126,15 +126,16 @@ INFO:
 
 ─── Summary ───────────────────────────
 
-{summary line based on score band}
+{summary line: failures first, then score band}
 ```
 
 **Verdict glyphs:** ✅ PASS · ⚠️ WARN · ❌ FAIL · ℹ️ INFO
 **Health emoji:** 90–100: 💚 · 70–89: 💛 · 50–69: 🟠 · 0–49: ❤️
 **Health bar:** 20-char using █ and ░.
 
-**Summary lines by score band:**
-- `≥ 90` — "Project is healthy. Ship it! 🚀"
+**Summary line:** any FAIL in any section, installation and stack included, overrides the score: "Not ready to ship: {N} check(s) failed. Fix the failures above first." and the health emoji is ❤️. With no FAIL, use the score band:
+- `≥ 90`, no WARN — "Project is healthy. Ship it! 🚀"
+- `≥ 90`, any WARN — "Project is in good shape. Look at the warnings above before you ship."
 - `70–89` — "Project has minor issues. Address warnings when convenient."
 - `50–69` — "Project needs attention. Fix the warnings above."
 - `< 50` — "Project has significant issues. Address failures first."

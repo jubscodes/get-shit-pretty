@@ -11,33 +11,33 @@ tokens:
     card-foreground: "#3D4852"
     popover: "#E0E5EC"
     popover-foreground: "#3D4852"
-    primary: "#6C63FF"
+    primary: "#6860F6"
     primary-foreground: "#FFFFFF"
     secondary: "#38B2AC"
-    secondary-foreground: "#FFFFFF"
+    secondary-foreground: "#000000"
     accent: "#E0E5EC"
     accent-foreground: "#3D4852"
-    muted: "#8B95A5"
-    muted-foreground: "#6B7280"
+    muted: "#D3D8E0"
+    muted-foreground: "#555E6A"
     destructive: "#DC2626"
     border: "#C8D0DC"
     input: "#C8D0DC"
-    ring: "#6C63FF"
+    ring: "#6860F6"
     # Sidebar
     sidebar: "#D8DDE6"
     sidebar-foreground: "#3D4852"
-    sidebar-primary: "#6C63FF"
+    sidebar-primary: "#6860F6"
     sidebar-primary-foreground: "#FFFFFF"
     sidebar-accent: "#E0E5EC"
     sidebar-accent-foreground: "#3D4852"
     sidebar-border: "#C8D0DC"
-    sidebar-ring: "#6C63FF"
+    sidebar-ring: "#6860F6"
     # Extras
     success: "#16A34A"
     warning: "#D97706"
     info: "#3B82F6"
     # Chart — data-viz colors (distinct, accessible at small sizes)
-    chart-1: "#6C63FF"  # soft violet (primary)
+    chart-1: "#6860F6"  # soft violet (primary)
     chart-2: "#38B2AC"  # soft teal (secondary)
     chart-3: "#D97706"  # warm amber
     chart-4: "#16A34A"  # muted green
@@ -100,7 +100,7 @@ patterns:
     background: "{color.background}"
     border: "none"
     shadow: "{elevation.shadow-md}"
-    text: "weight 500, {color.on-background}"
+    text: "weight 500, {color.foreground}"
     radius: "{shape.border-radius-sm}"
   input:
     border: "none — depth from inset shadow only"
@@ -132,7 +132,7 @@ constraints:
     - "hard hex shadows — always use rgba for transparency and blending"
     - "sharp corners below rounded-2xl (16px) — too sharp for pillow aesthetic"
     - "colored or gradient backgrounds — monochromatic {color.background} only"
-    - "light gray text (#A0AEC0) for body — minimum {color.muted} for WCAG AA"
+    - "light gray text (#A0AEC0) for body — minimum {color.muted-foreground} for WCAG AA"
   always:
     - "dual opposing shadows (light top-left + dark bottom-right) on every extruded element"
     - "inset shadows (reversed direction) on every pressed/recessed element"

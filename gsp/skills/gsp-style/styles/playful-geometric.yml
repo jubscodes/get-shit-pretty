@@ -12,13 +12,13 @@ tokens:
     popover: "#FFFFFF"
     popover-foreground: "#1E293B"
     primary: "#3B82F6"
-    primary-foreground: "#FFFFFF"
+    primary-foreground: "#000000"
     secondary: "#F472B6"
-    secondary-foreground: "#FFFFFF"
-    accent: "#8B5CF6"
+    secondary-foreground: "#1E293B"
+    accent: "#8558EC"
     accent-foreground: "#FFFFFF"
     muted: "#CBD5E1"
-    muted-foreground: "#64748B"
+    muted-foreground: "#4E5C71"
     destructive: "#EF4444"
     border: "#1E293B"
     input: "#1E293B"
@@ -27,8 +27,8 @@ tokens:
     sidebar: "#FFFFFF"
     sidebar-foreground: "#1E293B"
     sidebar-primary: "#3B82F6"
-    sidebar-primary-foreground: "#FFFFFF"
-    sidebar-accent: "#8B5CF6"
+    sidebar-primary-foreground: "#000000"
+    sidebar-accent: "#8558EC"
     sidebar-accent-foreground: "#FFFFFF"
     sidebar-border: "#1E293B"
     sidebar-ring: "#3B82F6"
@@ -39,14 +39,14 @@ tokens:
     # Chart — data-viz colors (distinct, accessible at small sizes)
     chart-1: "#3B82F6"  # confetti blue (primary)
     chart-2: "#F472B6"  # confetti pink (secondary)
-    chart-3: "#8B5CF6"  # confetti violet (accent)
+    chart-3: "#8558EC"  # confetti violet (accent)
     chart-4: "#FBBF24"  # confetti amber
     chart-5: "#34D399"  # confetti mint
 
   color-rotate:
     blue: "#3B82F6"
     pink: "#F472B6"
-    violet: "#8B5CF6"
+    violet: "#8558EC"
     amber: "#FBBF24"
     mint: "#34D399"
 
@@ -86,13 +86,15 @@ dark_mode:
     foreground: "#F8FAFC"
     card: "#334155"
     card-foreground: "#F8FAFC"
-    muted: "#475569"
-    muted-foreground: "#94A3B8"
+    muted: "#2F3A4A"
+    muted-foreground: "#A0ADC0"
     border: "#F8FAFC"
     input: "#F8FAFC"
     sidebar: "#334155"
     sidebar-foreground: "#F8FAFC"
     sidebar-border: "#F8FAFC"
+    popover: "#334155"
+    popover-foreground: "#F8FAFC"
 
 intensity:
   variance: 7     # Memphis shapes, confetti decoration, blob radii, rotated elements
@@ -101,36 +103,36 @@ intensity:
 
 patterns:
   card:
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     shadow: "{elevation.shadow-lg} — hard offset, no blur"
     radius: "{shape.border-radius-md} (rounded-xl)"
-    background: "{color.surface}"
+    background: "{color.card}"
     decoration: "floating circle icon half-in/half-out of top border, colored shadow for featured (pink or amber)"
     hover: "rotate -1deg, scale 1.02 — wiggle sticker effect"
   button-primary:
     background: "{color.accent}"
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     shadow: "{elevation.shadow-sm}"
     text: "font-bold text-white"
     radius: "rounded-full — pill shape always"
     icon: "ArrowRight in circular white background inside button"
   button-secondary:
     background: "transparent"
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     shadow: "none"
-    text: "{color.on-background}"
+    text: "{color.foreground}"
     radius: "rounded-full"
     fill: "hover fills {color.warning} (amber/yellow) — surprise color pop"
   input:
-    border: "2px solid {shape.border-color}"
+    border: "2px solid {color.border}"
     radius: "{shape.border-radius-md}"
-    background: "{color.surface}"
+    background: "{color.card}"
     shadow: "4px 4px 0px transparent resting, 4px 4px 0px {color.accent} on focus"
     focus: "border {color.accent}, hard color shadow appears"
     label: "bold uppercase text-sm tracking-wide above input"
   badge:
     shape: "rounded-full, {shape.border-width} border, accent background rotated per badge"
-    text: "font-bold text-sm, white on colored background"
+    text: "font-bold text-sm, the matching {color.*-foreground} on colored background"
     decoration: "rotate-2 to rotate-6, sticker-style offset"
   nav:
     logo: "display font (Fredoka One), colored accent, bouncy hover"
@@ -153,7 +155,7 @@ constraints:
     - "muted or desaturated colors — palette is punchy, high-saturation candy colors"
     - "serious or corporate typography — display font must feel friendly and rounded"
     - "empty background sections — fill with dot grids, confetti, or squiggles"
-    - "matching shadow color to element — shadows are always dark ({color.on-background}) or accent-colored"
+    - "matching shadow color to element — shadows are always dark ({color.foreground}) or accent-colored"
     - "static decorative shapes — shapes should bounce, wiggle, or float"
   always:
     - "hard-offset shadows (no blur) on every elevated element"

@@ -14,10 +14,10 @@ tokens:
     primary: "#5D7052"
     primary-foreground: "#FFFFFF"
     secondary: "#C18C5D"
-    secondary-foreground: "#FFFFFF"
+    secondary-foreground: "#2C2C24"
     accent: "#E6DCCD"
     accent-foreground: "#2C2C24"
-    muted: "#6B7280"
+    muted: "#ECEBE7"
     muted-foreground: "#4B5563"
     destructive: "#DC2626"
     border: "rgba(93,112,82,0.15)"
@@ -86,13 +86,15 @@ dark_mode:
     foreground: "#E6DCCD"
     card: "#2C2C24"
     card-foreground: "#E6DCCD"
-    muted: "#4B5563"
-    muted-foreground: "#6B7280"
+    muted: "#2E2D26"
+    muted-foreground: "#929499"
     border: "rgba(230,220,205,0.12)"
     input: "rgba(230,220,205,0.12)"
     sidebar: "#2C2C24"
     sidebar-foreground: "#E6DCCD"
     sidebar-border: "rgba(230,220,205,0.12)"
+    popover: "#2C2C24"
+    popover-foreground: "#E6DCCD"
 
 intensity:
   variance: 7
@@ -101,7 +103,7 @@ intensity:
 
 patterns:
   card:
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     shadow: "{elevation.shadow-sm} — color-tinted, never pure black"
     radius: "rounded-[2rem] base, asymmetric on features (rounded-tl-[4rem])"
     background: "#FEFEFA over page background"
@@ -118,7 +120,7 @@ patterns:
     text: "{color.secondary}, sentence case"
     shape: "rounded-full"
   input:
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     shape: "rounded-full"
     background: "bg-white/50 — semi-transparent, shows grain beneath"
     focus: "ring-2 ring-{color.primary}/30 ring-offset-2"

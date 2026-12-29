@@ -17,7 +17,7 @@ tokens:
     secondary-foreground: "#000000"
     accent: "#FFFFFF"
     accent-foreground: "#0A0A0A"
-    muted: "#737373"
+    muted: "#1D1D1D"
     muted-foreground: "#A3A3A3"
     destructive: "#EF4444"
     border: "#262626"
@@ -94,23 +94,23 @@ intensity:
 
 patterns:
   card:
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     shadow: "none — depth from typographic layering only"
     radius: "0px"
-    background: "{color.surface}"
+    background: "{color.card}"
   button-primary:
     style: "text-only with animated underline — no background fill"
     text: "{color.primary}, uppercase, tracking-wider (0.1em), weight 600"
     underline: "absolute h-0.5 bg-{color.primary}, scale-x-100 resting"
   button-secondary:
     background: "transparent → fills on hover"
-    border: "1px solid {color.on-background}"
-    text: "{color.on-background}, uppercase, tracking-wider"
+    border: "1px solid {color.foreground}"
+    text: "{color.foreground}, uppercase, tracking-wider"
     radius: "0px"
   input:
-    border: "1px solid {shape.border-color}"
+    border: "1px solid {color.border}"
     radius: "0px"
-    background: "{color.surface}"
+    background: "{color.card}"
     focus: "border-{color.primary} — border-only focus, no glow"
   badge:
     shape: "sharp corners, thin border"

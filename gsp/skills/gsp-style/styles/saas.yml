@@ -14,11 +14,11 @@ tokens:
     primary: "#0052FF"
     primary-foreground: "#FFFFFF"
     secondary: "#4D7CFF"
-    secondary-foreground: "#FFFFFF"
+    secondary-foreground: "#0F172A"
     accent: "#F1F5F9"
     accent-foreground: "#0F172A"
-    muted: "#64748B"
-    muted-foreground: "#94A3B8"
+    muted: "#ECECEE"
+    muted-foreground: "#5F6B7F"
     destructive: "#EF4444"
     border: "#E2E8F0"
     input: "#E2E8F0"
@@ -82,13 +82,15 @@ dark_mode:
     foreground: "#F1F5F9"
     card: "#1E293B"
     card-foreground: "#F1F5F9"
-    muted: "#64748B"
+    muted: "#21293B"
     muted-foreground: "#94A3B8"
     border: "#334155"
     input: "#334155"
     sidebar: "#1E293B"
     sidebar-foreground: "#F1F5F9"
     sidebar-border: "#334155"
+    popover: "#1E293B"
+    popover-foreground: "#F1F5F9"
 
 intensity:
   variance: 4     # structured layouts with strategic asymmetry (hero 1.1fr/0.9fr), not chaotic
@@ -97,7 +99,7 @@ intensity:
 
 patterns:
   card:
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     shadow: "{elevation.shadow-md} resting, {elevation.shadow-xl} on hover"
     radius: "{shape.border-radius-md}"
     background: "{color.background}"
@@ -111,12 +113,12 @@ patterns:
     icon: "arrow-right translates +1 on hover"
   button-secondary:
     background: "transparent"
-    border: "{shape.border-width} solid {shape.border-color}"
-    text: "weight 500, sentence case, {color.on-background}"
+    border: "{shape.border-width} solid {color.border}"
+    text: "weight 500, sentence case, {color.foreground}"
     radius: "{shape.border-radius-md}"
     hover: "border shifts to {color.primary}/30, shadow appears"
   input:
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     radius: "{shape.border-radius-md}"
     background: "transparent or {color.accent}/10"
     focus: "ring-2 ring-{color.primary} ring-offset-2"
@@ -142,7 +144,7 @@ constraints:
   never:
     - "flat dark sections without dot-pattern texture — inverted sections need texture"
     - "more than one gradient direction per element — 135deg diagonal or horizontal only"
-    - "pure black text — use deep slate {color.on-background}"
+    - "pure black text — use deep slate {color.foreground}"
     - "decorative rotations or skew — this is polished, not playful"
     - "hard-offset shadows — all shadows soft and diffused"
     - "more than two accent colors — single gradient pair only"

@@ -14,7 +14,7 @@ tokens:
     primary: "#FF3AF2"
     primary-foreground: "#000000"
     secondary: "#7B2FFF"
-    secondary-foreground: "#000000"
+    secondary-foreground: "#FFFFFF"
     accent: "#00F5D4"
     accent-foreground: "#000000"
     muted: "#2D1B4E"

@@ -17,8 +17,8 @@ tokens:
     secondary-foreground: "#FFFFFF"
     accent: "#DC2626"
     accent-foreground: "#FFFFFF"
-    muted: "#666666"
-    muted-foreground: "#888888"
+    muted: "#E3E3DF"
+    muted-foreground: "#636363"
     destructive: "#DC2626"
     border: "#D4D4D4"
     input: "#D4D4D4"
@@ -86,28 +86,28 @@ intensity:
 
 patterns:
   card:
-    border: "{shape.border-width} solid {color.on-background}"
-    shadow: "none resting, 4px 4px 0px 0px {color.on-background} on hover"
+    border: "{shape.border-width} solid {color.foreground}"
+    shadow: "none resting, 4px 4px 0px 0px {color.foreground} on hover"
     radius: "0px"
     background: "{color.background}"
     header: "border-b-4 separator, optional inverted (black bg, white text)"
   button-primary:
-    background: "{color.on-background}"
+    background: "{color.foreground}"
     border: "1px solid transparent"
     shadow: "none"
     text: "uppercase, weight {typography.font-weight-heading}, tracking-widest, font-ui"
     radius: "0px"
   button-secondary:
     background: "transparent"
-    border: "{shape.border-width} solid {color.on-background}"
+    border: "{shape.border-width} solid {color.foreground}"
     shadow: "none"
     text: "uppercase, weight {typography.font-weight-heading}, tracking-widest"
     radius: "0px"
   input:
-    border: "border-b-2 {color.on-background} only — no full border"
+    border: "border-b-2 {color.foreground} only — no full border"
     radius: "0px"
     background: "transparent"
-    focus: "background fills {color.surface}, no ring, no outline"
+    focus: "background fills {color.card}, no ring, no outline"
     height: "h-12"
     font: "monospace"
   badge:
@@ -118,7 +118,7 @@ patterns:
     logo: "serif font-black, edition metadata (Vol. 1 | Date | City)"
     links: "uppercase tracking-widest font-sans, hover turns {color.accent}"
     mobile: "hamburger as bordered square"
-    border: "border-b-4 {color.on-background}"
+    border: "border-b-4 {color.foreground}"
   layout:
     archetype: "editorial-grid"
     max-width: "max-w-screen-xl"
@@ -157,7 +157,7 @@ effects:
   active:
     button: "translate covers shadow offset, mechanical click"
   focus:
-    general: "ring-2 ring-{color.on-background} ring-offset-2"
+    general: "ring-2 ring-{color.foreground} ring-offset-2"
   transition: "duration-100 to duration-200, ease-out"
 
 compatibility: [monochrome, swiss-minimalist, academia]

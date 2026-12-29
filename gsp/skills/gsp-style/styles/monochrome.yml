@@ -17,8 +17,8 @@ tokens:
     secondary-foreground: "#FFFFFF"
     accent: "#000000"
     accent-foreground: "#FFFFFF"
-    muted: "#525252"
-    muted-foreground: "#737373"
+    muted: "#EBEBEB"
+    muted-foreground: "#525252"
     destructive: "#000000"
     border: "#000000"
     input: "#000000"
@@ -96,7 +96,7 @@ dark_mode:
     accent: "#FFFFFF"
     accent-foreground: "#000000"
     muted: "#171717"
-    muted-foreground: "#737373"
+    muted-foreground: "#818181"
     destructive: "#FFFFFF"
     border: "#FFFFFF"
     input: "#FFFFFF"
@@ -118,7 +118,7 @@ intensity:
 
 patterns:
   card:
-    border: "{shape.border-width} solid {shape.border-color}"
+    border: "{shape.border-width} solid {color.border}"
     shadow: "none — zero shadows, depth from inversion and borders"
     radius: "0px"
     background: "{color.background}"
@@ -129,11 +129,11 @@ patterns:
     radius: "0px"
   button-secondary:
     background: "transparent"
-    border: "{shape.border-width} solid {shape.border-color}"
-    text: "uppercase, tracking-widest, {color.on-background}"
+    border: "{shape.border-width} solid {color.border}"
+    text: "uppercase, tracking-widest, {color.foreground}"
     radius: "0px"
   input:
-    border: "border-b {shape.border-width} solid {shape.border-color}"
+    border: "border-b {shape.border-width} solid {color.border}"
     radius: "0px"
     background: "{color.background}"
     focus: "border thickens to 4px — border-only focus, no ring, no glow"
