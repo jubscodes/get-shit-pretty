@@ -21,8 +21,6 @@ bunx get-shit-pretty
 
 <br>
 
-*"GSD gets shit done. GSP gets shit pretty."*
-
 *Brief to build. In your terminal.*
 
 <br>
@@ -581,7 +579,7 @@ See [CLAUDE.md](CLAUDE.md) for editing rules, architecture details, and key file
 
 ## License
 
-MIT License. See [LICENSE](LICENSE) for details.
+MIT License. See [LICENSE](LICENSE) for details, and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for code GSP reuses.
 
 ---
 

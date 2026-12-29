@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Claude Code Statusline - GSP Edition
 // Shows: model | phase + prettiness | current task | context usage
+// Parts derived from get-shit-done, MIT License, Copyright (c) 2025 Lex Christopherson.
+// Full notice: THIRD_PARTY_NOTICES.md in the get-shit-pretty package.
 
 const fs = require('fs');
 const path = require('path');
