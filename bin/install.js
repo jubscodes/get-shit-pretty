@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Parts derived from get-shit-done, MIT License, Copyright (c) 2025 Lex Christopherson.
+// Full notice: THIRD_PARTY_NOTICES.md in the get-shit-pretty package.
 
 const fs = require('fs');
 const path = require('path');
@@ -79,59 +81,82 @@ const yellow = c.warning;
 const dim = c.dim;
 const reset = c.reset;
 
-// Get version from package.json
-const pkg = require('../package.json');
+const pkg = require(path.join(__dirname, '..', 'package.json'));
 
-// Parse args
-const args = process.argv.slice(2);
-const hasGlobal = args.includes('--global') || args.includes('-g');
-const hasLocal = args.includes('--local') || args.includes('-l');
-const hasClaude = args.includes('--claude');
-const hasOpencode = args.includes('--opencode');
-const hasGemini = args.includes('--gemini');
-const hasCodex = args.includes('--codex');
-const hasAll = args.includes('--all');
-const hasUninstall = args.includes('--uninstall') || args.includes('-u');
-const hasHelp = args.includes('--help') || args.includes('-h');
-const hasQuiet = args.includes('--quiet') || args.includes('-q');
-const forceStatusline = args.includes('--force-statusline');
+const say = {
+  ok: msg => console.log(`  ${c.success}✓${reset} ${msg}`),
+  warn: msg => console.log(`  ${yellow}!${reset} ${msg}`),
+};
 
-// Runtime selection
-let selectedRuntimes = [];
-if (hasAll) {
-  selectedRuntimes = ['claude', 'opencode', 'gemini', 'codex'];
-} else {
-  if (hasClaude) selectedRuntimes.push('claude');
-  if (hasOpencode) selectedRuntimes.push('opencode');
-  if (hasGemini) selectedRuntimes.push('gemini');
-  if (hasCodex) selectedRuntimes.push('codex');
-}
+// ── Runtimes ──
 
-// Parse --config-dir argument
-function parseConfigDirArg() {
-  const idx = args.findIndex(a => a === '--config-dir' || a === '-c');
-  if (idx !== -1) {
-    const next = args[idx + 1];
-    if (!next || next.startsWith('-')) {
-      console.error(`  ${yellow}--config-dir requires a path argument${reset}`);
-      process.exit(1);
-    }
-    return next;
-  }
-  const eqArg = args.find(a => a.startsWith('--config-dir=') || a.startsWith('-c='));
-  if (eqArg) {
-    const val = eqArg.slice(eqArg.indexOf('=') + 1);
-    if (!val) {
-      console.error(`  ${yellow}--config-dir requires a non-empty path${reset}`);
-      process.exit(1);
-    }
-    return val;
-  }
-  return null;
-}
-const explicitConfigDir = parseConfigDirArg();
+// Everything that differs between the supported tools, by the name of its --flag.
+// dir: config folder inside a project. home: global one, from $HOME. env: overrides of the global one, first set wins.
+const RUNTIMES = {
+  claude: {
+    label: 'Claude Code', dir: '.claude', home: ['.claude'],
+    env: [['CLAUDE_CONFIG_DIR', d => d]],
+  },
+  opencode: {
+    label: 'OpenCode', dir: '.opencode', home: ['.config', 'opencode'],
+    env: [
+      ['OPENCODE_CONFIG_DIR', d => d],
+      ['OPENCODE_CONFIG', file => path.dirname(file)],
+      ['XDG_CONFIG_HOME', d => path.join(d, 'opencode')],
+    ],
+  },
+  gemini: {
+    label: 'Gemini', dir: '.gemini', home: ['.gemini'],
+    env: [['GEMINI_CONFIG_DIR', d => d]],
+  },
+  codex: {
+    label: 'Codex', dir: '.codex', home: ['.codex'],
+    env: [['CODEX_CONFIG_DIR', d => d]],
+  },
+};
+const RUNTIME_NAMES = Object.keys(RUNTIMES);
+
+// ── Command line ──
+
+const FLAGS = {
+  '--global': 'global', '-g': 'global',
+  '--local': 'local', '-l': 'local',
+  '--all': 'all',
+  '--uninstall': 'uninstall', '-u': 'uninstall',
+  '--force-statusline': 'forceStatusline',
+  '--quiet': 'quiet', '-q': 'quiet',
+  '--help': 'help', '-h': 'help',
+};
 // Every runtime would land in that one dir, each deleting the previous one's files through its manifest
 const CONFIG_DIR_ONE_RUNTIME = '--config-dir takes one runtime at a time: run once per runtime (e.g. --claude --config-dir <dir>), each with its own directory';
+
+/** Reads the arguments into { runtimes, configDir, problem, <flag>: true }. Reports a bad argument, never acts on it. */
+function parseCli(argv) {
+  const cli = { runtimes: [], configDir: null, problem: null };
+  const named = new Set();
+  const reject = msg => { cli.problem = cli.problem || msg; };
+  const setConfigDir = dir => {
+    if (!dir) reject('--config-dir needs a path');
+    else if (cli.configDir === null) cli.configDir = dir;
+  };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    const inline = /^(?:--config-dir|-c)=(.*)$/s.exec(arg);
+    if (inline) setConfigDir(inline[1]);
+    else if (arg === '--config-dir' || arg === '-c') {
+      const hasPath = i + 1 < argv.length && !argv[i + 1].startsWith('-');
+      setConfigDir(hasPath ? argv[++i] : '');
+    }
+    else if (Object.hasOwn(FLAGS, arg)) cli[FLAGS[arg]] = true;
+    else if (arg.startsWith('--') && Object.hasOwn(RUNTIMES, arg.slice(2))) named.add(arg.slice(2));
+    // A typo (--uninstal, --glboal) must stop the run, not fall through to an install
+    else reject(`unknown option: ${arg}${reset}\n  Run with --help to see the options.`);
+  }
+  cli.runtimes = RUNTIME_NAMES.filter(r => cli.all || named.has(r));
+  return cli;
+}
+
+const cli = parseCli(process.argv.slice(2));
 
 // Taglines
 const taglines = [
@@ -185,129 +210,64 @@ const emptyLine =    `${indent}${c.dim}│${c.reset}${' '.repeat(innerWidth)}${c
 const boxLine = (content) => `${indent}${c.dim}│${c.reset}${centerInBox(content, innerWidth)}${c.dim}│${c.reset}`;
 const sparkle = (d) => boxLine(`${c.dim}${sparkleLine(innerWidth - 4, d)}${c.reset}`);
 
-const banner = '\n' +
-  topBorder + '\n' +
-  (showSparkles ? sparkle('dense') + '\n' : '') +
-  (showSparkles ? sparkle('dense') + '\n' : '') +
-  emptyLine + '\n' +
-  boxLine(rampText) + '\n' +
-  emptyLine + '\n' +
-  (showSparkles ? sparkle('dense') + '\n' : '') +
-  (showSparkles ? sparkle('dense') + '\n' : '') +
-  bottomBorder + '\n' +
-  '\n' +
-  `  ${c.bold}${c.accent}/gsp${c.reset} ${c.tertiary}◇◇${c.reset}\n` +
-  `  ${c.dim}${tagline}${c.reset}\n`;
+const banner = [
+  '',
+  topBorder,
+  ...(showSparkles ? [sparkle('dense'), sparkle('dense')] : []),
+  emptyLine,
+  boxLine(rampText),
+  emptyLine,
+  ...(showSparkles ? [sparkle('dense'), sparkle('dense')] : []),
+  bottomBorder,
+  '',
+  `  ${c.bold}${c.accent}/gsp${c.reset} ${c.tertiary}◇◇${c.reset}`,
+  `  ${c.dim}${tagline}${c.reset}`,
+  '',
+].join('\n');
 
-console.log(banner);
+const HELP = `  ${yellow}Usage:${reset} pnpm dlx get-shit-pretty [options]   ${dim}# or: bunx get-shit-pretty [options]${reset}
 
-// A typo (--uninstal, --glboal) must stop the run, not fall through to an install
-const KNOWN_FLAGS = ['--global', '-g', '--local', '-l', '--claude', '--opencode', '--gemini', '--codex', '--all',
-  '--uninstall', '-u', '--config-dir', '-c', '--force-statusline', '--quiet', '-q', '--help', '-h'];
-const unknownArg = args.find((a, i) => !KNOWN_FLAGS.includes(a) && !/^(--config-dir|-c)=/.test(a) && !['--config-dir', '-c'].includes(args[i - 1]));
-if (unknownArg !== undefined && require.main === module) {
-  console.error(`  ${yellow}unknown option: ${unknownArg}${reset}\n  Run with --help to see the options.\n`);
-  process.exit(1);
-}
+  ${yellow}Where:${reset}
+    ${cyan}-g, --global${reset}              Every project (your config directory)
+    ${cyan}-l, --local${reset}               This project only (current directory)
+    ${cyan}-c, --config-dir <path>${reset}   A config directory of your choice
 
-// Help
-if (hasHelp) {
-  console.log(`  ${yellow}Usage:${reset} pnpm dlx get-shit-pretty [options]   ${dim}# or: bunx get-shit-pretty [options]${reset}\n
-  ${yellow}Options:${reset}
-    ${cyan}-g, --global${reset}              Install globally (to config directory)
-    ${cyan}-l, --local${reset}               Install locally (to current directory)
-    ${cyan}--claude${reset}                  Install for Claude Code only
-    ${cyan}--opencode${reset}                Install for OpenCode only
-    ${cyan}--gemini${reset}                  Install for Gemini only
-    ${cyan}--codex${reset}                   Install for Codex CLI only
-    ${cyan}--all${reset}                     Install for all runtimes
-    ${cyan}-u, --uninstall${reset}           Uninstall GSP (remove GSP files only)
-    ${cyan}-c, --config-dir <path>${reset}   Specify custom config directory
-    ${cyan}--force-statusline${reset}        Replace existing statusline config
-    ${cyan}-q, --quiet${reset}               Skip onboarding message
-    ${cyan}-h, --help${reset}                Show this help message
+  ${yellow}Which tools:${reset}
+    ${cyan}--claude${reset}                  Claude Code
+    ${cyan}--opencode${reset}                OpenCode
+    ${cyan}--gemini${reset}                  Gemini
+    ${cyan}--codex${reset}                   Codex
+    ${cyan}--all${reset}                     All four
+
+  ${yellow}Other:${reset}
+    ${cyan}-u, --uninstall${reset}           Remove GSP and nothing else
+    ${cyan}--force-statusline${reset}        Use the GSP statusline even if you have one (uninstall restores yours)
+    ${cyan}-q, --quiet${reset}               Leave out the getting-started text
+    ${cyan}-h, --help${reset}                Show this text
 
   ${yellow}Examples:${reset}
-    ${dim}# Interactive install (prompts for runtime and location)${reset}
-    pnpm dlx get-shit-pretty
+    pnpm dlx get-shit-pretty                                ${dim}# asks what to install, and where${reset}
+    pnpm dlx get-shit-pretty --claude --global              ${dim}# Claude Code, every project${reset}
+    pnpm dlx get-shit-pretty --all --local                  ${dim}# all four tools, this project${reset}
+    pnpm dlx get-shit-pretty --claude --global --uninstall  ${dim}# take it out again${reset}
+`;
 
-    ${dim}# Install for Claude Code globally${reset}
-    pnpm dlx get-shit-pretty --claude --global
+// ── Paths ──
 
-    ${dim}# Install for all runtimes globally${reset}
-    pnpm dlx get-shit-pretty --all --global
+const untilde = p => p.replace(/^~(?=\/)/, () => os.homedir());
+const tilde = p => p.replace(os.homedir(), '~');
 
-    ${dim}# Install to current project only${reset}
-    pnpm dlx get-shit-pretty --claude --local
-
-    ${dim}# Uninstall GSP from Claude Code globally${reset}
-    pnpm dlx get-shit-pretty --claude --global --uninstall
-`);
-  process.exit(0);
-}
-
-// ──────────────────────────────────────────────────────
-// Utility functions
-// ──────────────────────────────────────────────────────
-
-function expandTilde(filePath) {
-  if (filePath && filePath.startsWith('~/')) {
-    return path.join(os.homedir(), filePath.slice(2));
-  }
-  return filePath;
-}
-
-function getDirName(runtime) {
-  if (runtime === 'opencode') return '.opencode';
-  if (runtime === 'gemini') return '.gemini';
-  if (runtime === 'codex') return '.codex';
-  return '.claude';
-}
-
-function getGlobalDir(runtime, explicitDir = null) {
-  if (explicitDir) return expandTilde(explicitDir);
-
-  if (runtime === 'opencode') {
-    if (process.env.OPENCODE_CONFIG_DIR) return expandTilde(process.env.OPENCODE_CONFIG_DIR);
-    if (process.env.OPENCODE_CONFIG) return path.dirname(expandTilde(process.env.OPENCODE_CONFIG));
-    if (process.env.XDG_CONFIG_HOME) return path.join(expandTilde(process.env.XDG_CONFIG_HOME), 'opencode');
-    return path.join(os.homedir(), '.config', 'opencode');
-  }
-
-  if (runtime === 'gemini') {
-    if (process.env.GEMINI_CONFIG_DIR) return expandTilde(process.env.GEMINI_CONFIG_DIR);
-    return path.join(os.homedir(), '.gemini');
-  }
-
-  if (runtime === 'codex') {
-    if (process.env.CODEX_CONFIG_DIR) return expandTilde(process.env.CODEX_CONFIG_DIR);
-    return path.join(os.homedir(), '.codex');
-  }
-
-  // Claude
-  if (process.env.CLAUDE_CONFIG_DIR) return expandTilde(process.env.CLAUDE_CONFIG_DIR);
-  return path.join(os.homedir(), '.claude');
+function getGlobalDir(runtime, configDir = null) {
+  if (configDir) return untilde(configDir);
+  const { env, home } = RUNTIMES[runtime];
+  const override = env.find(([name]) => process.env[name]);
+  return override ? override[1](untilde(process.env[override[0]])) : path.join(os.homedir(), ...home);
 }
 
 function getCodexSkillsDir(isGlobal) {
   return isGlobal
     ? path.join(os.homedir(), '.agents', 'skills')
     : path.join(process.cwd(), '.agents', 'skills');
-}
-
-function getConfigDirFromHome(runtime, isGlobal) {
-  if (!isGlobal) return `'${getDirName(runtime)}'`;
-  if (runtime === 'opencode') return "'.config', 'opencode'";
-  if (runtime === 'gemini') return "'.gemini'";
-  if (runtime === 'codex') return "'.codex'";
-  return "'.claude'";
-}
-
-function getRuntimeLabel(runtime) {
-  if (runtime === 'opencode') return 'OpenCode';
-  if (runtime === 'gemini') return 'Gemini';
-  if (runtime === 'codex') return 'Codex';
-  return 'Claude Code';
 }
 
 // Real path of settings.json (through a dotfiles symlink), or null when absent. A dangling symlink throws.
@@ -352,7 +312,7 @@ function writeSettings(settingsPath, settings) {
 }
 
 function getTargetDir(runtime, isGlobal) {
-  return path.resolve(isGlobal ? getGlobalDir(runtime, explicitConfigDir) : path.join(process.cwd(), getDirName(runtime)));
+  return path.resolve(isGlobal ? getGlobalDir(runtime, cli.configDir) : path.join(process.cwd(), RUNTIMES[runtime].dir));
 }
 
 // --local run from $HOME: the "project" dir is the global config dir, so project-relative paths would land in global settings
@@ -376,12 +336,13 @@ function fatal(e) {
   process.exit(1);
 }
 
-// ──────────────────────────────────────────────────────
+// ── Install manifest ──
+
 // Install manifest: <target>/gsp-manifest.json lists every path an install created,
 // so re-install and uninstall delete those and nothing else.
-// ──────────────────────────────────────────────────────
 
 const MANIFEST_FILE = 'gsp-manifest.json';
+const STATUSLINE_FILE = 'gsp-statusline.js';
 let created = null; // absolute paths created by the running install; null when not recording (e.g. tests)
 
 function mkdirp(dir) {
@@ -431,6 +392,7 @@ function manifestRoots(targetDir, runtime, isGlobal) {
 }
 
 // The only paths (relative to the runtime dir) GSP ever writes. settings.json and the manifest never match.
+// statusline-dispatcher.js: installed up to 0.11.0, still removed on upgrade and uninstall.
 const OWNED_PATH = /^(?:(?:skills|agents|templates)(?:\/.*)?|VERSION|hooks|hooks\/(?:gsp-[^/]+|statusline-dispatcher\.js))$/;
 
 /** The root an absolute path belongs to if GSP may own it, else null. roots = [targetDir, codexSkillsDir?]. */
@@ -631,500 +593,239 @@ function isGspStatusline(statusLine, targetDir) {
   return !!m && path.resolve(path.dirname(targetDir), m[1]) === path.resolve(targetDir);
 }
 
-// ──────────────────────────────────────────────────────
-// Tool name mappings
-// ──────────────────────────────────────────────────────
+// ── Tool names ──
 
-const claudeToOpencodeTools = {
-  Agent: 'task',
-  AskUserQuestion: 'question',
-  SlashCommand: 'skill',
-  TodoWrite: 'todowrite',
-  WebFetch: 'webfetch',
-  WebSearch: 'websearch',
+// Claude Code's name on the left. A tool that is not listed keeps its name in lowercase.
+const OPENCODE_TOOLS = {
+  Agent: 'task', AskUserQuestion: 'question', SlashCommand: 'skill',
+  TodoWrite: 'todowrite', WebFetch: 'webfetch', WebSearch: 'websearch',
 };
-
-const claudeToGeminiTools = {
-  Read: 'read_file',
-  Write: 'write_file',
-  Edit: 'replace',
-  Bash: 'run_shell_command',
-  Glob: 'glob',
-  Grep: 'grep_search',
-  WebSearch: 'google_web_search',
-  WebFetch: 'web_fetch',
-  TodoWrite: 'write_todos',
-  AskUserQuestion: 'ask_user',
+const GEMINI_TOOLS = {
+  Bash: 'run_shell_command', Read: 'read_file', Write: 'write_file', Edit: 'replace', Glob: 'glob', Grep: 'grep_search',
+  WebFetch: 'web_fetch', WebSearch: 'google_web_search', AskUserQuestion: 'ask_user', TodoWrite: 'write_todos',
 };
-
-const claudeToCodexTools = {
-  Read: 'read',
-  Write: 'write',
-  Edit: 'edit',
-  Bash: 'shell',
-  Glob: 'glob',
-  Grep: 'grep',
-  WebSearch: 'web_search',
-  WebFetch: 'web_fetch',
+const CODEX_TOOLS = {
+  Bash: 'shell', Read: 'read', Write: 'write', Edit: 'edit', Glob: 'glob', Grep: 'grep',
+  WebFetch: 'web_fetch', WebSearch: 'web_search',
 };
 
 // OpenCode allows every tool an agent does not deny, so a Claude allow list has to switch the rest of these off
 const OPENCODE_GATED_TOOLS = ['read', 'write', 'edit', 'bash', 'glob', 'grep', 'webfetch', 'websearch', 'task'];
 
-const colorNameToHex = {
-  cyan: '#00FFFF', red: '#FF0000', green: '#00FF00', blue: '#0000FF',
-  yellow: '#FFFF00', magenta: '#FF00FF', orange: '#FFA500', purple: '#800080',
-  pink: '#FFC0CB', white: '#FFFFFF', black: '#000000', gray: '#808080', grey: '#808080',
+const isMcpTool = name => name.startsWith('mcp__');
+const lookUp = (table, name) => table[name] || name.toLowerCase();
+
+// OpenCode takes MCP tools under their own name. Gemini and Codex agents can't list them: null.
+const opencodeToolName = name => isMcpTool(name) ? name : lookUp(OPENCODE_TOOLS, name);
+const geminiToolName = name => isMcpTool(name) ? null : lookUp(GEMINI_TOOLS, name);
+const codexToolName = name => isMcpTool(name) ? null : lookUp(CODEX_TOOLS, name);
+
+// ── Body text ──
+
+/** Applies [pattern, replacement] pairs in order. */
+const swap = (text, pairs) => pairs.reduce((t, [from, to]) => t.replace(from, to), text);
+
+/** Terminals print <sub> literally, so show it as *(text)*. */
+const subTagsToItalics = text => swap(text, [[/<sub>(.*?)<\/sub>/g, '*($1)*']]);
+
+// The three below turn Claude Code's tool names, paths and agent-spawning phrases into the runtime's own.
+
+function applyOpencodeBodyReplacements(content) {
+  return swap(content, [
+    [/\bAskUserQuestion\b/g, 'question'],
+    [/\bSlashCommand\b/g, 'skill'],
+    [/\bSkill\b(?=\s+tool\b)/g, 'skill'],
+    [/\bTodoWrite\b/g, 'todowrite'],
+    [/\/gsp:/g, '/gsp-'], // legacy: source may still have /gsp: in older versions
+    [/~\/\.claude\b/g, '~/.config/opencode'],
+    [/subagent_type="general-purpose"/g, 'subagent_type="general"'],
+    [/Spawn the (`gsp-[a-z-]+`) agent/g, 'Delegate to the $1 subagent'],
+    [/spawn the (`gsp-[a-z-]+`) agent/g, 'delegate to the $1 subagent'],
+    [/Re-spawn the agent/g, 'Re-delegate to the subagent'],
+    [/re-spawn the agent/g, 're-delegate to the subagent'],
+  ]);
+}
+
+function applyGeminiBodyReplacements(content) {
+  return swap(content, [
+    [/\bAskUserQuestion\b/g, 'ask_user'],
+    [/\bSlashCommand\b/g, 'activate_skill'],
+    [/\bSkill\b(?=\s+tool\b)/g, 'activate_skill'],
+    [/\bTodoWrite\b/g, 'write_todos'],
+    [/~\/\.claude\b/g, '~/.gemini'],
+    [/Spawn the (`gsp-[a-z-]+`) agent/g, 'Invoke the $1 subagent'],
+    [/spawn the (`gsp-[a-z-]+`) agent/g, 'invoke the $1 subagent'],
+    [/Re-spawn the agent/g, 'Re-invoke the subagent'],
+    [/re-spawn the agent/g, 're-invoke the subagent'],
+  ]);
+}
+
+function applyCodexBodyReplacements(content) {
+  return swap(content, [
+    // Slash commands only: a /gsp- after a path segment (methodology/gsp-x.md, ../gsp-style) is a path, not a command
+    [/(?<![\w.}~-])\/gsp:/g, '$gsp-'], // legacy: source may still have /gsp: in older versions
+    [/(?<![\w.}~-])\/gsp-/g, '$gsp-'],
+    [/~\/\.claude\b/g, '~/.codex'],
+    [/\bAskUserQuestion\b/g, 'ask the user'],
+    [/\bSlashCommand\b/g, 'skill'],
+    [/\bSkill\b(?=\s+tool\b)/g, 'skill'],
+    [/\bTodoWrite\b/g, 'todowrite'],
+    // Codex multi-agent uses direct prompting to spawn agents
+    [/Spawn the (`gsp-[a-z-]+`) agent/g, 'Spawn a worker agent for $1'],
+    [/spawn the (`gsp-[a-z-]+`) agent/g, 'spawn a worker agent for $1'],
+    [/Re-spawn the agent/g, 'Spawn another worker agent'],
+    [/re-spawn the agent/g, 'spawn another worker agent'],
+  ]);
+}
+
+const BODY_REPLACEMENTS = {
+  claude: text => text,
+  opencode: applyOpencodeBodyReplacements,
+  gemini: applyGeminiBodyReplacements,
+  codex: applyCodexBodyReplacements,
 };
 
-// ──────────────────────────────────────────────────────
-// Conversion functions
-// ──────────────────────────────────────────────────────
-
-function convertToolName(claudeTool) {
-  if (claudeToOpencodeTools[claudeTool]) return claudeToOpencodeTools[claudeTool];
-  if (claudeTool.startsWith('mcp__')) return claudeTool;
-  return claudeTool.toLowerCase();
-}
-
-function convertGeminiToolName(claudeTool) {
-  if (claudeTool.startsWith('mcp__')) return null;
-  if (claudeToGeminiTools[claudeTool]) return claudeToGeminiTools[claudeTool];
-  return claudeTool.toLowerCase();
-}
-
-function convertCodexToolName(claudeTool) {
-  if (claudeTool.startsWith('mcp__')) return null;
-  if (claudeToCodexTools[claudeTool]) return claudeToCodexTools[claudeTool];
-  return claudeTool.toLowerCase();
-}
-
-function stripSubTags(content) {
-  return content.replace(/<sub>(.*?)<\/sub>/g, '*($1)*');
-}
+// ── Frontmatter ──
 
 /**
- * Convert Claude frontmatter to OpenCode format
+ * Splits a file into { fields: [{ key, value, lines }], body }, or null without a closed frontmatter block.
+ * A field owns the indented, list and blank lines below it, so dropping the field drops its whole block.
  */
-/**
- * Shared body-level replacements for all OpenCode conversions.
- * Converts Claude tool names, command syntax, and agent spawning patterns
- * to their OpenCode equivalents.
- */
-function applyOpencodeBodyReplacements(content) {
-  let converted = content;
-  converted = converted.replace(/\bAskUserQuestion\b/g, 'question');
-  converted = converted.replace(/\bSlashCommand\b/g, 'skill');
-  converted = converted.replace(/\bSkill\b(?=\s+tool\b)/g, 'skill');
-  converted = converted.replace(/\bTodoWrite\b/g, 'todowrite');
-  converted = converted.replace(/\/gsp:/g, '/gsp-');  // legacy: source may still have /gsp: in older versions
-  converted = converted.replace(/~\/\.claude\b/g, '~/.config/opencode');
-  converted = converted.replace(/subagent_type="general-purpose"/g, 'subagent_type="general"');
-  // Convert Claude agent spawning to OpenCode subagent delegation
-  converted = converted.replace(/Spawn the (`gsp-[a-z-]+`) agent/g, 'Delegate to the $1 subagent');
-  converted = converted.replace(/spawn the (`gsp-[a-z-]+`) agent/g, 'delegate to the $1 subagent');
-  // Convert "Re-spawn the agent" patterns
-  converted = converted.replace(/Re-spawn the agent/g, 'Re-delegate to the subagent');
-  converted = converted.replace(/re-spawn the agent/g, 're-delegate to the subagent');
-  return converted;
-}
-
-/**
- * Convert Claude agent frontmatter to OpenCode agent format.
- *
- * OpenCode agents use YAML frontmatter with these fields:
- *   description (required), mode, model, temperature, top_p, steps,
- *   tools (boolean map: { write: false }), permission, color, hidden, disable
- *
- * Claude fields that map:
- *   description → description
- *   tools (csv)  → tools (boolean map: listed true, every other gated built-in false)
- *   disallowedTools → tools (boolean map, set false)
- *   maxTurns → steps
- *   permissionMode → permission section
- *   color → color (hex)
- *   name → dropped (filename is the identifier)
- *
- * Dropped (Claude-only, no OpenCode equivalent):
- *   memory, background, hooks, isolation, skills, mcpServers
- */
-function convertClaudeToOpencodeAgent(content) {
-  let converted = applyOpencodeBodyReplacements(content);
-
-
-  if (!converted.startsWith('---')) return converted;
-  const endIndex = converted.indexOf('---', 3);
-  if (endIndex === -1) return converted;
-
-  const frontmatter = converted.substring(3, endIndex).trim();
-  const body = converted.substring(endIndex + 3);
-  const lines = frontmatter.split('\n');
-  const newLines = [];
-  let inAllowedTools = false;
-  let inDisallowedTools = false;
-  let inSkipBlock = false;
-  const enabledTools = [];
-  const disabledTools = [];
-
-  for (const line of lines) {
-    const trimmed = line.trim();
-
-    // Skip continuation lines of multi-line blocks being stripped
-    if (inSkipBlock) {
-      if (trimmed && !line.startsWith(' ') && !line.startsWith('\t')) {
-        inSkipBlock = false; // back to top-level, fall through
-      } else {
-        continue;
-      }
-    }
-
-    // Parse allowed-tools / tools list
-    if (trimmed.startsWith('allowed-tools:') || (trimmed.startsWith('tools:') && !trimmed.includes('false'))) {
-      const val = trimmed.split(':').slice(1).join(':').trim();
-      if (val) {
-        enabledTools.push(...val.split(',').map(t => t.trim()).filter(Boolean));
-      } else {
-        inAllowedTools = true;
-        inDisallowedTools = false;
-      }
-      continue;
-    }
-
-    // Parse disallowedTools
-    if (trimmed.startsWith('disallowedTools:')) {
-      const val = trimmed.split(':').slice(1).join(':').trim();
-      if (val) {
-        disabledTools.push(...val.split(',').map(t => t.trim()).filter(Boolean));
-      } else {
-        inDisallowedTools = true;
-        inAllowedTools = false;
-      }
-      continue;
-    }
-
-    // Collect list items
-    if (inAllowedTools) {
-      if (trimmed.startsWith('- ')) { enabledTools.push(trimmed.substring(2).trim()); continue; }
-      else if (trimmed && !trimmed.startsWith('-')) { inAllowedTools = false; }
-    }
-    if (inDisallowedTools) {
-      if (trimmed.startsWith('- ')) { disabledTools.push(trimmed.substring(2).trim()); continue; }
-      else if (trimmed && !trimmed.startsWith('-')) { inDisallowedTools = false; }
-    }
-
-    // Drop Claude-only fields
-    if (trimmed.startsWith('name:')) continue;
-    if (trimmed.startsWith('permissionMode:')) continue;
-    // Drop Claude-only fields (single-line)
-    if (trimmed.startsWith('memory:')) continue;
-    if (trimmed.startsWith('background:')) continue;
-    if (trimmed.startsWith('isolation:')) continue;
-    // Drop Claude-only fields (potentially multi-line blocks)
-    if (trimmed.startsWith('hooks:') || trimmed.startsWith('skills:') || trimmed.startsWith('mcpServers:')) {
-      const val = trimmed.split(':').slice(1).join(':').trim();
-      if (!val) { inSkipBlock = true; }
-      continue;
-    }
-
-    // maxTurns → steps
-    if (trimmed.startsWith('maxTurns:')) {
-      const val = trimmed.split(':').slice(1).join(':').trim();
-      newLines.push(`steps: ${val}`);
-      continue;
-    }
-
-    // color → hex
-    if (trimmed.startsWith('color:')) {
-      const colorValue = trimmed.substring(6).trim().toLowerCase();
-      const hex = colorNameToHex[colorValue];
-      if (hex) newLines.push(`color: "${hex}"`);
-      else if (colorValue.startsWith('#') && /^#[0-9a-f]{3}$|^#[0-9a-f]{6}$/i.test(colorValue)) {
-        newLines.push(line);
-      }
-      continue;
-    }
-
-    if (!inAllowedTools && !inDisallowedTools) newLines.push(line);
+function parseFrontmatter(text) {
+  const block = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---/.exec(text);
+  if (!block) return null;
+  const fields = [];
+  for (const line of block[1].split(/\r?\n/)) {
+    const top = /^([A-Za-z][\w-]*):(.*)$/.exec(line);
+    if (top) fields.push({ key: top[1], value: top[2].trim(), lines: [line] });
+    else if (fields.length > 0) fields[fields.length - 1].lines.push(line);
   }
+  return { fields, body: text.slice(block[0].length) };
+}
 
-  // OpenCode treats agents without a mode as primary, which skills can't spawn
-  newLines.push('mode: subagent');
+const renderFrontmatter = (lines, body) => `---\n${lines.join('\n').trim()}\n---${body}`;
 
-  // Build tools map (OpenCode uses boolean map, not list)
-  if (enabledTools.length > 0 || disabledTools.length > 0) {
-    const tools = new Map();
-    for (const tool of enabledTools) {
-      if (!disabledTools.includes(tool)) tools.set(convertToolName(tool), true);
-    }
-    const off = [...disabledTools.map(convertToolName), ...(enabledTools.length > 0 ? OPENCODE_GATED_TOOLS : [])];
-    for (const tool of off) {
-      if (!tools.has(tool)) tools.set(tool, false);
+/** A tool field's entries, written either as "A, B" or as a YAML list. */
+function toolEntries({ value, lines }) {
+  const raw = value ? value.split(',') : lines.slice(1).map(l => (/^\s*- (.*)$/.exec(l) || [])[1] || '');
+  return raw.map(t => t.trim()).filter(Boolean);
+}
+
+/**
+ * Builds a runtime's agent frontmatter from Claude's: rules[key] returns the lines that replace a field
+ * (none drops it), and a field without a rule is copied.
+ */
+const applyRules = (fields, rules) => fields.flatMap(f => Object.hasOwn(rules, f.key) ? rules[f.key](f) : f.lines);
+const drop = () => [];
+
+// Claude Code agent fields that neither OpenCode nor Gemini understands
+const CLAUDE_ONLY_AGENT_FIELDS = Object.fromEntries(
+  ['permissionMode', 'memory', 'background', 'isolation', 'hooks', 'skills', 'mcpServers'].map(key => [key, drop]));
+
+// ── Agent conversion ──
+
+// OpenCode wants colors as hex
+const COLOR_HEX = {
+  black: '#000000', white: '#FFFFFF', gray: '#808080', grey: '#808080',
+  red: '#FF0000', green: '#00FF00', blue: '#0000FF', yellow: '#FFFF00',
+  cyan: '#00FFFF', magenta: '#FF00FF', orange: '#FFA500', purple: '#800080', pink: '#FFC0CB',
+};
+
+/** Claude agent → OpenCode agent: tools become an on/off map, maxTurns becomes steps, the file name replaces name. */
+function agentForOpencode(content) {
+  const text = applyOpencodeBodyReplacements(content);
+  const agent = parseFrontmatter(text);
+  if (!agent) return text;
+
+  const allowed = [], denied = [];
+  const collect = list => field => { list.push(...toolEntries(field)); return []; };
+  const lines = applyRules(agent.fields, {
+    ...CLAUDE_ONLY_AGENT_FIELDS,
+    name: drop,
+    tools: collect(allowed),
+    'allowed-tools': collect(allowed),
+    disallowedTools: collect(denied),
+    maxTurns: ({ value }) => [`steps: ${value}`],
+    color: ({ value, lines: own }) => {
+      const hex = COLOR_HEX[value.toLowerCase()];
+      if (hex) return [`color: "${hex}"`];
+      return /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value) ? own : [];
+    },
+  });
+  lines.push('mode: subagent'); // without a mode OpenCode treats the agent as primary, which skills can't spawn
+
+  if (allowed.length + denied.length > 0) {
+    const map = new Map(allowed.filter(t => !denied.includes(t)).map(t => [opencodeToolName(t), true]));
+    for (const tool of [...denied.map(opencodeToolName), ...(allowed.length > 0 ? OPENCODE_GATED_TOOLS : [])]) {
+      if (!map.has(tool)) map.set(tool, false);
     }
     // OpenCode reads write and edit as one `edit` permission and the later entry wins: either one allowed allows both
-    if (tools.get('write') || tools.get('edit')) { tools.set('write', true); tools.set('edit', true); }
-    newLines.push('tools:');
-    for (const [tool, on] of tools) newLines.push(`  ${tool}: ${on}`);
+    if (map.get('write') || map.get('edit')) map.set('write', true).set('edit', true);
+    lines.push('tools:', ...[...map].map(([tool, on]) => `  ${tool}: ${on}`));
   }
-
-  return `---\n${newLines.join('\n').trim()}\n---${body}`;
+  return renderFrontmatter(lines, agent.body);
 }
 
-/**
- * Convert Claude command frontmatter to OpenCode command format.
- *
- * OpenCode commands use YAML frontmatter with:
- *   description, agent, model, subtask
- *
- * Claude fields that map:
- *   description → description
- *   allowed-tools → dropped (not supported in commands)
- *   disable-model-invocation → dropped
- *   name → dropped (filename is identifier)
- */
-/**
- * Convert Claude SKILL.md to OpenCode skill format.
- *
- * OpenCode skills use YAML frontmatter with:
- *   name (required, must match dir name), description (required),
- *   license, compatibility, metadata
- *
- * Claude fields that map:
- *   name → name
- *   description → description
- *   allowed-tools → dropped (tools controlled via agent/permission config)
- *   disable-model-invocation → dropped
- *   user-invocable → dropped
- *
- * Body: path refs and tool names are converted.
- */
+/** Claude agent → Gemini agent: tools become a list of Gemini names (it has no deny list), maxTurns becomes max_turns. */
+function agentForGemini(content) {
+  const text = applyGeminiBodyReplacements(content);
+  const agent = parseFrontmatter(text);
+  if (!agent) return text;
+
+  const allowed = [];
+  const collect = field => { allowed.push(...toolEntries(field).map(geminiToolName).filter(Boolean)); return []; };
+  const lines = applyRules(agent.fields, {
+    ...CLAUDE_ONLY_AGENT_FIELDS,
+    color: drop,
+    disallowedTools: drop,
+    tools: collect,
+    'allowed-tools': collect,
+    maxTurns: ({ value }) => [`max_turns: ${value}`],
+  });
+  if (allowed.length > 0) lines.push('tools:', ...allowed.map(t => `  - ${t}`));
+
+  // Gemini fills in ${NAME} itself, so a shell variable in the text has to lose its braces
+  const body = agent.body.replace(/\$\{(\w+)\}/g, (_, name) => `$${name}`);
+  return renderFrontmatter(lines, subTagsToItalics(body));
+}
+
+const AGENT_CONVERTERS = { opencode: agentForOpencode, gemini: agentForGemini };
+
+// ── Skill conversion ──
+
+// SKILL.md fields only Claude Code reads
+const CLAUDE_ONLY_SKILL_FIELDS = Object.fromEntries(
+  ['allowed-tools', 'disable-model-invocation', 'user-invocable', 'argument-hint', 'color', 'context', 'agent', 'model', 'effort']
+    .map(key => [key, drop]));
+
 // One converter for the three runtimes: applyBody is the runtime's body replacements, finishBody a last pass over the body
 function convertClaudeSkill(content, skillName, skillDir, applyBody, finishBody = b => b) {
-  let converted = applyBody(content);
   // None of these runtimes documents a SKILL_DIR variable — use the installed skill dir
-  converted = converted.replace(/\$\{CLAUDE_SKILL_DIR\}/g, () => skillDir);
+  const text = applyBody(content).replace(/\$\{CLAUDE_SKILL_DIR\}/g, () => skillDir);
+  const skill = parseFrontmatter(text);
+  if (!skill) return `---\nname: ${skillName}\ndescription: GSP skill\n---\n${text}`;
 
-  if (!converted.startsWith('---')) {
-    return `---\nname: ${skillName}\ndescription: GSP skill\n---\n${converted}`;
-  }
-  const endIndex = converted.indexOf('---', 3);
-  if (endIndex === -1) {
-    return `---\nname: ${skillName}\ndescription: GSP skill\n---\n${converted}`;
-  }
-
-  const frontmatter = converted.substring(3, endIndex).trim();
-  const body = converted.substring(endIndex + 3);
-  const newLines = [];
-  let hasName = false;
-  let hasDescription = false;
-  let inList = false;
-
-  for (const line of frontmatter.split('\n')) {
-    const trimmed = line.trim();
-    if (trimmed.startsWith('name:')) {
-      // Override with directory-matching name
-      newLines.push(`name: ${skillName}`);
-      hasName = true;
-      inList = false;
-      continue;
-    }
-    if (trimmed.startsWith('description:')) { newLines.push(line); hasDescription = true; inList = false; continue; }
-    // Drop Claude-only fields
-    if (trimmed.startsWith('allowed-tools:')) { inList = true; continue; }
-    if (trimmed.startsWith('disable-model-invocation:')) { inList = false; continue; }
-    if (trimmed.startsWith('user-invocable:')) { inList = false; continue; }
-    if (trimmed.startsWith('argument-hint:')) { inList = false; continue; }
-    if (trimmed.startsWith('color:')) { inList = false; continue; }
-    if (trimmed.startsWith('context:')) { inList = false; continue; }
-    if (trimmed.startsWith('agent:')) { inList = false; continue; }
-    if (trimmed.startsWith('model:')) { inList = false; continue; }
-    if (trimmed.startsWith('effort:')) { inList = false; continue; }
-    // Skip list items under dropped fields
-    if (inList) {
-      if (trimmed.startsWith('- ')) continue;
-      else if (trimmed && !trimmed.startsWith('-')) inList = false;
-    }
-    if (!inList) newLines.push(line);
-  }
-
-  if (!hasName) newLines.unshift(`name: ${skillName}`);
-  if (!hasDescription) newLines.splice(1, 0, 'description: GSP skill');
-
-  return `---\n${newLines.join('\n').trim()}\n---${finishBody(body)}`;
+  // name must match the directory
+  const lines = applyRules(skill.fields, { ...CLAUDE_ONLY_SKILL_FIELDS, name: () => [`name: ${skillName}`] });
+  const has = key => skill.fields.some(f => f.key === key);
+  if (!has('name')) lines.unshift(`name: ${skillName}`);
+  if (!has('description')) lines.splice(1, 0, 'description: GSP skill');
+  return renderFrontmatter(lines, finishBody(skill.body));
 }
 
 function convertClaudeSkillToOpencode(content, skillName, skillDir) {
   return convertClaudeSkill(content, skillName, skillDir, applyOpencodeBodyReplacements);
 }
 
-/**
- * Shared body-level replacements for all Gemini conversions.
- * Gemini uses TOML for commands but YAML for agents/skills.
- * Command syntax stays as /gsp: (Gemini uses colon namespacing from subdirectories).
- */
-function applyGeminiBodyReplacements(content) {
-  let converted = content;
-  converted = converted.replace(/\bAskUserQuestion\b/g, 'ask_user');
-  converted = converted.replace(/\bSlashCommand\b/g, 'activate_skill');
-  converted = converted.replace(/\bSkill\b(?=\s+tool\b)/g, 'activate_skill');
-  converted = converted.replace(/\bTodoWrite\b/g, 'write_todos');
-  converted = converted.replace(/~\/\.claude\b/g, '~/.gemini');
-  // Convert agent spawning — Gemini delegates via subagent tool calls
-  converted = converted.replace(/Spawn the (`gsp-[a-z-]+`) agent/g, 'Invoke the $1 subagent');
-  converted = converted.replace(/spawn the (`gsp-[a-z-]+`) agent/g, 'invoke the $1 subagent');
-  converted = converted.replace(/Re-spawn the agent/g, 'Re-invoke the subagent');
-  converted = converted.replace(/re-spawn the agent/g, 're-invoke the subagent');
-  return converted;
-}
-
-/**
- * Convert Claude agent to Gemini agent format.
- *
- * Gemini agents use YAML frontmatter with:
- *   name (required), description (required), kind, tools (array),
- *   model, temperature, max_turns, timeout_mins
- *
- * Claude fields that map:
- *   name → name
- *   description → description
- *   tools (csv) → tools (array of Gemini tool names)
- *   maxTurns → max_turns
- *   color → dropped (not supported)
- *   permissionMode → dropped (subagents run in YOLO mode)
- *   disallowedTools → dropped (Gemini uses allowlist only)
- *
- * Dropped (Claude-only, no Gemini equivalent):
- *   memory, background, hooks, isolation, skills, mcpServers
- */
-function convertClaudeToGeminiAgent(content) {
-  let converted = applyGeminiBodyReplacements(content);
-
-  if (!converted.startsWith('---')) return converted;
-  const endIndex = converted.indexOf('---', 3);
-  if (endIndex === -1) return converted;
-
-  const frontmatter = converted.substring(3, endIndex).trim();
-  const body = converted.substring(endIndex + 3);
-  const lines = frontmatter.split('\n');
-  const newLines = [];
-  let inAllowedTools = false;
-  let inDisallowedTools = false;
-  let inSkipBlock = false;
-  const tools = [];
-
-  for (const line of lines) {
-    const trimmed = line.trim();
-
-    // Skip continuation lines of multi-line blocks being stripped
-    if (inSkipBlock) {
-      if (trimmed && !line.startsWith(' ') && !line.startsWith('\t')) {
-        inSkipBlock = false; // back to top-level, fall through
-      } else {
-        continue;
-      }
-    }
-
-    if (trimmed.startsWith('allowed-tools:') || (trimmed.startsWith('tools:') && !trimmed.includes('false'))) {
-      const val = trimmed.split(':').slice(1).join(':').trim();
-      if (val) {
-        for (const t of val.split(',').map(s => s.trim()).filter(Boolean)) {
-          const mapped = convertGeminiToolName(t);
-          if (mapped) tools.push(mapped);
-        }
-      } else { inAllowedTools = true; }
-      continue;
-    }
-    // Skip disallowedTools (Gemini uses allowlist only)
-    if (trimmed.startsWith('disallowedTools:')) { inDisallowedTools = true; inAllowedTools = false; continue; }
-    if (inDisallowedTools) {
-      if (trimmed.startsWith('- ')) continue;
-      else if (trimmed && !trimmed.startsWith('-')) inDisallowedTools = false;
-    }
-    if (trimmed.startsWith('color:')) continue;
-    if (trimmed.startsWith('permissionMode:')) continue;
-    // Drop Claude-only fields (single-line)
-    if (trimmed.startsWith('memory:')) continue;
-    if (trimmed.startsWith('background:')) continue;
-    if (trimmed.startsWith('isolation:')) continue;
-    // Drop Claude-only fields (potentially multi-line blocks)
-    if (trimmed.startsWith('hooks:') || trimmed.startsWith('skills:') || trimmed.startsWith('mcpServers:')) {
-      const val = trimmed.split(':').slice(1).join(':').trim();
-      if (!val) { inSkipBlock = true; }
-      continue;
-    }
-    // maxTurns → max_turns
-    if (trimmed.startsWith('maxTurns:')) {
-      const val = trimmed.split(':').slice(1).join(':').trim();
-      newLines.push(`max_turns: ${val}`);
-      continue;
-    }
-    if (inAllowedTools) {
-      if (trimmed.startsWith('- ')) {
-        const mapped = convertGeminiToolName(trimmed.substring(2).trim());
-        if (mapped) tools.push(mapped);
-        continue;
-      } else if (trimmed && !trimmed.startsWith('-')) { inAllowedTools = false; }
-    }
-    if (!inAllowedTools && !inDisallowedTools) newLines.push(line);
-  }
-
-  if (tools.length > 0) {
-    newLines.push('tools:');
-    for (const tool of tools) newLines.push(`  - ${tool}`);
-  }
-
-  const escapedBody = body.replace(/\$\{(\w+)\}/g, '$$$1');
-  return `---\n${newLines.join('\n').trim()}\n---${stripSubTags(escapedBody)}`;
-}
-
-/**
- * Convert Claude SKILL.md to Gemini skill format.
- *
- * Gemini skills use YAML frontmatter with:
- *   name (required, must match dir), description (required)
- *
- * Nearly identical to Claude format — just strip Claude-only fields
- * and apply body replacements.
- */
 function convertClaudeSkillToGemini(content, skillName, skillDir) {
-  return convertClaudeSkill(content, skillName, skillDir, applyGeminiBodyReplacements, stripSubTags);
+  return convertClaudeSkill(content, skillName, skillDir, applyGeminiBodyReplacements, subTagsToItalics);
 }
 
-/**
- * Shared body-level replacements for all Codex conversions.
- * Codex uses $skill-name for invocation and AGENTS.md for context.
- */
-function applyCodexBodyReplacements(content) {
-  let converted = content;
-  // Slash commands only: a /gsp- after a path segment (methodology/gsp-x.md, ../gsp-style) is a path, not a command
-  converted = converted.replace(/(?<![\w.}~-])\/gsp:/g, '$gsp-');  // legacy: source may still have /gsp: in older versions
-  converted = converted.replace(/(?<![\w.}~-])\/gsp-/g, '$gsp-');
-  converted = converted.replace(/~\/\.claude\b/g, '~/.codex');
-  converted = converted.replace(/\bAskUserQuestion\b/g, 'ask the user');
-  converted = converted.replace(/\bSlashCommand\b/g, 'skill');
-  converted = converted.replace(/\bSkill\b(?=\s+tool\b)/g, 'skill');
-  converted = converted.replace(/\bTodoWrite\b/g, 'todowrite');
-  // Codex multi-agent uses direct prompting to spawn agents
-  converted = converted.replace(/Spawn the (`gsp-[a-z-]+`) agent/g, 'Spawn a worker agent for $1');
-  converted = converted.replace(/spawn the (`gsp-[a-z-]+`) agent/g, 'spawn a worker agent for $1');
-  converted = converted.replace(/Re-spawn the agent/g, 'Spawn another worker agent');
-  converted = converted.replace(/re-spawn the agent/g, 'spawn another worker agent');
-  return converted;
-}
-
-/**
- * Convert Claude SKILL.md to Codex skill format.
- *
- * Codex expects: .agents/skills/<name>/SKILL.md
- * YAML frontmatter with name (required) and description (required).
- * Strips Claude-only fields, applies body replacements.
- */
 function convertClaudeSkillToCodex(content, skillName, skillDir) {
   return convertClaudeSkill(content, skillName, skillDir, applyCodexBodyReplacements);
 }
 
-// ──────────────────────────────────────────────────────
-// File copy helpers
-// ──────────────────────────────────────────────────────
+// ── File copy helpers ──
 
 // What ${CLAUDE_SKILL_DIR} becomes on runtimes without it: never '.', which a model could resolve
 // against a cloned project and run its scripts. Global: absolute; local: project-relative.
@@ -1160,7 +861,7 @@ function copyConvertedSkills(srcDir, destDir, pathPrefix, isGlobal, convert, app
 
     const skillDir = installedSkillDir(skillDest, isGlobal);
     const paths = (content) => {
-      content = content.replace(/~\/\.claude\//g, pathPrefix);
+      content = content.replaceAll('~/.claude/', () => pathPrefix);
       if (localDir) content = content.replace(/\.\/\.claude\//g, localDir);
       if (bundleDir) content = content.replace(/\$\{CLAUDE_SKILL_DIR\}\/\.\.\/\.\.\//g, () => bundleDir);
       return content;
@@ -1197,34 +898,23 @@ function copyCodexSkillsFromSource(srcDir, destDir, pathPrefix, isGlobal = true)
  * Gemini expects: .gemini/skills/<name>/SKILL.md with YAML frontmatter (name + description).
  */
 function copyGeminiSkills(srcDir, destDir, pathPrefix, isGlobal = true) {
-  return copyConvertedSkills(srcDir, destDir, pathPrefix, isGlobal, convertClaudeSkillToGemini, c => stripSubTags(applyGeminiBodyReplacements(c)), './.gemini/');
+  return copyConvertedSkills(srcDir, destDir, pathPrefix, isGlobal, convertClaudeSkillToGemini, c => subTagsToItalics(applyGeminiBodyReplacements(c)), './.gemini/');
 }
 
 /**
- * Copy agents from source to dest with runtime conversion.
- * Returns the number of agents copied.
- * runtime: 'claude' | 'opencode' | 'gemini'  (Codex skips agents entirely)
+ * Copy agents from source to dest, converted for the runtime. Returns the number copied.
  */
 // gspOnly: the main agents dir also holds non-agent docs (CLAUDE.md), so only gsp-*.md ship from it
 function copyAgents(srcDir, destDir, pathPrefix, runtime, gspOnly = false) {
   mkdirp(destDir);
+  const convert = AGENT_CONVERTERS[runtime] || (text => text);
+  const isAgent = e => e.isFile() && e.name.endsWith('.md') && (!gspOnly || e.name.startsWith('gsp-'));
 
   let count = 0;
-  const agentEntries = fs.readdirSync(srcDir, { withFileTypes: true });
-  for (const entry of agentEntries) {
-    if (entry.isFile() && entry.name.endsWith('.md') && (!gspOnly || entry.name.startsWith('gsp-'))) {
-      let content = fs.readFileSync(path.join(srcDir, entry.name), 'utf8');
-      content = content.replace(/~\/\.claude\//g, pathPrefix);
-
-      if (runtime === 'opencode') {
-        content = convertClaudeToOpencodeAgent(content);
-      } else if (runtime === 'gemini') {
-        content = convertClaudeToGeminiAgent(content);
-      }
-      if (writeOut(path.join(destDir, entry.name), content)) count++;
-    }
+  for (const { name } of fs.readdirSync(srcDir, { withFileTypes: true }).filter(isAgent)) {
+    const text = fs.readFileSync(path.join(srcDir, name), 'utf8').replaceAll('~/.claude/', () => pathPrefix);
+    if (writeOut(path.join(destDir, name), convert(text))) count++;
   }
-
   return count;
 }
 
@@ -1267,18 +957,18 @@ function cleanStaleGspDirs(dir) {
  */
 // rewrite: non-Claude runtimes convert .md bodies the way they convert SKILL.md (Claude copies them as they are)
 function copySiblingFiles(srcDir, destDir, rewrite = null) {
-  for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
-    if (entry.name === 'SKILL.md') continue;
-    const srcPath = path.join(srcDir, entry.name);
-    const destPath = path.join(destDir, entry.name);
-    if (entry.isDirectory()) {
-      mkdirp(destPath);
-      copySiblingFiles(srcPath, destPath, rewrite);
-    } else if (rewrite && entry.name.endsWith('.md')) {
-      writeOut(destPath, rewrite(fs.readFileSync(srcPath, 'utf8')));
-    } else {
-      copyOut(srcPath, destPath);
-    }
+  copyTree(srcDir, destDir, rewrite, name => name !== 'SKILL.md');
+}
+
+/** Copies a directory. rewrite, when given, is applied to the text of every .md file. */
+function copyTree(srcDir, destDir, rewrite = null, include = () => true) {
+  mkdirp(destDir);
+  for (const item of fs.readdirSync(srcDir, { withFileTypes: true })) {
+    if (!include(item.name)) continue;
+    const [from, to] = [srcDir, destDir].map(d => path.join(d, item.name));
+    if (item.isDirectory()) copyTree(from, to, rewrite, include);
+    else if (rewrite && item.name.endsWith('.md')) writeOut(to, rewrite(fs.readFileSync(from, 'utf8')));
+    else copyOut(from, to);
   }
 }
 
@@ -1287,55 +977,20 @@ function copySiblingFiles(srcDir, destDir, rewrite = null) {
  */
 function copyClaudeSkills(srcDir, destDir, pathPrefix) {
   mkdirp(destDir);
-
-  let skillCount = 0;
-  for (const dir of fs.readdirSync(srcDir, { withFileTypes: true })) {
-    if (!dir.isDirectory()) continue;
-    const skillMd = path.join(srcDir, dir.name, 'SKILL.md');
-    if (!fs.existsSync(skillMd)) continue;
-    const destSkillDir = path.join(destDir, dir.name);
-    mkdirp(destSkillDir);
-    let content = fs.readFileSync(skillMd, 'utf8');
-    content = content.replace(/~\/\.claude\//g, pathPrefix);
-    writeOut(path.join(destSkillDir, 'SKILL.md'), content);
-    copySiblingFiles(path.join(srcDir, dir.name), destSkillDir);
-    skillCount++;
+  const names = fs.readdirSync(srcDir).filter(name => fs.existsSync(path.join(srcDir, name, 'SKILL.md')));
+  for (const name of names) {
+    const [from, to] = [path.join(srcDir, name), path.join(destDir, name)];
+    mkdirp(to);
+    writeOut(path.join(to, 'SKILL.md'), fs.readFileSync(path.join(from, 'SKILL.md'), 'utf8').replaceAll('~/.claude/', () => pathPrefix));
+    copySiblingFiles(from, to);
   }
-  return skillCount;
+  return names.length;
 }
 
-/**
- * Recursively copy directory with path replacement and runtime conversion
- */
-function copyWithPathReplacement(srcDir, destDir, pathPrefix, runtime) {
-  const dirName = getDirName(runtime);
-
-  mkdirp(destDir);
-
-  const entries = fs.readdirSync(srcDir, { withFileTypes: true });
-  for (const entry of entries) {
-    const srcPath = path.join(srcDir, entry.name);
-    const destPath = path.join(destDir, entry.name);
-
-    if (entry.isDirectory()) {
-      copyWithPathReplacement(srcPath, destPath, pathPrefix, runtime);
-    } else if (entry.name.endsWith('.md')) {
-      let content = fs.readFileSync(srcPath, 'utf8');
-      content = content.replace(/~\/\.claude\//g, pathPrefix);
-      content = content.replace(/\.\/\.claude\//g, `./${dirName}/`);
-
-      if (runtime === 'opencode') {
-        content = applyOpencodeBodyReplacements(content);
-      } else if (runtime === 'gemini') {
-        content = applyGeminiBodyReplacements(content);
-      } else if (runtime === 'codex') {
-        content = applyCodexBodyReplacements(content);
-      }
-      writeOut(destPath, content);
-    } else {
-      copyOut(srcPath, destPath);
-    }
-  }
+/** Copy templates/, with Claude Code's paths and wording turned into the runtime's. */
+function copyTemplates(srcDir, destDir, pathPrefix, runtime) {
+  copyTree(srcDir, destDir, text => BODY_REPLACEMENTS[runtime](
+    text.replaceAll('~/.claude/', () => pathPrefix).replaceAll('./.claude/', `./${RUNTIMES[runtime].dir}/`)));
 }
 
 /**
@@ -1360,183 +1015,98 @@ function forceSymlink(target, linkPath) {
 }
 
 /**
- * Install using symlinks for Claude Code local installs in the GSP source repo.
- * Returns true if symlink install was performed, false if caller should fall back to copy.
+ * Claude Code local install inside the GSP source repo: link agents/, skills/ and templates/ instead of copying them.
+ * Returns the parts that failed, or null when this is not the source repo and the caller should copy.
  */
-function installLocalSymlinks(targetDir, src) {
+function installLocalSymlinks(targetDir, gspRoot) {
   const cwd = process.cwd();
-  if (!isGspSourceRepo(cwd)) return false;
+  if (!isGspSourceRepo(cwd)) return null;
+  const failed = [];
 
-  const gspRoot = path.join(src, 'gsp');
-  if (!fs.existsSync(gspRoot)) {
-    console.error(`\n  ${c.error}GSP content not found at ${gspRoot}${reset}`);
-    console.error(`  ${c.secondary}Run from the repo root or reinstall the package.${reset}\n`);
-    return false;
-  }
-
-  const failures = [];
-
-  // ── Agent symlinks (per-file, since agents/ dir is shared with other tools) ──
-  const agentsDest = path.join(targetDir, 'agents');
-  mkdirp(agentsDest);
+  // Per file and per skill, never the whole folder: agents/ and skills/ are shared with other tools
+  const linkAll = (srcDir, destName, wanted) => {
+    const dest = path.join(targetDir, destName);
+    mkdirp(dest);
+    const names = fs.existsSync(srcDir) ? fs.readdirSync(srcDir, { withFileTypes: true }).filter(wanted).map(e => e.name) : [];
+    // Relative to the project, so the links survive moving the checkout
+    for (const name of names) forceSymlink(path.join('..', '..', path.relative(cwd, path.join(srcDir, name))), path.join(dest, name));
+    return names.length;
+  };
+  const report = (what, count, extra, extraLabel) => {
+    if (count === 0) failed.push(what);
+    else say.ok(`Symlinked ${count} ${what}${extra > 0 ? ` + ${extra} ${extraLabel}` : ''}`);
+  };
 
   const agentsSrc = path.join(gspRoot, 'agents');
-  let agentCount = 0;
-  for (const file of fs.readdirSync(agentsSrc)) {
-    if (file.startsWith('gsp-') && file.endsWith('.md')) {
-      forceSymlink(path.join('..', '..', 'gsp', 'agents', file), path.join(agentsDest, file));
-      agentCount++;
-    }
-  }
+  report('agents',
+    linkAll(agentsSrc, 'agents', e => e.name.startsWith('gsp-') && e.name.endsWith('.md')),
+    linkAll(path.join(agentsSrc, 'custom'), 'agents', e => e.name.endsWith('.md')), 'custom');
+  report('skills',
+    linkAll(path.join(gspRoot, 'skills'), 'skills', e => e.isDirectory()),
+    linkAll(path.join(cwd, 'dev', 'skills'), 'skills', e => e.isDirectory()), 'dev'); // dev/ is not in the npm package
 
-  // ── Custom agents (agents/custom/) ──
-  const customAgentsSrc = path.join(gspRoot, 'agents', 'custom');
-  let customAgentCount = 0;
-  if (fs.existsSync(customAgentsSrc)) {
-    for (const file of fs.readdirSync(customAgentsSrc)) {
-      if (file.endsWith('.md') && file !== '.gitkeep') {
-        forceSymlink(path.join('..', '..', 'gsp', 'agents', 'custom', file), path.join(agentsDest, file));
-        customAgentCount++;
-      }
-    }
-  }
-
-  if (agentCount > 0) {
-    const msg = customAgentCount > 0
-      ? `Symlinked ${agentCount} agents + ${customAgentCount} custom`
-      : `Symlinked ${agentCount} agents`;
-    console.log(`  ${c.success}✓${c.reset} ${msg}`);
-  } else { failures.push('agents'); }
-
-  // ── Skill symlinks (per-dir, since skills/ dir is shared with other tools) ──
-  const skillsDest = path.join(targetDir, 'skills');
-  mkdirp(skillsDest);
-
-  const skillsSrc = path.join(gspRoot, 'skills');
-  let skillCount = 0;
-  for (const dir of fs.readdirSync(skillsSrc, { withFileTypes: true })) {
-    if (!dir.isDirectory()) continue;
-    forceSymlink(path.join('..', '..', 'gsp', 'skills', dir.name), path.join(skillsDest, dir.name));
-    skillCount++;
-  }
-  // ── Dev skill symlinks (local only — not shipped in npm package) ──
-  const devSkillsSrc = path.join(cwd, 'dev', 'skills');
-  let devSkillCount = 0;
-  try {
-    if (fs.existsSync(devSkillsSrc)) {
-      for (const dir of fs.readdirSync(devSkillsSrc, { withFileTypes: true })) {
-        if (!dir.isDirectory()) continue;
-        forceSymlink(path.join('..', '..', 'dev', 'skills', dir.name), path.join(skillsDest, dir.name));
-        devSkillCount++;
-      }
-    }
-  } catch {
-    console.log(`  ${c.secondary}! Could not read dev/skills/ — skipping dev skills${c.reset}`);
-  }
-
-  if (skillCount > 0) {
-    const msg = devSkillCount > 0
-      ? `Symlinked ${skillCount} skills + ${devSkillCount} dev`
-      : `Symlinked ${skillCount} skills`;
-    console.log(`  ${c.success}✓${c.reset} ${msg}`);
-  } else { failures.push('skills'); }
-
-  // ── Bundle symlinks (templates → runtime root) ──
   if (fs.existsSync(path.join(gspRoot, 'templates'))) {
     forceSymlink(path.join('..', 'gsp', 'templates'), path.join(targetDir, 'templates'));
-    console.log(`  ${c.success}✓${c.reset} Symlinked templates/`);
+    say.ok('Symlinked templates/');
   }
-
-  // Write VERSION from package.json (local dev uses repo root VERSION via symlinks)
-  writeOut(path.join(targetDir, 'VERSION'), pkg.version);
-  console.log(`  ${c.success}✓${c.reset} Wrote VERSION (${pkg.version})`);
-
-  // ── Statusline ──
-  const hooksDest = path.join(targetDir, 'hooks');
-  mkdirp(hooksDest);
-  const statuslineSrc = path.join(src, 'scripts', 'gsp-statusline.js');
-  if (fs.existsSync(statuslineSrc)) {
-    let content = fs.readFileSync(statuslineSrc, 'utf8');
-    content = content.replace(/'\.claude'/g, getConfigDirFromHome('claude', false));
-    writeOut(path.join(hooksDest, 'gsp-statusline.js'), content);
-    console.log(`  ${c.success}✓${c.reset} Installed GSP statusline`);
-  }
-  const dispatcherSrc = path.join(src, 'scripts', 'statusline-dispatcher.js');
-  if (fs.existsSync(dispatcherSrc)) {
-    copyOut(dispatcherSrc, path.join(hooksDest, 'statusline-dispatcher.js'));
-    console.log(`  ${c.success}✓${c.reset} Installed statusline dispatcher`);
-  }
-
-  if (failures.length > 0) {
-    console.error(`\n  ${yellow}Installation incomplete!${reset} Failed: ${failures.join(', ')}`);
-    process.exit(1);
-  }
-
-  // Warn if GSP skills also exist globally (may cause duplicates)
-  const globalSkillsDir = path.join(getGlobalDir('claude', null), 'skills');
-  if (fs.existsSync(globalSkillsDir)) {
-    const dupes = fs.readdirSync(globalSkillsDir).filter(e => e.startsWith('gsp-'));
-    if (dupes.length > 0) {
-      console.log(`  ${yellow}!${reset} Found ${dupes.length} GSP skills in ${globalSkillsDir.replace(os.homedir(), '~')} — may cause duplicates`);
-      console.log(`    ${c.dim}To remove: node bin/install.js --claude --global --uninstall${c.reset}`);
-    }
-  }
-
-  return true;
+  return failed;
 }
 
-function verifyInstalled(dirPath, description) {
-  if (!fs.existsSync(dirPath)) {
-    console.error(`  ${yellow}!${reset} Failed to install ${description}: directory not created`);
-    return false;
+/** Copy agents, skills and templates into the runtime's folders. Returns the parts that failed. */
+function installCopies(runtime, targetDir, gspRoot, pathPrefix, isGlobal) {
+  const failed = [];
+  const hasFiles = dir => fs.existsSync(dir) && fs.readdirSync(dir).length > 0;
+
+  const copySkills = {
+    claude: copyClaudeSkills, opencode: copyOpencodeSkills, gemini: copyGeminiSkills, codex: copyCodexSkillsFromSource,
+  }[runtime];
+  // Codex discovers skills at .agents/skills/, NOT .codex/skills/
+  const skillsDest = runtime === 'codex' ? getCodexSkillsDir(isGlobal) : path.join(targetDir, 'skills');
+  const skills = copySkills(path.join(gspRoot, 'skills'), skillsDest, pathPrefix, isGlobal);
+  if (skills > 0) say.ok(`Installed ${skills} skills to ${runtime === 'codex' ? '.agents/skills/' : 'skills/'}`);
+  else failed.push('skills');
+
+  // Codex agents are TOML config sections, not .md files, so it gets none
+  const agentsSrc = path.join(gspRoot, 'agents');
+  if (runtime !== 'codex' && fs.existsSync(agentsSrc)) {
+    const agentsDest = path.join(targetDir, 'agents');
+    const own = copyAgents(agentsSrc, agentsDest, pathPrefix, runtime, true);
+    const customSrc = path.join(agentsSrc, 'custom');
+    const custom = fs.existsSync(customSrc) ? copyAgents(customSrc, agentsDest, pathPrefix, runtime) : 0;
+    if (hasFiles(agentsDest)) say.ok(`Installed ${own} agents${custom > 0 ? ` + ${custom} custom` : ''}`);
+    else failed.push('agents');
   }
-  try {
-    if (fs.readdirSync(dirPath).length === 0) {
-      console.error(`  ${yellow}!${reset} Failed to install ${description}: directory is empty`);
-      return false;
-    }
-  } catch (e) {
-    console.error(`  ${yellow}!${reset} Failed to install ${description}: ${e.message}`);
-    return false;
+
+  const templatesSrc = path.join(gspRoot, 'templates');
+  if (fs.existsSync(templatesSrc)) {
+    const templatesDest = path.join(targetDir, 'templates');
+    copyTemplates(templatesSrc, templatesDest, pathPrefix, runtime);
+    if (hasFiles(templatesDest)) say.ok('Installed templates/');
+    else failed.push('templates');
   }
-  return true;
+  return failed;
 }
 
-// ──────────────────────────────────────────────────────
-// Install
-// ──────────────────────────────────────────────────────
+// ── Install ──
 
-function install(isGlobal, runtime = 'claude') {
-  const isOpencode = runtime === 'opencode';
-  const isGemini = runtime === 'gemini';
-  const isCodex = runtime === 'codex';
-  const dirName = getDirName(runtime);
-  const src = path.join(__dirname, '..');
-  const gspRoot = path.join(src, 'gsp');
+const displayDir = (targetDir, isGlobal) => isGlobal ? tilde(targetDir) : targetDir.replace(process.cwd(), '.');
+
+function install(isGlobal, runtime) {
+  const { label, dir } = RUNTIMES[runtime];
+  const root = path.join(__dirname, '..');
+  const gspRoot = path.join(root, 'gsp');
   if (!fs.existsSync(gspRoot)) {
-    console.error(`\n  ${c.error}GSP content not found at ${gspRoot}${reset}`);
-    console.error(`  ${c.secondary}Reinstall the package or run from the get-shit-pretty repo root.${reset}\n`);
-    process.exit(1);
+    throw new Error(`GSP content not found at ${gspRoot}. Reinstall the package or run from the get-shit-pretty repo root.`);
   }
 
   if (!isGlobal && isGlobalTarget(runtime)) {
     isGlobal = true;
-    console.log(`  ${c.warning}!${c.reset} ./${dirName} here is the global ${getRuntimeLabel(runtime)} config dir: installing globally`);
+    say.warn(`./${dir} here is the global ${label} config dir: installing globally`);
   }
   const targetDir = getTargetDir(runtime, isGlobal);
+  const slashed = targetDir.replace(/\\/g, '/');
+  console.log(`\n  ${c.secondary}installing for${reset} ${c.primary}${label}${reset} ${c.secondary}to${reset} ${c.primary}${displayDir(targetDir, isGlobal)}${reset}\n`);
 
-  const locationLabel = isGlobal
-    ? targetDir.replace(os.homedir(), '~')
-    : targetDir.replace(process.cwd(), '.');
-
-  const pathPrefix = isGlobal
-    ? `${targetDir.replace(/\\/g, '/')}/`
-    : `./${dirName}/`;
-
-  const runtimeLabel = getRuntimeLabel(runtime);
-  console.log(`\n  ${c.secondary}installing for${c.reset} ${c.primary}${runtimeLabel}${c.reset} ${c.secondary}to${c.reset} ${c.primary}${locationLabel}${c.reset}\n`);
-
-  const settingsPath = path.join(targetDir, 'settings.json');
   const settings = readRuntimeSettings(targetDir, runtime);
 
   // Remove only what the previous install created (manifest), or source-matching paths for pre-manifest installs
@@ -1557,180 +1127,70 @@ function install(isGlobal, runtime = 'claude') {
     writeManifest(targetDir, manifest);
   };
 
-  // Local Claude install in GSP source repo → use symlinks
-  if (!isGlobal && runtime === 'claude' && installLocalSymlinks(targetDir, src)) {
-    console.log(`  ${c.dim}(symlinked — edits to gsp/agents/ and gsp/skills/ are reflected immediately)${c.reset}`);
-    saveManifest();
-    const statuslineCommand = `node ${dirName}/hooks/statusline-dispatcher.js`;
-    return { settingsPath, settings, statuslineCommand, runtime, manifest };
-  }
+  const linked = !isGlobal && runtime === 'claude' ? installLocalSymlinks(targetDir, gspRoot) : null;
+  const failed = linked || installCopies(runtime, targetDir, gspRoot, isGlobal ? `${slashed}/` : `./${dir}/`, isGlobal);
 
-  const failures = [];
-
-  // ── Skills (all runtimes) ──
-  if (isOpencode) {
-    const skillsDir = path.join(targetDir, 'skills');
-    const skillCount = copyOpencodeSkills(path.join(gspRoot, 'skills'), skillsDir, pathPrefix, isGlobal);
-    if (skillCount > 0) {
-      console.log(`  ${c.success}✓${c.reset} Installed ${skillCount} skills to skills/`);
-    } else { failures.push('skills'); }
-
-  } else if (isCodex) {
-    // Codex discovers skills at .agents/skills/, NOT .codex/skills/
-    const skillsDir = getCodexSkillsDir(isGlobal);
-    const skillCount = copyCodexSkillsFromSource(path.join(gspRoot, 'skills'), skillsDir, pathPrefix, isGlobal);
-    if (skillCount > 0) {
-      console.log(`  ${c.success}✓${c.reset} Installed ${skillCount} skills to .agents/skills/`);
-    } else { failures.push('skills'); }
-  } else if (isGemini) {
-    const skillsDir = path.join(targetDir, 'skills');
-    const skillCount = copyGeminiSkills(path.join(gspRoot, 'skills'), skillsDir, pathPrefix, isGlobal);
-    if (skillCount > 0) {
-      console.log(`  ${c.success}✓${c.reset} Installed ${skillCount} skills to skills/`);
-    } else { failures.push('skills'); }
-
-  } else {
-    // Claude Code — install skills (copies for global, symlinks handled above for local)
-    const skillsDir = path.join(targetDir, 'skills');
-    const skillsSrc = path.join(gspRoot, 'skills');
-    if (fs.existsSync(skillsSrc)) {
-      const skillCount = copyClaudeSkills(skillsSrc, skillsDir, pathPrefix);
-      if (skillCount > 0) {
-        console.log(`  ${c.success}✓${c.reset} Installed ${skillCount} skills`);
-      } else { failures.push('skills'); }
-    }
-
-  }
-
-  // ── Agents ──
-  // Codex agents are TOML config sections, not .md files — skip file installation
-  if (!isCodex) {
-    const agentsSrc = path.join(gspRoot, 'agents');
-    if (fs.existsSync(agentsSrc)) {
-      const agentsDest = path.join(targetDir, 'agents');
-      const count = copyAgents(agentsSrc, agentsDest, pathPrefix, runtime, true);
-
-      // ── Custom agents (agents/custom/) ──
-      const customAgentsSrc = path.join(agentsSrc, 'custom');
-      let customAgentCount = 0;
-      if (fs.existsSync(customAgentsSrc)) {
-        customAgentCount = copyAgents(customAgentsSrc, agentsDest, pathPrefix, runtime);
-      }
-
-      if (verifyInstalled(agentsDest, 'agents')) {
-        const msg = customAgentCount > 0
-          ? `Installed ${count} agents + ${customAgentCount} custom`
-          : `Installed ${count} agents`;
-        console.log(`  ${c.success}✓${c.reset} ${msg}`);
-      } else { failures.push('agents'); }
-    }
-  }
-
-  // ── Bundle: templates → runtime root ──
-  const templatesSrc = path.join(gspRoot, 'templates');
-  if (fs.existsSync(templatesSrc)) {
-    copyWithPathReplacement(templatesSrc, path.join(targetDir, 'templates'), pathPrefix, runtime);
-    if (verifyInstalled(path.join(targetDir, 'templates'), 'templates')) {
-      console.log(`  ${c.success}✓${c.reset} Installed templates/`);
-    } else { failures.push('templates'); }
-  }
-
-  // Write VERSION file
   writeOut(path.join(targetDir, 'VERSION'), pkg.version);
-  console.log(`  ${c.success}✓${c.reset} Wrote VERSION (${pkg.version})`);
+  say.ok(`Wrote VERSION (${pkg.version})`);
 
-  // ── Statusline (Claude Code only) ──
-  if (runtime === 'claude') {
-    const hooksDest = path.join(targetDir, 'hooks');
-    mkdirp(hooksDest);
-
-    // Copy GSP statusline
-    const statuslineSrc = path.join(src, 'scripts', 'gsp-statusline.js');
-    if (fs.existsSync(statuslineSrc)) {
-      let content = fs.readFileSync(statuslineSrc, 'utf8');
-      content = content.replace(/'\.claude'/g, getConfigDirFromHome(runtime, isGlobal));
-      writeOut(path.join(hooksDest, 'gsp-statusline.js'), content);
-      console.log(`  ${c.success}✓${c.reset} Installed GSP statusline`);
-    }
-
-    // Copy dispatcher (routes to GSP or GSD based on project type)
-    const dispatcherSrc = path.join(src, 'scripts', 'statusline-dispatcher.js');
-    if (fs.existsSync(dispatcherSrc)) {
-      copyOut(dispatcherSrc, path.join(hooksDest, 'statusline-dispatcher.js'));
-      console.log(`  ${c.success}✓${c.reset} Installed statusline dispatcher`);
-    }
+  if (runtime === 'claude') { // the only runtime with a statusline GSP can fill
+    mkdirp(path.join(targetDir, 'hooks'));
+    copyOut(path.join(root, 'scripts', STATUSLINE_FILE), path.join(targetDir, 'hooks', STATUSLINE_FILE));
+    say.ok('Installed GSP statusline');
   }
 
   saveManifest(); // before any failure exit, so the next run can still clean up what landed
+  if (failed.length > 0) throw new Error(`GSP was only partly installed for ${label}. Missing: ${failed.join(', ')}`);
 
-  if (failures.length > 0) {
-    console.error(`\n  ${yellow}Installation incomplete!${reset} Failed: ${failures.join(', ')}`);
-    process.exit(1);
-  }
+  if (linked) console.log(`  ${dim}(symlinked — edits to gsp/agents/ and gsp/skills/ are reflected immediately)${reset}`);
+  if (runtime === 'claude') warnDuplicateInstall(isGlobal);
 
-  // Warn if GSP skills exist in the other location (may cause duplicates)
-  if (runtime === 'claude' && !isGlobalTarget('claude')) { // same dir: the "other" install is the one just made
-    const otherDir = isGlobal
-      ? path.join(process.cwd(), '.claude', 'skills')
-      : path.join(getGlobalDir('claude', null), 'skills');
-    if (fs.existsSync(otherDir)) {
-      const dupes = fs.readdirSync(otherDir).filter(e => e.startsWith('gsp-'));
-      if (dupes.length > 0) {
-        const label = otherDir.replace(os.homedir(), '~');
-        console.log(`  ${yellow}!${reset} Found ${dupes.length} GSP skills in ${label} — may cause duplicates`);
-        console.log(`    ${c.dim}To remove: node bin/install.js --claude ${isGlobal ? '--local' : '--global'} --uninstall${c.reset}`);
-      }
-    }
-  }
-
-  const statuslineCommand = isGlobal
-    ? `node "${targetDir.replace(/\\/g, '/')}/hooks/statusline-dispatcher.js"`
-    : `node ${dirName}/hooks/statusline-dispatcher.js`;
-
-  return { settingsPath, settings, statuslineCommand, runtime, manifest };
+  const script = `hooks/${STATUSLINE_FILE}`;
+  return { runtime, targetDir, settings, manifest, statuslineCommand: isGlobal ? `node "${slashed}/${script}"` : `node ${dir}/${script}` };
 }
 
-// ──────────────────────────────────────────────────────
-// Uninstall
-// ──────────────────────────────────────────────────────
+/** Claude Code loads global and project skills together, so a GSP in the other place shows up twice. */
+function warnDuplicateInstall(isGlobal) {
+  if (isGlobalTarget('claude')) return; // same dir: the "other" install is the one just made
+  const otherDir = path.join(isGlobal ? path.join(process.cwd(), '.claude') : getGlobalDir('claude'), 'skills');
+  const count = fs.existsSync(otherDir) ? fs.readdirSync(otherDir).filter(name => name.startsWith('gsp-')).length : 0;
+  if (count === 0) return;
+  say.warn(`Found ${count} GSP skills in ${tilde(otherDir)} — may cause duplicates`);
+  console.log(`    ${dim}To remove: node bin/install.js --claude ${isGlobal ? '--local' : '--global'} --uninstall${reset}`);
+}
 
-function uninstall(isGlobal, runtime = 'claude') {
-  if (!isGlobal && isGlobalTarget(runtime)) isGlobal = true;
+// ── Uninstall ──
+
+function uninstall(isGlobal, runtime) {
+  isGlobal = isGlobal || isGlobalTarget(runtime);
+  const { label } = RUNTIMES[runtime];
   const targetDir = getTargetDir(runtime, isGlobal);
-
-  const locationLabel = isGlobal
-    ? targetDir.replace(os.homedir(), '~')
-    : targetDir.replace(process.cwd(), '.');
-
-  const runtimeLabel = getRuntimeLabel(runtime);
-  console.log(`  Uninstalling GSP from ${cyan}${runtimeLabel}${reset} at ${cyan}${locationLabel}${reset}\n`);
+  const where = displayDir(targetDir, isGlobal);
+  console.log(`  ${c.secondary}removing GSP from${reset} ${c.primary}${label}${reset} ${c.secondary}at${reset} ${c.primary}${where}${reset}\n`);
 
   if (!fs.existsSync(targetDir)) {
-    console.log(`  ${yellow}!${reset} Directory does not exist: ${locationLabel}`);
-    console.log(`  Nothing to uninstall.\n`);
+    say.warn(`${where} does not exist, so there is nothing to remove.\n`);
     return;
   }
 
   // Read both before deleting anything: a parse error must abort with nothing touched
-  const settingsPath = path.join(targetDir, 'settings.json');
   const settings = readRuntimeSettings(targetDir, runtime, true);
   const { manifest, removed, skipped } = removePreviousInstall(targetDir, runtime, isGlobal);
-  let removedCount = removed;
-  if (removed > 0) console.log(`  ${c.success}✓${c.reset} Removed ${removed} GSP files and dirs`);
+  if (removed > 0) say.ok(`Removed ${removed} GSP files and dirs`);
 
   // Restore the statusLine GSP replaced, or drop GSP's if there was none
-  if (isGspStatusline(settings.statusLine, targetDir)) {
-    const previousStatusLine = manifest && manifest.previousStatusLine;
-    if (previousStatusLine) settings.statusLine = previousStatusLine;
+  const hadStatusline = isGspStatusline(settings.statusLine, targetDir);
+  if (hadStatusline) {
+    const mine = manifest && manifest.previousStatusLine;
+    if (mine) settings.statusLine = mine;
     else delete settings.statusLine;
-    writeSettings(settingsPath, settings);
-    removedCount++;
-    console.log(`  ${c.success}✓${c.reset} ${previousStatusLine ? 'Restored your previous statusline' : 'Removed GSP statusline from settings'}`);
+    writeSettings(path.join(targetDir, 'settings.json'), settings);
+    say.ok(mine ? 'Restored your previous statusline' : 'Removed GSP statusline from settings');
   }
 
   // Skipped entries may still be GSP files: keep the manifest (the only record of them) and don't claim a clean uninstall
   if (skipped > 0) {
-    console.log(`\n  ${c.warning}!${c.reset} GSP is only partly uninstalled from ${runtimeLabel}: ${skipped} manifest entries were skipped (listed above).\n    ${MANIFEST_FILE} was kept. Remove those paths yourself if they are GSP's, then delete it.\n`);
+    console.log(`\n  ${c.warning}!${c.reset} GSP is only partly uninstalled from ${label}: ${skipped} manifest entries were skipped (listed above).\n    ${MANIFEST_FILE} was kept. Remove those paths yourself if they are GSP's, then delete it.\n`);
     process.exitCode = 1;
     return;
   }
@@ -1738,161 +1198,107 @@ function uninstall(isGlobal, runtime = 'claude') {
   // Last: if restoring settings failed above, the manifest stays so a re-run can finish the job
   try { fs.unlinkSync(path.join(targetDir, MANIFEST_FILE)); } catch {}
 
-  if (removedCount === 0) {
-    console.log(`  ${yellow}!${reset} No GSP files found to remove.`);
-  }
-
-  console.log(`\n  ${c.success}done.${c.reset} ${c.secondary}GSP has been uninstalled from ${runtimeLabel}.${c.reset}\n  ${c.secondary}Your other files and settings have been preserved.${c.reset}\n`);
+  if (removed === 0 && !hadStatusline) say.warn('Found no GSP files there.');
+  console.log(`\n  ${c.success}done.${c.reset} ${c.secondary}GSP has been uninstalled from ${label}.${c.reset}\n  ${c.secondary}Your other files and settings have been preserved.${c.reset}\n`);
 }
 
-// ──────────────────────────────────────────────────────
-// Statusline handling
-// ──────────────────────────────────────────────────────
+// ── Prompts ──
 
-function handleStatusline(settings, targetDir, isInteractive, callback) {
-  // GSP's own statusLine from an earlier install is refreshed, not treated as the user's
-  const hasExisting = settings.statusLine != null && !isGspStatusline(settings.statusLine, targetDir);
-
-  if (!hasExisting) { callback(true); return; }
-  if (forceStatusline) { callback(true); return; }
-
-  if (!isInteractive) {
-    console.log(`  ${yellow}!${reset} Skipping statusline (already configured)`);
-    console.log(`    Use ${cyan}--force-statusline${reset} to replace it (uninstall restores it)\n`);
-    callback(false);
-    return;
-  }
-
-  const existingCmd = settings.statusLine.command || settings.statusLine.url || '(custom)';
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-
-  console.log(`\n  ${yellow}!${reset} Existing statusline detected\n
-  Your current statusline:
-    ${dim}command: ${existingCmd}${reset}
-
-  GSP's dispatcher would replace it. The dispatcher shows the GSP
-  statusline in GSP projects and the GSD statusline elsewhere
-  (if GSD is installed); it does not run your current command.
-  Uninstalling GSP puts your current statusline back.
-
-  GSP statusline shows:
-    * Model name
-    * Current design phase + prettiness meter
-    * Context window usage (color-coded)
-
-  ${cyan}1${reset}) Keep existing (no GSP statusline)
-  ${cyan}2${reset}) Replace with the GSP dispatcher\n`);
-
-  rl.question(`  Choice ${dim}[1]${reset}: `, (answer) => {
-    rl.close();
-    callback((answer.trim() || '1') === '2');
+/**
+ * Asks one numbered question and resolves to the index of the answer. Enter, or anything not on the list, takes the first.
+ * Closing the input (Ctrl-C, Ctrl-D) resolves to onClose, or cancels the install when there is none.
+ */
+function choose(title, options, onClose = null) {
+  console.log(`  ${title}\n`);
+  options.forEach((option, i) => console.log(`  ${cyan}${i + 1}${reset}) ${option}`));
+  console.log('');
+  return new Promise(resolve => {
+    const prompt = readline.createInterface({ input: process.stdin, output: process.stdout });
+    let picked = null;
+    prompt.once('close', () => {
+      if (picked === null && onClose === null) {
+        console.log(`\n  ${yellow}Cancelled, nothing was installed.${reset}\n`);
+        process.exit(0);
+      }
+      resolve(picked === null ? onClose : picked);
+    });
+    prompt.question(`  Choice ${dim}[1]${reset}: `, reply => {
+      const n = Number(reply.trim());
+      picked = Number.isInteger(n) && n >= 1 && n <= options.length ? n - 1 : 0;
+      prompt.close();
+    });
   });
 }
 
-let onboardingShown = false;
+async function chooseRuntimes() {
+  const width = Math.max(...RUNTIME_NAMES.map(r => RUNTIMES[r].label.length));
+  const options = RUNTIME_NAMES.map(r => `${RUNTIMES[r].label.padEnd(width)} ${dim}(${tilde(getGlobalDir(r))})${reset}`);
+  const pick = await choose(`${yellow}Which tool do you want GSP in?${reset}`, [...options, 'All of them']);
+  return pick < RUNTIME_NAMES.length ? [RUNTIME_NAMES[pick]] : RUNTIME_NAMES;
+}
 
-function finishInstall(settingsPath, settings, statuslineCommand, shouldInstallStatusline, runtime = 'claude', isGlobal = true, manifest = null) {
-  const isCodex = runtime === 'codex';
+/** Resolves to true for a global install. */
+async function chooseGlobal(runtimes) {
+  const list = dirs => `${dim}(${dirs.join(', ')})${reset}`;
+  const pick = await choose(`${yellow}Install it where?${reset}`, [
+    `Global ${list(runtimes.map(r => tilde(getGlobalDir(r, cli.configDir))))} for every project`,
+    `Local  ${list(runtimes.map(r => `./${RUNTIMES[r].dir}`))} for this project only`,
+  ]);
+  return pick === 0;
+}
 
-  // Only Claude Code gets the statusline dispatcher, so only Claude Code gets a statusLine
-  if (shouldInstallStatusline && runtime === 'claude') {
-    // Remember the user's own statusLine so uninstall can restore it (a re-install keeps the first one saved)
-    if (manifest && settings.statusLine != null && !isGspStatusline(settings.statusLine, path.dirname(settingsPath))) {
-      manifest.previousStatusLine = settings.statusLine;
-      writeManifest(path.dirname(settingsPath), manifest);
-    }
-    const before = JSON.stringify(settings.statusLine);
-    settings.statusLine = {
-      type: 'command',
-      command: statuslineCommand
-    };
-    // Written only when the statusLine changed: an untouched settings.json is never rewritten or backed up
-    if (JSON.stringify(settings.statusLine) !== before) writeSettings(settingsPath, settings);
-    console.log(`  ${c.success}✓${c.reset} Configured statusline`);
+// ── Statusline ──
+
+/** Whether to put GSP's statusline in settings.json. Someone else's is replaced only if the user says so. */
+async function wantsStatusline(settings, targetDir, isInteractive) {
+  // GSP's own statusLine from an earlier install is refreshed, not treated as the user's
+  if (settings.statusLine == null || isGspStatusline(settings.statusLine, targetDir) || cli.forceStatusline) return true;
+
+  if (!isInteractive) {
+    say.warn('Skipping statusline (already configured)');
+    console.log(`    Use ${cyan}--force-statusline${reset} to replace it (uninstall restores it)\n`);
+    return false;
   }
 
-  const runtimeLabel = getRuntimeLabel(runtime);
-  const helpCmd = isCodex ? '$gsp-help' : '/gsp-help';
-  const newCmd = isCodex ? '$gsp-start' : '/gsp-start';
+  console.log('');
+  say.warn('Existing statusline detected\n');
+  console.log(`  ${dim}${settings.statusLine.command || settings.statusLine.url || '(custom)'}${reset}
 
-  // Show onboarding once (not per-runtime)
-  if (!onboardingShown && !hasQuiet) {
-    onboardingShown = true;
-    console.log(`
+  GSP's shows the model, the design phase with its prettiness meter, and how full the context window is.
+  It would replace yours in every project this install covers. Uninstalling GSP puts yours back.
+`);
+  return await choose(`${yellow}Which one do you want?${reset}`, ['Keep mine', "Use GSP's"], 0) === 1;
+}
+
+function configureStatusline({ targetDir, settings, manifest, statuslineCommand }) {
+  // Remember the user's own statusLine so uninstall can restore it (a re-install keeps the first one saved)
+  if (settings.statusLine != null && !isGspStatusline(settings.statusLine, targetDir)) {
+    manifest.previousStatusLine = settings.statusLine;
+    writeManifest(targetDir, manifest);
+  }
+  const before = JSON.stringify(settings.statusLine);
+  settings.statusLine = { type: 'command', command: statuslineCommand };
+  // Written only when the statusLine changed: an untouched settings.json is never rewritten or backed up
+  if (JSON.stringify(settings.statusLine) !== before) writeSettings(path.join(targetDir, 'settings.json'), settings);
+  say.ok('Configured statusline');
+}
+
+function showOnboarding(runtime) {
+  const sigil = runtime === 'codex' ? '$' : '/';
+  console.log(`
   ${c.secondary}Design engineering for AI coding tools.${c.reset}
   ${c.secondary}Brand strategy, visual identity, design systems, UI — built by agents.${c.reset}
 
   ${c.bold}Get started:${c.reset}
-    ${c.accent}${newCmd}${c.reset}     ${c.secondary}start here — brand, project, or both${c.reset}
-    ${c.accent}${helpCmd}${c.reset}      ${c.secondary}all skills${c.reset}
+    ${c.accent}${sigil}gsp-start${c.reset}     ${c.secondary}start here — brand, project, or both${c.reset}
+    ${c.accent}${sigil}gsp-help${c.reset}      ${c.secondary}all skills${c.reset}
 `);
-  }
-}
-
-// ──────────────────────────────────────────────────────
-// Interactive prompts
-// ──────────────────────────────────────────────────────
-
-function promptRuntime(callback) {
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-  let answered = false;
-
-  rl.on('close', () => {
-    if (!answered) { answered = true; console.log(`\n  ${yellow}Installation cancelled${reset}\n`); process.exit(0); }
-  });
-
-  console.log(`  ${yellow}Which runtime(s) would you like to install for?${reset}\n
-  ${cyan}1${reset}) Claude Code ${dim}(~/.claude)${reset}
-  ${cyan}2${reset}) OpenCode    ${dim}(~/.config/opencode)${reset}
-  ${cyan}3${reset}) Gemini      ${dim}(~/.gemini)${reset}
-  ${cyan}4${reset}) Codex       ${dim}(~/.codex)${reset}
-  ${cyan}5${reset}) All\n`);
-
-  rl.question(`  Choice ${dim}[1]${reset}: `, (answer) => {
-    answered = true;
-    rl.close();
-    const choice = answer.trim() || '1';
-    if (choice === '5') callback(['claude', 'opencode', 'gemini', 'codex']);
-    else if (choice === '4') callback(['codex']);
-    else if (choice === '3') callback(['gemini']);
-    else if (choice === '2') callback(['opencode']);
-    else callback(['claude']);
-  });
-}
-
-function promptLocation(runtimes) {
-  if (!process.stdin.isTTY) {
-    console.log(`  ${yellow}Non-interactive terminal detected, defaulting to local (project) install${reset}\n`);
-    installAllRuntimes(runtimes, false, false);
-    return;
-  }
-
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-  let answered = false;
-
-  rl.on('close', () => {
-    if (!answered) { answered = true; console.log(`\n  ${yellow}Installation cancelled${reset}\n`); process.exit(0); }
-  });
-
-  const pathExamples = runtimes.map(r => getGlobalDir(r, explicitConfigDir).replace(os.homedir(), '~')).join(', ');
-  const localExamples = runtimes.map(r => `./${getDirName(r)}`).join(', ');
-
-  console.log(`  ${yellow}Where would you like to install?${reset}\n
-  ${cyan}1${reset}) Global ${dim}(${pathExamples})${reset} - available in all projects
-  ${cyan}2${reset}) Local  ${dim}(${localExamples})${reset} - this project only\n`);
-
-  rl.question(`  Choice ${dim}[1]${reset}: `, (answer) => {
-    answered = true;
-    rl.close();
-    const isGlobal = (answer.trim() || '1') !== '2';
-    installAllRuntimes(runtimes, isGlobal, true);
-  });
 }
 
 // Fail before touching any runtime if a settings file or manifest can't be read
 function preflight(runtimes, isGlobal, uninstalling = false) {
   try {
-    if (isGlobal && explicitConfigDir && runtimes.length > 1) throw new Error(CONFIG_DIR_ONE_RUNTIME);
+    if (isGlobal && cli.configDir && runtimes.length > 1) throw new Error(CONFIG_DIR_ONE_RUNTIME);
     for (const runtime of runtimes) {
       const targetDir = getTargetDir(runtime, isGlobal);
       // Hook commands and rewritten skill paths embed these dirs in shell strings
@@ -1915,122 +1321,84 @@ const RUNTIME_OVERLAPS = [
 // Warn once when GSP skills for two runtimes would both load in one of them (this run, or an existing install)
 function warnRuntimeOverlap(runtimes, isGlobal) {
   const present = r => runtimes.includes(r) || ['gsp-manifest.json', 'VERSION'].some(f =>
-    fs.existsSync(path.join(isGlobal ? getGlobalDir(r) : path.join(process.cwd(), getDirName(r)), f)));
+    fs.existsSync(path.join(isGlobal ? getGlobalDir(r) : path.join(process.cwd(), RUNTIMES[r].dir), f)));
   const hits = RUNTIME_OVERLAPS.filter(([a, b]) => (runtimes.includes(a) || runtimes.includes(b)) && present(a) && present(b));
   if (hits.length === 0) return;
   console.log(`\n  ${c.warning}!${c.reset} GSP is installed for runtimes that read each other's skills, so some skills will load twice or in another runtime's format:`);
   for (const [, , msg] of hits) console.log(`    ${c.dim}- ${msg}${c.reset}`);
 }
 
-function installAllRuntimes(runtimes, isGlobal, isInteractive) {
+async function installAll(runtimes, isGlobal, isInteractive) {
   preflight(runtimes, isGlobal);
   warnRuntimeOverlap(runtimes, isGlobal);
 
-  const results = [];
-  for (const runtime of runtimes) {
-    try { results.push(install(isGlobal, runtime)); } catch (e) {
+  const installed = runtimes.map(runtime => {
+    try { return install(isGlobal, runtime); } catch (e) {
       // a copy threw (ENOSPC, EACCES): without a manifest the next run would take the half-written files for the user's
       if (created) try { saveManifest(); } catch {}
       throw e;
     }
-  }
+  });
 
-  // Statusline is Claude Code only (the dispatcher is installed for Claude alone)
-  const claudeResult = results.find(r => r.runtime === 'claude');
-
-  if (claudeResult) {
-    handleStatusline(claudeResult.settings, path.dirname(claudeResult.settingsPath), isInteractive, (shouldInstallStatusline) => {
-      for (const result of results) {
-        finishInstall(result.settingsPath, result.settings, result.statuslineCommand, shouldInstallStatusline, result.runtime, isGlobal, result.manifest);
-      }
-    });
-  } else {
-    for (const result of results) {
-      finishInstall(result.settingsPath, result.settings, result.statuslineCommand, false, result.runtime, isGlobal, result.manifest);
-    }
-  }
+  const claude = installed.find(i => i.runtime === 'claude');
+  if (claude && await wantsStatusline(claude.settings, claude.targetDir, isInteractive)) configureStatusline(claude);
+  if (!cli.quiet) showOnboarding(runtimes[0]);
 }
 
-// ──────────────────────────────────────────────────────
-// Main
-// ──────────────────────────────────────────────────────
+// ── Main ──
 
-if (require.main === module) {
-  // Any failure mid install/uninstall (incl. readline callbacks) ends with a clean message and exit 1
-  process.on('uncaughtException', fatal);
-  if (hasGlobal && hasLocal) {
-    console.error(`  ${yellow}Cannot specify both --global and --local${reset}`);
-    process.exit(1);
-  } else if (explicitConfigDir && hasLocal) {
-    console.error(`  ${yellow}Cannot use --config-dir with --local${reset}`);
-    process.exit(1);
-  } else if (explicitConfigDir && selectedRuntimes.length > 1) {
-    console.error(`  ${yellow}${CONFIG_DIR_ONE_RUNTIME}${reset}`);
-    process.exit(1);
-  } else if (hasUninstall) {
-    if (!hasGlobal && !hasLocal) {
-      console.error(`  ${yellow}--uninstall requires --global or --local${reset}`);
-      process.exit(1);
-    }
-    const runtimes = selectedRuntimes.length > 0 ? selectedRuntimes : ['claude'];
-    preflight(runtimes, hasGlobal, true);
-    for (const runtime of runtimes) {
-      uninstall(hasGlobal, runtime);
-    }
-  } else if (selectedRuntimes.length > 0) {
-    if (!hasGlobal && !hasLocal) {
-      promptLocation(selectedRuntimes);
-    } else {
-      installAllRuntimes(selectedRuntimes, hasGlobal, false);
-    }
-  } else if (hasGlobal || hasLocal) {
-    installAllRuntimes(['claude'], hasGlobal, false);
-  } else {
-    if (!process.stdin.isTTY) {
-      console.log(`  ${yellow}Non-interactive terminal detected, defaulting to Claude Code local (project) install${reset}\n`);
-      installAllRuntimes(['claude'], false, false);
-    } else {
-      promptRuntime((runtimes) => {
-        promptLocation(runtimes);
-      });
-    }
-  }
+/** What is wrong with the options as a whole, or null. */
+function cliProblem() {
+  if (cli.problem) return cli.problem;
+  if (cli.help) return null;
+  if (cli.global && cli.local) return 'Pick one of --global and --local';
+  if (cli.configDir && cli.local) return '--config-dir is a global install, so it does not go with --local';
+  if (cli.configDir && cli.runtimes.length > 1) return CONFIG_DIR_ONE_RUNTIME;
+  if (cli.uninstall && !cli.global && !cli.local) return '--uninstall needs --global or --local, to know which install to remove';
+  return null;
 }
+
+async function main() {
+  console.log(banner);
+  const problem = cliProblem();
+  if (problem) {
+    console.error(`  ${yellow}${problem}${reset}\n`);
+    process.exitCode = 1;
+    return;
+  }
+  if (cli.help) { console.log(HELP); return; }
+
+  const scoped = Boolean(cli.global || cli.local);
+  let runtimes = cli.runtimes.length > 0 ? cli.runtimes : ['claude'];
+  let isGlobal = Boolean(cli.global);
+
+  if (cli.uninstall) {
+    preflight(runtimes, isGlobal, true);
+    for (const runtime of runtimes) uninstall(isGlobal, runtime);
+    return;
+  }
+
+  const ask = !scoped && Boolean(process.stdin.isTTY);
+  if (ask) {
+    if (cli.runtimes.length === 0) runtimes = await chooseRuntimes();
+    isGlobal = await chooseGlobal(runtimes);
+  } else if (!scoped) {
+    const labels = runtimes.map(r => RUNTIMES[r].label).join(', ');
+    console.log(`  ${yellow}Non-interactive terminal detected: installing for ${labels} in this project${reset}\n`);
+  }
+  await installAll(runtimes, isGlobal, ask);
+}
+
+// Any failure mid install/uninstall ends with a clean message and exit 1
+if (require.main === module) main().catch(fatal);
 
 // ── Exports for testing ──
 
 module.exports = {
-  // Tool name converters
-  convertToolName,
-  convertGeminiToolName,
-  convertCodexToolName,
-  // Tag stripping
-  stripSubTags,
-  // Body replacements
-  applyOpencodeBodyReplacements,
-  applyGeminiBodyReplacements,
-  applyCodexBodyReplacements,
-  // Agent converters
-  convertClaudeToOpencodeAgent,
-  convertClaudeToGeminiAgent,
-  // Skill converters
-  convertClaudeSkillToOpencode,
-  convertClaudeSkillToGemini,
-  convertClaudeSkillToCodex,
-  // Copy functions (integration testing)
-  copyOpencodeSkills,
-  copyGeminiSkills,
-  copyCodexSkillsFromSource,
-  copyClaudeSkills,
-  copyAgents,
-  copyWithPathReplacement,
-  // Install safety (manifest, settings)
-  cleanStaleGspDirs,
-  readSettings,
-  writeSettings,
-  // Mapping objects
-  claudeToOpencodeTools,
-  claudeToGeminiTools,
-  claudeToCodexTools,
-  colorNameToHex,
+  opencodeToolName, geminiToolName, codexToolName, OPENCODE_TOOLS, GEMINI_TOOLS, CODEX_TOOLS, COLOR_HEX,
+  subTagsToItalics, applyOpencodeBodyReplacements, applyGeminiBodyReplacements, applyCodexBodyReplacements,
+  agentForOpencode, agentForGemini,
+  convertClaudeSkill, convertClaudeSkillToOpencode, convertClaudeSkillToGemini, convertClaudeSkillToCodex,
+  copyOpencodeSkills, copyGeminiSkills, copyCodexSkillsFromSource, copyClaudeSkills, copyAgents, copyTemplates,
+  cleanStaleGspDirs, readSettings, writeSettings,
 };

@@ -211,10 +211,10 @@ Reference for `bin/install.js`:
 | Function                          | Purpose                                    |
 |-----------------------------------|--------------------------------------------|
 | `getCodexSkillsDir(isGlobal)`     | Returns `.agents/skills/` path for Codex   |
-| `convertClaudeToOpencodeAgent()`  | Agent format conversion                    |
+| `agentForOpencode()`  | Agent format conversion                    |
 | `convertClaudeToOpencodeCommand()`| Flatten + convert commands                 |
 | `convertClaudeSkillToOpencode()`  | Skill frontmatter conversion               |
-| `convertClaudeToGeminiAgent()`    | Agent format conversion                    |
+| `agentForGemini()`    | Agent format conversion                    |
 | `convertClaudeToGeminiToml()`     | Command → TOML conversion                  |
 | `convertClaudeSkillToGemini()`    | Skill frontmatter conversion               |
 | `convertClaudeCommandToCodexSkill()` | Command → Codex skill conversion        |

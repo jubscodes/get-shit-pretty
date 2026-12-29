@@ -469,7 +469,7 @@ Accessibility
 
 **Hook** — A lifecycle callback defined in `gsp/hooks/hooks.json` (this repo's development hooks, available from a clone only; the npm package does not ship them). Runs automatically at specific events: `PreToolUse` (block edits to installed runtime dirs), `SessionStart` (context recovery after compaction), `SubagentStop` (verify agent wrote its expected deliverables). The lint after Edit/Write is a `PostToolUse` hook in `claude-settings.template.json`, not in `hooks.json`. Hooks are prompt-type (inject verification instructions) or command-type (run a shell script).
 
-**Script** — Shell or JS utilities in `scripts/` invoked by hooks or the installer. `gsp-context-recovery.sh` rebuilds `.design/` context after compaction. `lint-check.sh` lints edited files in this repo's development setup (wired by `claude-settings.template.json`; no agent runs it). `gsp-statusline.js` + `statusline-dispatcher.js` power the terminal status display.
+**Script** — Shell or JS utilities in `scripts/` invoked by hooks or the installer. `gsp-context-recovery.sh` rebuilds `.design/` context after compaction. `lint-check.sh` lints edited files in this repo's development setup (wired by `claude-settings.template.json`; no agent runs it). `gsp-statusline.js` powers the terminal status display.
 
 **Chunk** — A self-contained markdown file in `.design/` representing one atomic deliverable. Follows the format spec in `references/chunk-format.md`. Has a header line with phase, project, and generation date. Chunks are the integration unit: each phase reads prior chunks from disk and writes new ones. Indexed via `INDEX.md` files per phase.
 
