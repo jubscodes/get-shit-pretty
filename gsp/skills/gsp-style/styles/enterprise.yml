@@ -87,6 +87,11 @@ dark_mode:
     input: "#334155"
     muted: "#21293B"
     muted-foreground: "#94A3B8"
+    sidebar: "#1E293B"
+    sidebar-foreground: "#F1F5F9"
+    sidebar-border: "#334155"
+    sidebar-accent: "#333D4E"
+    sidebar-accent-foreground: "#F1F5F9"
 
 intensity:
   variance: 3     # structured grids, predictable zig-zag layouts, controlled hierarchy

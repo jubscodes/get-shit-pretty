@@ -52,9 +52,9 @@ A geometric sans-serif that mirrors the shapes of the UI.
 
 ## Buttons
 
-- **Primary**: Solid Primary color background. White text. `rounded-md`. Height `h-14` to `h-16` for good touch targets. `transition-all duration-200 hover:scale-105` (scale transformation for feedback). Color shift on hover (e.g., `hover:bg-blue-600`). No shadow.
+- **Primary**: Solid Primary color background with its foreground color as text. `rounded-md`. Height `h-14` to `h-16` for good touch targets. `transition-all duration-200 hover:scale-105` (scale transformation for feedback). Color shift on hover (e.g., `hover:bg-primary/90`). No shadow.
 - **Secondary**: Solid Muted background (Gray 100). Dark text. `hover:bg-gray-200` with scale effect.
-- **Outline**: `border-4` solid color (not border-2 for more boldness). Text matches border color. Transparent bg. `hover:bg-[color] hover:text-white` (fill effect on hover).
+- **Outline**: `border-4` solid color (not border-2 for more boldness). Text matches border color. Transparent bg. `hover:bg-[color] hover:text-[color]-foreground` (fill effect on hover).
 
 ## Cards
 
@@ -100,7 +100,7 @@ A geometric sans-serif that mirrors the shapes of the UI.
 # Accessibility
 
 - **Focus Rings**: Since we have no shadows, focus states must use high-contrast `ring-2 ring-offset-2 ring-blue-500` or similar solid outlines.
-- **Contrast**: Text on colored backgrounds must pass WCAG AA (e.g., White text on Blue 500 is okay, but check carefully with lighter accents).
+- **Contrast**: Text on colored backgrounds must pass WCAG AA (white text on the primary blue does not: use the `-foreground` colors), at rest and on hover.
 
 # Non-Genericness / "The Bold Factor"
 

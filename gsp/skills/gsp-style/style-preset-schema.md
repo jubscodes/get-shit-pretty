@@ -10,6 +10,8 @@ Token names map 1:1 to shadcn/ui CSS variables — no translation layer. `theme-
 - Shadows, borders, font stacks: raw CSS strings
 - `{color.x}` / `{shape.x}` references in patterns and effects: only names defined under `tokens` in the same file
 - Every `x` / `x-foreground` pair: ≥ 4.5:1 in light and dark (WCAG 2.2 AA)
+- Hover and active fills keep ≥ 4.5:1 with their text too. shadcn buttons hover at `bg-primary/90`, which mixes the fill with the page: leave room for it, or name a hover color that passes
+- Dark page, dark sidebar: when `dark_mode` turns `background` dark, set `sidebar`, `sidebar-foreground`, `sidebar-accent`, `sidebar-accent-foreground` and `sidebar-border` too
 
 ```yaml
 name: {brand-slug}
@@ -107,6 +109,9 @@ dark_mode:
     border: "{hex}"
     input: "{hex}"
     sidebar: "{hex}"
+    sidebar-foreground: "{hex}"
+    sidebar-accent: "{hex}"
+    sidebar-accent-foreground: "{hex}"
     sidebar-border: "{hex}"
     # chart-1 through chart-5 only if they change in dark mode
     # primary/accent/destructive only if they change in dark mode

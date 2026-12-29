@@ -95,6 +95,10 @@ dark_mode:
     input: "transparent"
     muted: "#2E2B3E"
     muted-foreground: "#9E9AA8"
+    sidebar: "oklch(28% 0.03 290 / 0.60)"
+    sidebar-foreground: "#E8E6F0"
+    sidebar-accent: "#3C394C"
+    sidebar-accent-foreground: "#E8E6F0"
 
 intensity:
   variance: 6     # bento grids with col-span mixing, overlapping badges, varied radii per nesting level

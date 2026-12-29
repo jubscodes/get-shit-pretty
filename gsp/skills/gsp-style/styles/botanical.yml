@@ -89,6 +89,11 @@ dark_mode:
     input: "rgba(22,101,52,0.25)"
     muted: "#2A3D2A"
     muted-foreground: "#98A698"
+    sidebar: "#243524"
+    sidebar-foreground: "#E2EDE2"
+    sidebar-border: "rgba(22,101,52,0.25)"
+    sidebar-accent: "#374737"
+    sidebar-accent-foreground: "#E2EDE2"
 
 intensity:
   variance: 4     # staggered card offsets, arch imagery, but structured overall

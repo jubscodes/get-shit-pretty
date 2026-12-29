@@ -94,6 +94,8 @@ dark_mode:
     sidebar: "#000000"
     sidebar-foreground: "#C0C0C0"
     sidebar-border: "#808080"
+    sidebar-accent: "#333333"
+    sidebar-accent-foreground: "#C0C0C0"
     popover: "#000000"
     popover-foreground: "#C0C0C0"
 

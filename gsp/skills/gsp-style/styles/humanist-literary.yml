@@ -85,6 +85,11 @@ dark_mode:
     input: "#3D3B36"
     muted: "#2C2B29"
     muted-foreground: "#9C9A94"
+    sidebar: "#2A2926"
+    sidebar-foreground: "#E8E6E0"
+    sidebar-border: "#3D3B36"
+    sidebar-accent: "#3D3C39"
+    sidebar-accent-foreground: "#E8E6E0"
 
 intensity:
   variance: 2     # predictable, centered, calm — the interface recedes for content

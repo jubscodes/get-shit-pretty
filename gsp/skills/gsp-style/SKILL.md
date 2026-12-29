@@ -157,7 +157,7 @@ Read BOTH source files:
 - `styles/{name}.yml` — structured data (tokens, intensity, patterns, constraints, effects)
 - `styles/{name}.md` — prose companion (design philosophy, CSS code hints, component styling, textures).
 
-Colors come from the `.yml`. When a snippet in the `.md` puts a different text color on a fill (e.g. `text-white` on the primary color), write the `.yml` pair instead (`text-primary-foreground`): the `.yml` pairs are contrast-checked, the snippets are not.
+Colors come from the `.yml`. When a snippet in the `.md` puts a different text color on a fill (e.g. `text-white` on the primary color), write the `.yml` pair instead (`text-primary-foreground`): the `.yml` pairs are contrast-checked, the snippets are not. The same goes for hover: if a hover color leaves its text under 4.5:1, move the fill away from the text color instead.
 
 If the `.md` companion doesn't exist, render STYLE.md from `.yml` data only (thinner but functional).
 

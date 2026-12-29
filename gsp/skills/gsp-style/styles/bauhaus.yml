@@ -84,6 +84,11 @@ dark_mode:
     input: "#F0F0F0"
     muted: "#2B2B2B"
     muted-foreground: "#929292"
+    sidebar: "#2A2A2A"
+    sidebar-foreground: "#F0F0F0"
+    sidebar-border: "#F0F0F0"
+    sidebar-accent: "#3E3E3E"
+    sidebar-accent-foreground: "#F0F0F0"
 
 intensity:
   variance: 7     # asymmetric color-blocked sections, overlapping geometric shapes, broken grids

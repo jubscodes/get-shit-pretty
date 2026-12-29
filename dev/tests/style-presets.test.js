@@ -8,6 +8,7 @@ const SKILLS = path.join(__dirname, '..', '..', 'gsp', 'skills');
 const STYLES = path.join(SKILLS, 'gsp-style', 'styles');
 const THEME_CSS = path.join(SKILLS, 'gsp-brand-guidelines', 'bin', 'theme-css.js');
 const presets = fs.readdirSync(STYLES).filter(f => f.endsWith('.yml') && f !== 'INDEX.yml');
+const themeOf = f => JSON.parse(execFileSync('node', [THEME_CSS, path.join(STYLES, f), '--registry'], { encoding: 'utf8' })).cssVars;
 
 const PAIRS = [
   ...['card', 'popover', 'primary', 'secondary', 'accent', 'muted', 'sidebar', 'sidebar-primary', 'sidebar-accent']
@@ -64,7 +65,7 @@ describe('style presets', () => {
     assert.ok(presets.length > 30, `only ${presets.length} presets found`);
     const failures = [];
     for (const f of presets) {
-      const { cssVars } = JSON.parse(execFileSync('node', [THEME_CSS, path.join(STYLES, f), '--registry'], { encoding: 'utf8' }));
+      const cssVars = themeOf(f);
       for (const mode of ['light', 'dark']) {
         const v = cssVars[mode];
         const page = over(v.background, [1, 1, 1]);
@@ -77,6 +78,35 @@ describe('style presets', () => {
       }
     }
     assert.deepEqual(failures, []);
+  });
+
+  it('a dark page has a dark sidebar and dark sidebar highlight', () => {
+    const failures = [];
+    for (const f of presets) {
+      const { dark } = themeOf(f);
+      const page = over(dark.background, [1, 1, 1]);
+      if (luminance(page) > 0.18) continue;
+      const sidebar = over(dark.sidebar, page);
+      if (luminance(sidebar) > 0.18) failures.push(`${f}: sidebar`);
+      // A highlight in the brand's own accent colour is a choice, not a leftover from light mode
+      if (dark['sidebar-accent'] !== dark.accent && luminance(over(dark['sidebar-accent'], sidebar)) > 0.18) failures.push(`${f}: sidebar-accent`);
+    }
+    assert.deepEqual(failures, []);
+  });
+
+  it('flat-design buttons stay at 4.5:1 with shadcn hover opacity (90% and 80%)', () => {
+    const cssVars = themeOf('flat-design.yml');
+    for (const mode of ['light', 'dark']) {
+      const v = cssVars[mode];
+      const page = over(v.background, [1, 1, 1]);
+      for (const key of ['primary', 'secondary', 'accent']) {
+        for (const alpha of [0.9, 0.8]) {
+          const fill = over(v[key], page).map((c, i) => c * alpha + page[i] * (1 - alpha));
+          const r = ratio(fill, over(v[`${key}-foreground`], fill));
+          assert.ok(r >= 4.5, `${mode} ${key} at ${alpha}: ${r.toFixed(2)}`);
+        }
+      }
+    }
   });
 
   it('every {section.token} reference is defined under tokens in the same file', () => {
