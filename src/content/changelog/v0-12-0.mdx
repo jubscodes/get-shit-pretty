@@ -1,0 +1,55 @@
+---
+title: "v0.12.0 -- Readable presets + a pipeline that holds together"
+date: "2026-12-29T10:00:00"
+excerpt: "All 35 style presets now have readable text in light and dark, your brand's own colours reach the theme, and redesigns get rebuilt and re-checked. The installer now refuses options it does not know, so read the upgrade notes if a script calls it."
+tags: ["styles", "accessibility", "installer", "pipeline"]
+slug: "v0-12-0"
+---
+
+## Upgrading
+
+Four things to know before you update:
+
+- **Breaking: the installer refuses options it does not know.** A mistyped flag used to be ignored, so `--claude --global --uninstal` reinstalled instead of removing. Any argument `--help` does not list now stops with `unknown option: <arg>` and exit code 1, before anything is written. Check scripts that call the installer ([#253](https://github.com/jubscodes/get-shit-pretty/issues/253)).
+- **Style-only brands: re-run `/gsp-style {preset}`.** Brands made by an older Quick flow have no `theme.json`, so the build cannot apply their theme until the style is written again ([#258](https://github.com/jubscodes/get-shit-pretty/issues/258)).
+- **The GSP statusline now shows everywhere.** It used to hand over to the get-shit-done statusline, if you had it, outside GSP projects. To go back to the statusline you had before GSP, uninstall GSP, or reinstall and choose to keep yours.
+- **`/gsp-doctor` check numbers changed.** P3 and X1 are gone, and the old P4–P10 are now P3–P9.
+
+## Style presets you can read
+
+32 of the 35 presets had at least one text pair under 4.5:1, the WCAG 2.2 AA minimum. Now every preset passes in light and dark, and a test checks every pair ([#268](https://github.com/jubscodes/get-shit-pretty/pull/268)).
+
+- `muted` is a quiet surface again, not an old text grey, and muted text is readable on it.
+- Dark mode sidebars are dark. Seven presets kept a light sidebar on a dark page, and three more kept a light highlight on hover ([#269](https://github.com/jubscodes/get-shit-pretty/pull/269)).
+- Main buttons stay readable on hover. The main colour of liquid-glass (light mode), neumorphism and organic is slightly darker ([#270](https://github.com/jubscodes/get-shit-pretty/pull/270)).
+- Presets no longer point at colour names that do not exist.
+
+## Your brand's colours reach the theme
+
+- Every colour in the brand file becomes a CSS variable. Before, anything beyond the shadcn colours plus success, warning and info was dropped without a word.
+- Dark mode starts from your light colours and applies the dark overrides on top, so brand colours no longer disappear.
+- Quick-flow projects build in the style you chose instead of the stock shadcn theme.
+
+## The project pipeline
+
+- **Starting a project works.** `/gsp-start` and `/gsp-project-brief` used to send you back and forth, because neither created the project folder ([#256](https://github.com/jubscodes/get-shit-pretty/issues/256)).
+- **Build stops on a design that failed critique**, and tells you what to run next.
+- **A redesign is rebuilt and re-audited.** Old build and accessibility files used to count as finished, so a second build skipped every screen ([#259](https://github.com/jubscodes/get-shit-pretty/issues/259)).
+- **Compact and chat output modes** now write the file names later phases read ([#257](https://github.com/jubscodes/get-shit-pretty/issues/257)).
+- **`/gsp-polish` scans new files**, including the screens a build just created, and its type check catches errors in Vite-style projects.
+
+## Verdicts you can trust
+
+- `/gsp-doctor` never says "Ship it" when a check failed, and it no longer fails healthy setups ([#260](https://github.com/jubscodes/get-shit-pretty/issues/260)).
+- A conditional review is no longer 100% pretty. It counts as 90%, and the open issues are written down.
+
+## Installer and other tools
+
+- The installer and statusline code adapted from get-shit-done is rewritten, and the package now carries its MIT notice in `THIRD_PARTY_NOTICES.md` ([#267](https://github.com/jubscodes/get-shit-pretty/pull/267)).
+- `--config-dir` with more than one runtime is refused. It used to report success while installing no skills.
+- `settings.json` is left alone when there is nothing to change.
+- **Codex** skills find their templates and version again ([#254](https://github.com/jubscodes/get-shit-pretty/issues/254)).
+- **OpenCode** agents get the tools they were given, and only those ([#255](https://github.com/jubscodes/get-shit-pretty/issues/255)).
+- The statusline shows the current phase again, and no longer runs npm on every render when you are offline.
+
+The full list is in [CHANGELOG.md](https://github.com/jubscodes/get-shit-pretty/blob/main/CHANGELOG.md).

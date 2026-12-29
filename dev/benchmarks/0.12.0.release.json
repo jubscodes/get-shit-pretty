@@ -1,0 +1,70 @@
+{
+  "version": "0.12.0",
+  "label": "",
+  "date": "2026-12-29",
+  "branch": "claude/project-thread-8p3oxi",
+  "commit": "323e66d",
+  "skills": {
+    "gsp-accessibility": { "score": 666, "body": 99, "exec": 0, "agents": 1, "fork": 0, "methodology": 67 },
+    "gsp-add-reference": { "score": 100, "body": 100, "exec": 0, "agents": 0, "fork": 0, "methodology": 0 },
+    "gsp-art": { "score": 63, "body": 63, "exec": 0, "agents": 0, "fork": 0, "methodology": 0 },
+    "gsp-brand-apply": { "score": 218, "body": 218, "exec": 0, "agents": 0, "fork": 0, "methodology": 0 },
+    "gsp-brand-audit": { "score": 739, "body": 95, "exec": 79, "agents": 1, "fork": 0, "methodology": 65 },
+    "gsp-brand-brief": { "score": 149, "body": 149, "exec": 0, "agents": 0, "fork": 0, "methodology": 0 },
+    "gsp-brand-guidelines": { "score": 1537, "body": 313, "exec": 0, "agents": 2, "fork": 0, "methodology": 224 },
+    "gsp-brand-identity": { "score": 719, "body": 144, "exec": 0, "agents": 1, "fork": 0, "methodology": 75 },
+    "gsp-brand-refine": { "score": 177, "body": 177, "exec": 0, "agents": 0, "fork": 0, "methodology": 0 },
+    "gsp-brand-research": { "score": 671, "body": 90, "exec": 0, "agents": 1, "fork": 0, "methodology": 81 },
+    "gsp-brand-strategy": { "score": 722, "body": 153, "exec": 0, "agents": 1, "fork": 0, "methodology": 69 },
+    "gsp-brand-sync": { "score": 240, "body": 161, "exec": 79, "agents": 0, "fork": 0, "methodology": 0 },
+    "gsp-color": { "score": 151, "body": 72, "exec": 79, "agents": 0, "fork": 0, "methodology": 0 },
+    "gsp-design-system": { "score": 353, "body": 158, "exec": 195, "agents": 0, "fork": 0, "methodology": 0 },
+    "gsp-doctor": { "score": 150, "body": 150, "exec": 0, "agents": 0, "fork": 0, "methodology": 0 },
+    "gsp-help": { "score": 128, "body": 128, "exec": 0, "agents": 0, "fork": 0, "methodology": 0 },
+    "gsp-icons": { "score": 186, "body": 107, "exec": 79, "agents": 0, "fork": 0, "methodology": 0 },
+    "gsp-logo": { "score": 251, "body": 172, "exec": 79, "agents": 0, "fork": 0, "methodology": 0 },
+    "gsp-phase-transition": { "score": 121, "body": 121, "exec": 0, "agents": 0, "fork": 0, "methodology": 0 },
+    "gsp-polish": { "score": 873, "body": 171, "exec": 77, "agents": 1, "fork": 0, "methodology": 125 },
+    "gsp-pretty": { "score": 65, "body": 65, "exec": 0, "agents": 0, "fork": 0, "methodology": 0 },
+    "gsp-progress": { "score": 188, "body": 188, "exec": 0, "agents": 0, "fork": 0, "methodology": 0 },
+    "gsp-project-brief": { "score": 261, "body": 206, "exec": 55, "agents": 0, "fork": 0, "methodology": 0 },
+    "gsp-project-build": { "score": 1839, "body": 482, "exec": 86, "agents": 2, "fork": 0, "methodology": 271 },
+    "gsp-project-critique": { "score": 1584, "body": 187, "exec": 0, "agents": 2, "fork": 300, "methodology": 97 },
+    "gsp-project-design": { "score": 1176, "body": 172, "exec": 70, "agents": 1, "fork": 300, "methodology": 134 },
+    "gsp-project-research": { "score": 829, "body": 167, "exec": 81, "agents": 1, "fork": 0, "methodology": 81 },
+    "gsp-project-review": { "score": 1111, "body": 195, "exec": 40, "agents": 1, "fork": 300, "methodology": 76 },
+    "gsp-scaffold": { "score": 241, "body": 241, "exec": 0, "agents": 0, "fork": 0, "methodology": 0 },
+    "gsp-start": { "score": 238, "body": 238, "exec": 0, "agents": 0, "fork": 0, "methodology": 0 },
+    "gsp-style": { "score": 743, "body": 199, "exec": 544, "agents": 0, "fork": 0, "methodology": 0 },
+    "gsp-typography": { "score": 147, "body": 68, "exec": 79, "agents": 0, "fork": 0, "methodology": 0 },
+    "gsp-update": { "score": 144, "body": 144, "exec": 0, "agents": 0, "fork": 0, "methodology": 0 },
+    "gsp-visuals": { "score": 160, "body": 81, "exec": 79, "agents": 0, "fork": 0, "methodology": 0 }
+  },
+  "pipelines": {
+    "brand_diamond": { "score": 4036, "skills": 6, "heaviest": "gsp-brand-guidelines", "heaviest_score": 1537 },
+    "project_diamond": { "score": 6800, "skills": 6, "heaviest": "gsp-project-build", "heaviest_score": 1839 },
+    "quick_flow": { "score": 1242, "skills": 3, "heaviest": "gsp-style", "heaviest_score": 743 },
+    "full_e2e": { "score": 10836, "skills": 12, "heaviest": "gsp-project-build", "heaviest_score": 1839 }
+  },
+  "rate_limit": {
+    "double_dispatch_skills": ["gsp-project-critique", "gsp-project-design", "gsp-project-review"],
+    "double_dispatch_count": 3,
+    "api_conversations_full_e2e": 27
+  },
+  "tests": {
+    "pass": 93,
+    "warn": 2,
+    "fail": 0
+  },
+  "counts": {
+    "skills": 34,
+    "agents": 13,
+    "presets": 36,
+    "methodologies": 13
+  },
+  "totals": {
+    "weight": 16940,
+    "skill_count": 34,
+    "red_zone": 5
+  }
+}
