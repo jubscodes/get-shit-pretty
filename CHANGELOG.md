@@ -4,6 +4,8 @@ All notable changes to get-shit-pretty are documented here.
 
 ## [Unreleased]
 
+## [0.12.0] — 2026-12-29
+
 ### Upgrading
 - **Breaking: the installer now refuses options it does not know** — a mistyped flag used to be ignored, so `--claude --global --uninstal` reinstalled instead of removing and `--codex --glboal` installed into the current project. Any argument outside the list `--help` prints now stops with `unknown option: <arg>` and exit 1 before anything is written. Check scripts that call the installer ([#253](https://github.com/jubscodes/get-shit-pretty/issues/253))
 - **Style-only brands: re-run `/gsp-style {preset}`** — the style files are now named after the brand directory (`_style-{preset}.yml` and `_style-{preset}.theme.json`). A brand made by an older Quick flow has no `theme.json`, so the build cannot apply its theme until the style is written again ([#258](https://github.com/jubscodes/get-shit-pretty/issues/258))

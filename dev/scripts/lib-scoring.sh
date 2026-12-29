@@ -123,7 +123,7 @@ score_skill() {
         unique_agents+=("$agent")
       fi
     done
-    agent_spawns=${#unique_agents[@]:-0}
+    agent_spawns=${#unique_agents[@]}
   fi
 
   # 4. Context fork
