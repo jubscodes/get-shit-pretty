@@ -4,22 +4,22 @@ const fs = require('fs');
 const path = require('path');
 
 const {
-  convertToolName,
-  convertGeminiToolName,
-  convertCodexToolName,
-  stripSubTags,
+  opencodeToolName,
+  geminiToolName,
+  codexToolName,
+  subTagsToItalics,
   applyOpencodeBodyReplacements,
   applyGeminiBodyReplacements,
   applyCodexBodyReplacements,
-  convertClaudeToOpencodeAgent,
-  convertClaudeToGeminiAgent,
+  agentForOpencode,
+  agentForGemini,
   convertClaudeSkillToOpencode,
   convertClaudeSkillToGemini,
   convertClaudeSkillToCodex,
-  claudeToOpencodeTools,
-  claudeToGeminiTools,
-  claudeToCodexTools,
-  colorNameToHex,
+  OPENCODE_TOOLS,
+  GEMINI_TOOLS,
+  CODEX_TOOLS,
+  COLOR_HEX,
 } = require('../../bin/install.js');
 
 const FIXTURES = path.join(__dirname, 'fixtures');
@@ -27,91 +27,91 @@ const read = (name) => fs.readFileSync(path.join(FIXTURES, name), 'utf8');
 
 // ── Tool name converters ──────────────────────────────
 
-describe('convertToolName (OpenCode)', () => {
+describe('opencodeToolName (OpenCode)', () => {
   it('maps known Claude tools', () => {
-    assert.equal(convertToolName('AskUserQuestion'), 'question');
-    assert.equal(convertToolName('SlashCommand'), 'skill');
-    assert.equal(convertToolName('TodoWrite'), 'todowrite');
-    assert.equal(convertToolName('WebFetch'), 'webfetch');
-    assert.equal(convertToolName('WebSearch'), 'websearch');
-    assert.equal(convertToolName('Agent'), 'task');
+    assert.equal(opencodeToolName('AskUserQuestion'), 'question');
+    assert.equal(opencodeToolName('SlashCommand'), 'skill');
+    assert.equal(opencodeToolName('TodoWrite'), 'todowrite');
+    assert.equal(opencodeToolName('WebFetch'), 'webfetch');
+    assert.equal(opencodeToolName('WebSearch'), 'websearch');
+    assert.equal(opencodeToolName('Agent'), 'task');
   });
 
   it('passes through MCP tools unchanged', () => {
-    assert.equal(convertToolName('mcp__github__search'), 'mcp__github__search');
-    assert.equal(convertToolName('mcp__figma__get_file'), 'mcp__figma__get_file');
+    assert.equal(opencodeToolName('mcp__github__search'), 'mcp__github__search');
+    assert.equal(opencodeToolName('mcp__figma__get_file'), 'mcp__figma__get_file');
   });
 
   it('lowercases unknown tools', () => {
-    assert.equal(convertToolName('Read'), 'read');
-    assert.equal(convertToolName('Write'), 'write');
-    assert.equal(convertToolName('Bash'), 'bash');
-    assert.equal(convertToolName('NotebookEdit'), 'notebookedit');
+    assert.equal(opencodeToolName('Read'), 'read');
+    assert.equal(opencodeToolName('Write'), 'write');
+    assert.equal(opencodeToolName('Bash'), 'bash');
+    assert.equal(opencodeToolName('NotebookEdit'), 'notebookedit');
   });
 });
 
-describe('convertGeminiToolName', () => {
+describe('geminiToolName', () => {
   it('maps known Claude tools', () => {
-    assert.equal(convertGeminiToolName('Read'), 'read_file');
-    assert.equal(convertGeminiToolName('Write'), 'write_file');
-    assert.equal(convertGeminiToolName('Edit'), 'replace');
-    assert.equal(convertGeminiToolName('Bash'), 'run_shell_command');
-    assert.equal(convertGeminiToolName('Glob'), 'glob');
-    assert.equal(convertGeminiToolName('Grep'), 'grep_search');
-    assert.equal(convertGeminiToolName('WebSearch'), 'google_web_search');
-    assert.equal(convertGeminiToolName('WebFetch'), 'web_fetch');
-    assert.equal(convertGeminiToolName('AskUserQuestion'), 'ask_user');
-    assert.equal(convertGeminiToolName('TodoWrite'), 'write_todos');
+    assert.equal(geminiToolName('Read'), 'read_file');
+    assert.equal(geminiToolName('Write'), 'write_file');
+    assert.equal(geminiToolName('Edit'), 'replace');
+    assert.equal(geminiToolName('Bash'), 'run_shell_command');
+    assert.equal(geminiToolName('Glob'), 'glob');
+    assert.equal(geminiToolName('Grep'), 'grep_search');
+    assert.equal(geminiToolName('WebSearch'), 'google_web_search');
+    assert.equal(geminiToolName('WebFetch'), 'web_fetch');
+    assert.equal(geminiToolName('AskUserQuestion'), 'ask_user');
+    assert.equal(geminiToolName('TodoWrite'), 'write_todos');
   });
 
   it('returns null for MCP tools', () => {
-    assert.equal(convertGeminiToolName('mcp__github__search'), null);
+    assert.equal(geminiToolName('mcp__github__search'), null);
   });
 
   it('lowercases unknown tools', () => {
-    assert.equal(convertGeminiToolName('Agent'), 'agent');
-    assert.equal(convertGeminiToolName('NotebookEdit'), 'notebookedit');
+    assert.equal(geminiToolName('Agent'), 'agent');
+    assert.equal(geminiToolName('NotebookEdit'), 'notebookedit');
   });
 });
 
-describe('convertCodexToolName', () => {
+describe('codexToolName', () => {
   it('maps known Claude tools', () => {
-    assert.equal(convertCodexToolName('Read'), 'read');
-    assert.equal(convertCodexToolName('Write'), 'write');
-    assert.equal(convertCodexToolName('Edit'), 'edit');
-    assert.equal(convertCodexToolName('Bash'), 'shell');
-    assert.equal(convertCodexToolName('Glob'), 'glob');
-    assert.equal(convertCodexToolName('Grep'), 'grep');
-    assert.equal(convertCodexToolName('WebSearch'), 'web_search');
-    assert.equal(convertCodexToolName('WebFetch'), 'web_fetch');
+    assert.equal(codexToolName('Read'), 'read');
+    assert.equal(codexToolName('Write'), 'write');
+    assert.equal(codexToolName('Edit'), 'edit');
+    assert.equal(codexToolName('Bash'), 'shell');
+    assert.equal(codexToolName('Glob'), 'glob');
+    assert.equal(codexToolName('Grep'), 'grep');
+    assert.equal(codexToolName('WebSearch'), 'web_search');
+    assert.equal(codexToolName('WebFetch'), 'web_fetch');
   });
 
   it('returns null for MCP tools', () => {
-    assert.equal(convertCodexToolName('mcp__github__search'), null);
-    assert.equal(convertCodexToolName('mcp__figma__get_file'), null);
+    assert.equal(codexToolName('mcp__github__search'), null);
+    assert.equal(codexToolName('mcp__figma__get_file'), null);
   });
 
   it('lowercases unknown tools', () => {
-    assert.equal(convertCodexToolName('Agent'), 'agent');
+    assert.equal(codexToolName('Agent'), 'agent');
   });
 });
 
-// ── stripSubTags ──────────────────────────────────────
+// ── subTagsToItalics ──────────────────────────────────────
 
-describe('stripSubTags', () => {
+describe('subTagsToItalics', () => {
   it('converts sub tags to italic parens', () => {
-    assert.equal(stripSubTags('<sub>hello</sub>'), '*(hello)*');
+    assert.equal(subTagsToItalics('<sub>hello</sub>'), '*(hello)*');
   });
 
   it('handles multiple sub tags', () => {
     assert.equal(
-      stripSubTags('a <sub>b</sub> c <sub>d</sub> e'),
+      subTagsToItalics('a <sub>b</sub> c <sub>d</sub> e'),
       'a *(b)* c *(d)* e'
     );
   });
 
   it('leaves content without sub tags unchanged', () => {
-    assert.equal(stripSubTags('no tags here'), 'no tags here');
+    assert.equal(subTagsToItalics('no tags here'), 'no tags here');
   });
 });
 
@@ -251,31 +251,31 @@ describe('applyCodexBodyReplacements', () => {
 
 // ── Agent converters (snapshot) ───────────────────────
 
-describe('convertClaudeToOpencodeAgent', () => {
+describe('agentForOpencode', () => {
   const input = read('sample-agent.claude.md');
 
   it('matches expected snapshot', () => {
     const expected = read('sample-agent.opencode.expected.md');
-    assert.equal(convertClaudeToOpencodeAgent(input), expected);
+    assert.equal(agentForOpencode(input), expected);
   });
 
   it('passes through content without frontmatter', () => {
     const bare = 'Just a body with no frontmatter.';
-    const result = convertClaudeToOpencodeAgent(bare);
+    const result = agentForOpencode(bare);
     assert.ok(!result.startsWith('---'));
     assert.ok(result.includes('Just a body'));
   });
 
   it('handles incomplete frontmatter (no closing ---)', () => {
     const broken = '---\nname: broken\nbody text';
-    const result = convertClaudeToOpencodeAgent(broken);
+    const result = agentForOpencode(broken);
     // Should pass through since no closing ---
     assert.ok(result.includes('body text'));
   });
 
   // OpenCode: write and edit are one `edit` permission (later entry wins), and unlisted tools are allowed
   const toolsOf = (frontmatter) => {
-    const out = convertClaudeToOpencodeAgent(`---\ndescription: x\n${frontmatter}\n---\nbody`);
+    const out = agentForOpencode(`---\ndescription: x\n${frontmatter}\n---\nbody`);
     return Object.fromEntries([...out.matchAll(/^  (\w+): (true|false)$/gm)].map(m => [m[1], m[2] === 'true']));
   };
 
@@ -300,27 +300,27 @@ describe('convertClaudeToOpencodeAgent', () => {
   });
 });
 
-describe('convertClaudeToGeminiAgent', () => {
+describe('agentForGemini', () => {
   const input = read('sample-agent.claude.md');
 
   it('matches expected snapshot', () => {
     const expected = read('sample-agent.gemini.expected.md');
-    assert.equal(convertClaudeToGeminiAgent(input), expected);
+    assert.equal(agentForGemini(input), expected);
   });
 
   it('passes through content without frontmatter', () => {
     const bare = 'Just body content.';
-    const result = convertClaudeToGeminiAgent(bare);
+    const result = agentForGemini(bare);
     assert.ok(!result.startsWith('---'));
   });
 
   it('filters out MCP tools from tool list', () => {
-    const result = convertClaudeToGeminiAgent(input);
+    const result = agentForGemini(input);
     assert.ok(!result.includes('mcp__'));
   });
 
   it('strips sub tags in body', () => {
-    const result = convertClaudeToGeminiAgent(input);
+    const result = agentForGemini(input);
     assert.ok(result.includes('*(subscript)*'));
     assert.ok(!result.includes('<sub>'));
   });
@@ -415,35 +415,35 @@ describe('convertClaudeSkillToCodex', () => {
 
 describe('Mapping objects', () => {
   it('OpenCode mapping has expected key count', () => {
-    assert.ok(Object.keys(claudeToOpencodeTools).length >= 4,
-      `Expected ≥4 OpenCode mappings, got ${Object.keys(claudeToOpencodeTools).length}`);
+    assert.ok(Object.keys(OPENCODE_TOOLS).length >= 4,
+      `Expected ≥4 OpenCode mappings, got ${Object.keys(OPENCODE_TOOLS).length}`);
   });
 
   it('Gemini mapping has expected key count', () => {
-    assert.ok(Object.keys(claudeToGeminiTools).length >= 8,
-      `Expected ≥8 Gemini mappings, got ${Object.keys(claudeToGeminiTools).length}`);
+    assert.ok(Object.keys(GEMINI_TOOLS).length >= 8,
+      `Expected ≥8 Gemini mappings, got ${Object.keys(GEMINI_TOOLS).length}`);
   });
 
   it('Codex mapping has expected key count', () => {
-    assert.ok(Object.keys(claudeToCodexTools).length >= 6,
-      `Expected ≥6 Codex mappings, got ${Object.keys(claudeToCodexTools).length}`);
+    assert.ok(Object.keys(CODEX_TOOLS).length >= 6,
+      `Expected ≥6 Codex mappings, got ${Object.keys(CODEX_TOOLS).length}`);
   });
 
-  it('colorNameToHex has common colors', () => {
-    assert.ok(colorNameToHex.red);
-    assert.ok(colorNameToHex.blue);
-    assert.ok(colorNameToHex.orange);
-    assert.ok(colorNameToHex.cyan);
+  it('COLOR_HEX has common colors', () => {
+    assert.ok(COLOR_HEX.red);
+    assert.ok(COLOR_HEX.blue);
+    assert.ok(COLOR_HEX.orange);
+    assert.ok(COLOR_HEX.cyan);
   });
 
   it('all mapping values are strings', () => {
-    for (const [k, v] of Object.entries(claudeToOpencodeTools)) {
+    for (const [k, v] of Object.entries(OPENCODE_TOOLS)) {
       assert.equal(typeof v, 'string', `OpenCode: ${k} → ${v}`);
     }
-    for (const [k, v] of Object.entries(claudeToGeminiTools)) {
+    for (const [k, v] of Object.entries(GEMINI_TOOLS)) {
       assert.equal(typeof v, 'string', `Gemini: ${k} → ${v}`);
     }
-    for (const [k, v] of Object.entries(claudeToCodexTools)) {
+    for (const [k, v] of Object.entries(CODEX_TOOLS)) {
       assert.equal(typeof v, 'string', `Codex: ${k} → ${v}`);
     }
   });

@@ -135,7 +135,7 @@ Everything in the `files` list should exist on disk.
 Verify `getCodexSkillsDir` function returns `.agents` path.
 
 ### I8: Tool mapping objects present
-Verify `claudeToOpencodeTools`, `claudeToGeminiTools`, `claudeToCodexTools` objects exist.
+Verify `OPENCODE_TOOLS`, `GEMINI_TOOLS`, `CODEX_TOOLS` objects exist.
 
 ### I9: All conversion functions present
 Verify all 5 converter functions exist in the installer.
@@ -144,10 +144,10 @@ Verify all 5 converter functions exist in the installer.
 Verify `applyOpencodeBodyReplacements`, `applyGeminiBodyReplacements`, `applyCodexBodyReplacements` exist.
 
 ### I11: Agent converters strip Claude-only single-line fields
-Grep both `convertClaudeToOpencodeAgent` and `convertClaudeToGeminiAgent` for `startsWith('memory:')`, `startsWith('background:')`, `startsWith('isolation:')` with `continue`. FAIL if any stripping pattern is missing.
+Run `agentForOpencode` and `agentForGemini` on an agent with `memory:`, `background:` and `isolation:`. FAIL if any of them is left in the output.
 
 ### I12: Agent converters strip Claude-only multi-line blocks
-Grep both agent converters for `hooks:`, `skills:`, `mcpServers:` handling and verify `inSkipBlock` state machine exists. FAIL if block-stripping logic is missing.
+Run both agent converters on an agent with `hooks:`, `skills:` and `mcpServers:` blocks. FAIL if a field or any line below it is left in the output.
 
 ### I13: Body replacements handle Skill tool rename
 Grep each `apply*BodyReplacements` function for `Skill` replacement pattern. FAIL if any of the 3 body replacement functions lacks the pattern.

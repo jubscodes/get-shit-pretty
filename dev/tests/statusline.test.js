@@ -12,13 +12,9 @@ let tmp;
 let hooks;
 before(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gsp-statusline-'));
-  // Installed layout: dispatcher + both statuslines side by side, GSD one faked
   hooks = path.join(tmp, 'hooks');
   fs.mkdirSync(hooks);
-  for (const f of ['statusline-dispatcher.js', 'gsp-statusline.js']) {
-    fs.copyFileSync(path.join(SCRIPTS, f), path.join(hooks, f));
-  }
-  fs.writeFileSync(path.join(hooks, 'gsd-statusline.js'), 'process.stdout.write("GSD");');
+  fs.copyFileSync(path.join(SCRIPTS, 'gsp-statusline.js'), path.join(hooks, 'gsp-statusline.js'));
 });
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
@@ -28,9 +24,11 @@ function mkdir(...parts) {
   return dir;
 }
 
-function render(script, cwd, env = {}) {
+const plain = text => text.replace(/\x1b\[[\d;]*m/g, '');
+
+function render(script, cwd, env = {}, data = {}) {
   const res = spawnSync(process.execPath, [path.join(hooks, script)], {
-    input: JSON.stringify({ model: { display_name: 'Test' }, workspace: { current_dir: cwd } }),
+    input: JSON.stringify({ model: { display_name: 'Test' }, workspace: { current_dir: cwd }, ...data }),
     encoding: 'utf8',
     env: { PATH: process.env.PATH, HOME: mkdir('empty-home'), NO_UPDATE_NOTIFIER: '1', ...env },
   });
@@ -48,7 +46,7 @@ function writeState(dir, kind, edit) {
 }
 
 describe('statusline: GSP project detection', () => {
-  it('shows the phase of a .design/projects/<name> project, through the dispatcher', () => {
+  it('shows the phase of a .design/projects/<name> project', () => {
     const cwd = mkdir('proj');
     writeState(path.join(cwd, '.design', 'projects', 'site'), 'projects', s => s
       .replace('| 1 | Brief | pending |', '| 1 | Brief | complete |')
@@ -56,8 +54,7 @@ describe('statusline: GSP project detection', () => {
       .replace('| 3 | Design | pending |', '| 3 | Design | in-progress |')
       .replace('**Prettiness Level:** 0%', '**Prettiness Level:** 50%'));
 
-    const out = render('statusline-dispatcher.js', cwd);
-    assert.doesNotMatch(out, /GSD/);
+    const out = render('gsp-statusline.js', cwd);
     assert.match(out, /Phase 3: Design \(in-progress\)/);
     assert.match(out, /50% pretty/);
   });
@@ -73,10 +70,10 @@ describe('statusline: GSP project detection', () => {
     assert.match(render('gsp-statusline.js', cwd), /Phase 2: Strategy \(complete\)/);
   });
 
-  it('routes a branding-only dir with no STATE.md yet to GSP', () => {
+  it('shows the folder name for a brand with no STATE.md yet', () => {
     const cwd = mkdir('brand-only');
     fs.mkdirSync(path.join(cwd, '.design', 'branding'), { recursive: true });
-    assert.doesNotMatch(render('statusline-dispatcher.js', cwd), /GSD/);
+    assert.match(render('gsp-statusline.js', cwd), /Test.*brand-only/);
   });
 
   it('still reads the legacy root .design/STATE.md', () => {
@@ -91,14 +88,47 @@ describe('statusline: GSP project detection', () => {
       '| 2 | Brand | complete |',
     ].join('\n'));
 
-    const out = render('statusline-dispatcher.js', cwd);
-    assert.doesNotMatch(out, /GSD/);
+    const out = render('gsp-statusline.js', cwd);
     assert.match(out, /Phase 2: Brand \(complete\)/);
     assert.match(out, /25% pretty/);
   });
 
-  it('leaves non-GSP dirs to the GSD statusline', () => {
-    assert.equal(render('statusline-dispatcher.js', mkdir('plain')), 'GSD');
+  it('shows model and folder outside GSP projects, and runs no other statusline it finds', () => {
+    const other = path.join(hooks, 'gsd-statusline.js');
+    fs.writeFileSync(other, 'process.stdout.write("OTHER");');
+    const out = render('gsp-statusline.js', mkdir('plain'));
+    fs.unlinkSync(other);
+    assert.equal(plain(out), 'Test \u2502 plain');
+  });
+});
+
+describe('statusline: context meter and task', () => {
+  it('fills up at 80% real use, and warns by color', () => {
+    const cwd = mkdir('ctx');
+    const at = remaining => render('gsp-statusline.js', cwd, {}, { context_window: { remaining_percentage: remaining } });
+    for (const [remaining, percent, cells, color] of [[100, 0, 0, '32'], [60, 50, 5, '32'], [40, 75, 7, '33'], [28, 90, 9, '38;5;208'], [10, 100, 10, '31']]) {
+      const out = at(remaining);
+      assert.ok(plain(out).endsWith(` ${'\u2588'.repeat(cells)}${'\u2591'.repeat(10 - cells)} ${percent}%`), plain(out));
+      assert.ok(out.includes(`\x1b[${color}m\u2588`) || cells === 0, JSON.stringify(out));
+    }
+  });
+
+  it("shows the in-progress todo of this session's newest list instead of the phase", () => {
+    const home = mkdir('todo-home');
+    const todos = mkdir('todo-home', '.claude', 'todos');
+    const list = (name, text, time) => {
+      fs.writeFileSync(path.join(todos, name), JSON.stringify([{ status: 'in_progress', activeForm: text }]));
+      fs.utimesSync(path.join(todos, name), new Date(time), new Date(time));
+    };
+    list('s1-agent-a.json', 'Old', 1000);
+    list('s1-agent-b.json', 'Drawing', 2000);
+    list('s2-agent-c.json', 'Other session', 3000);
+    assert.equal(plain(render('gsp-statusline.js', mkdir('todo'), { HOME: home }, { session_id: 's1' })), 'Test \u2502 Drawing');
+  });
+
+  it('prints nothing on input that is not JSON', () => {
+    const res = spawnSync(process.execPath, [path.join(hooks, 'gsp-statusline.js')], { input: 'nope', encoding: 'utf8' });
+    assert.deepEqual([res.status, res.stdout, res.stderr], [0, '', '']);
   });
 });
 

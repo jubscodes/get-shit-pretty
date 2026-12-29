@@ -4,7 +4,7 @@ GSP is an independent project. It is not affiliated with or endorsed by the proj
 
 ## get-shit-done
 
-Parts of `bin/install.js` and `scripts/gsp-statusline.js` are derived from [get-shit-done](https://www.npmjs.com/package/get-shit-done-cc), used under the MIT License:
+`bin/install.js` and `scripts/gsp-statusline.js` began as adaptations of code from [get-shit-done](https://www.npmjs.com/package/get-shit-done-cc), used under the MIT License:
 
 > MIT License
 >

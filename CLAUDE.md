@@ -19,7 +19,7 @@ Design engineering system for Claude Code, OpenCode, Gemini, and Codex.
 
 This repo is **both**:
 
-- **Source and npm package** — where the GSP agentic framework is built, versioned, and published via `npm publish`. The `package.json` `files` field controls what ships: `bin`, `gsp`, `THIRD_PARTY_NOTICES.md` and the two statusline files in `scripts`.
+- **Source and npm package** — where the GSP agentic framework is built, versioned, and published via `npm publish`. The `package.json` `files` field controls what ships: `bin`, `gsp`, `THIRD_PARTY_NOTICES.md` and `scripts/gsp-statusline.js`.
 - **GSP consumer** — GSP is installed here too (e.g. `.claude/` symlinks). You can run GSP workflows in this workspace while developing the framework.
 
 Edit source under `gsp/`; the installer keeps runtimes in sync. Never edit inside `.claude/` (or other runtime dirs) directly — they point at or are populated from source.
@@ -68,7 +68,7 @@ The filesystem is the integration layer — skills produce artifacts to `.design
 | `gsp/hooks/` | This repo's development hooks (`hooks.json`), clone only, not in the npm package |
 | `gsp/templates/` | Project/brand config, state, brief, roadmap templates |
 | `.mcp.json` | MCP servers (GitHub, Figma), in the repo only, not in the npm package |
-| `scripts/` | Statusline scripts (shipped) and repo-only hook scripts (at repo root) |
+| `scripts/` | Statusline script (shipped) and repo-only hook scripts (at repo root) |
 
 ### Skill naming
 

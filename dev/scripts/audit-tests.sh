@@ -552,7 +552,7 @@ if should_run installer; then
 
   # I8: All tool mapping objects exist
   MAPS_OK=true
-  for map in claudeToOpencodeTools claudeToGeminiTools claudeToCodexTools; do
+  for map in OPENCODE_TOOLS GEMINI_TOOLS CODEX_TOOLS; do
     if ! grep -q "const $map" bin/install.js; then
       MAPS_OK=false
       fail "I8 Missing tool map" "$map not found"
@@ -560,10 +560,10 @@ if should_run installer; then
   done
   $MAPS_OK && pass "I8 Tool mapping objects present"
 
-  # I9: All conversion functions exist
+  # I9: All conversion functions exist (the agent ones run in I11 and I12)
   CONVERTERS=(
-    convertClaudeToOpencodeAgent convertClaudeSkillToOpencode
-    convertClaudeToGeminiAgent convertClaudeSkillToGemini
+    convertClaudeSkillToOpencode
+    convertClaudeSkillToGemini
     convertClaudeSkillToCodex
   )
   CONV_OK=true
@@ -586,39 +586,21 @@ if should_run installer; then
   done
   $REP_OK && pass "I10 All body replacement functions present"
 
-  # I11: Agent converters strip Claude-only single-line fields
-  I11_OK=true
-  for fn in convertClaudeToOpencodeAgent convertClaudeToGeminiAgent; do
-    CONVERTER=$(grep -A80 "function $fn" bin/install.js)
-    for field in memory: background: isolation:; do
-      if ! echo "$CONVERTER" | grep -q "startsWith('$field')"; then
-        I11_OK=false
-      fi
-    done
-  done
-  if $I11_OK; then
+  # I11/I12: run the agent converters on an agent that has every Claude-only field, and look for leftovers
+  AGENT_SRC="'---\nname: x\ndescription: y\nmemory: user\nbackground: true\nisolation: worktree\nhooks:\n  Stop:\n    - LEFT\nskills:\n  - LEFT\nmcpServers:\n  LEFT:\n    a: b\n---\nbody'"
+  agents_lack() { # <regex that no converted agent may match>
+    node -e "const i=require('./bin/install.js');process.exit([i.agentForOpencode,i.agentForGemini].every(f=>{const o=f($AGENT_SRC);return o.includes('description: y')&&o.endsWith('body')&&!$1.test(o)})?0:1)" >/dev/null 2>&1
+  }
+  if agents_lack '/^(memory|background|isolation):/m'; then
     pass "I11 Agent converters strip single-line Claude-only fields"
   else
     fail "I11 Missing single-line field stripping" "Converters must strip memory:, background:, isolation:"
   fi
 
-  # I12: Agent converters strip Claude-only multi-line blocks
-  I12_OK=true
-  for fn in convertClaudeToOpencodeAgent convertClaudeToGeminiAgent; do
-    CONVERTER=$(grep -A80 "function $fn" bin/install.js)
-    for block in hooks: skills: mcpServers:; do
-      if ! echo "$CONVERTER" | grep -q "startsWith('$block')"; then
-        I12_OK=false
-      fi
-    done
-    if ! echo "$CONVERTER" | grep -q 'inSkipBlock'; then
-      I12_OK=false
-    fi
-  done
-  if $I12_OK; then
+  if agents_lack '/hooks:|skills:|mcpServers:|LEFT/'; then
     pass "I12 Agent converters strip multi-line Claude-only blocks"
   else
-    fail "I12 Missing multi-line block stripping" "Converters must handle hooks:, skills:, mcpServers: with inSkipBlock"
+    fail "I12 Missing multi-line block stripping" "Converters must strip hooks:, skills:, mcpServers: with everything below them"
   fi
 
   # I13: Body replacements handle Skill tool rename
@@ -640,7 +622,7 @@ if should_run installer; then
   DEAD_TOOLS="Task"
   for dead in $DEAD_TOOLS; do
     # Reads the exported maps: a grep of the `const … = {` line never saw the entries
-    node -e "const i=require('./bin/install.js');process.exit([i.claudeToOpencodeTools,i.claudeToGeminiTools,i.claudeToCodexTools].every(m=>m&&!('$dead' in m))?0:1)" >/dev/null 2>&1 || I14_OK=false
+    node -e "const i=require('./bin/install.js');process.exit([i.OPENCODE_TOOLS,i.GEMINI_TOOLS,i.CODEX_TOOLS].every(m=>m&&!('$dead' in m))?0:1)" >/dev/null 2>&1 || I14_OK=false
   done
   if $I14_OK; then
     pass "I14 No dead tool names in mappings"
@@ -734,18 +716,7 @@ if should_run installer; then
 
   # I19: Skill converters strip model: and effort: fields
   I19_OK=true
-  # The three runtime converters share convertClaudeSkill, which does the stripping.
-  CONVERTER=$(grep -A80 "^function convertClaudeSkill(" bin/install.js)
-  for field in model: effort:; do
-    if ! echo "$CONVERTER" | grep -q "startsWith('$field')"; then
-      I19_OK=false
-    fi
-  done
-  for fn in convertClaudeSkillToOpencode convertClaudeSkillToGemini convertClaudeSkillToCodex; do
-    if ! grep -A40 "^function $fn" bin/install.js | grep -q "convertClaudeSkill("; then
-      I19_OK=false
-    fi
-  done
+  node -e "const i=require('./bin/install.js');process.exit([i.convertClaudeSkillToOpencode,i.convertClaudeSkillToGemini,i.convertClaudeSkillToCodex].every(f=>{const o=f('---\nname: x\ndescription: y\nmodel: m\neffort: e\n---\nbody','x','/S');return o.includes('description: y')&&!/^(model|effort):/m.test(o)})?0:1)" >/dev/null 2>&1 || I19_OK=false
   if $I19_OK; then
     pass "I19 Skill converters strip model: and effort: fields"
   else
@@ -885,13 +856,13 @@ if should_run runtime; then
     fi
 
     r_check "R2 OpenCode tool mappings (mapping + body)" "Missing expected tool renames or Skill body replacement" \
-      "i.convertToolName('AskUserQuestion') === 'question' && i.convertToolName('SlashCommand') === 'skill' && i.convertToolName('TodoWrite') === 'todowrite' && i.applyOpencodeBodyReplacements('the Skill tool') === 'the skill tool'"
+      "i.opencodeToolName('AskUserQuestion') === 'question' && i.opencodeToolName('SlashCommand') === 'skill' && i.opencodeToolName('TodoWrite') === 'todowrite' && i.applyOpencodeBodyReplacements('the Skill tool') === 'the skill tool'"
 
     r_check "R3 Gemini tool mappings" "Missing expected tool renames" \
-      "i.convertGeminiToolName('Read') === 'read_file' && i.convertGeminiToolName('Bash') === 'run_shell_command' && i.convertGeminiToolName('WebSearch') === 'google_web_search'"
+      "i.geminiToolName('Read') === 'read_file' && i.geminiToolName('Bash') === 'run_shell_command' && i.geminiToolName('WebSearch') === 'google_web_search'"
 
     r_check "R4 Codex tool mappings" "Missing expected tool renames" \
-      "i.convertCodexToolName('Bash') === 'shell' && i.convertCodexToolName('Read') === 'read' && i.convertCodexToolName('WebSearch') === 'web_search'"
+      "i.codexToolName('Bash') === 'shell' && i.codexToolName('Read') === 'read' && i.codexToolName('WebSearch') === 'web_search'"
 
     # R5: OpenCode /gsp: → /gsp-, Codex /gsp- → $gsp-
     r_check "R5 Command invocation replacements" "Missing /gsp: → runtime syntax replacements" \
@@ -904,12 +875,15 @@ if should_run runtime; then
     r_check "R7 SKILL_DIR variable replacement" "A converted skill must not keep \${CLAUDE_SKILL_DIR}" \
       "[i.convertClaudeSkillToOpencode, i.convertClaudeSkillToGemini, i.convertClaudeSkillToCodex].every(f => { const o = f($R_SKILL, 'x', '/S'); return o.includes('/S/a.md') && !o.includes('CLAUDE_SKILL_DIR'); })"
 
-    # R8: Codex agents are skipped (install() is not callable from here, so this reads the code, comments removed)
-    if grep -vE '^[[:space:]]*(//|/?\*)' bin/install.js | sed -n '/^  if (!isCodex) {/,/^  }/p' | grep -q 'agentsSrc'; then
+    # R8: a real Codex install must bring skills and no agents
+    R8_DIR=$(mktemp -d /tmp/gsp-audit-r8-XXXXXX)
+    if (cd "$R8_DIR" && HOME="$R8_DIR/home" node "$OLDPWD/bin/install.js" --codex --local --quiet) >/dev/null 2>&1 \
+      && [[ -f "$R8_DIR/.agents/skills/gsp-start/SKILL.md" && ! -e "$R8_DIR/.codex/agents" ]]; then
       pass "R8 Codex skips agent installation"
     else
-      fail "R8 Codex agent handling" "Agent installation must sit inside if (!isCodex)"
+      fail "R8 Codex agent handling" "A Codex install must write .agents/skills and no agents folder"
     fi
+    rm -rf "$R8_DIR"
 
     # R9: only "Skill tool" is renamed, a bare "Skill" stays
     r_check "R9 Skill tool replacement is guarded" "Skill rename must only touch 'Skill tool' — keep the lookahead (?=)" \

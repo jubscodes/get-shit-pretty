@@ -1,7 +1,6 @@
 ---
 name: gsp-test-skill
 description: Test skill for installer unit tests
-  - file: config.json
 ---
 
 # Test Skill

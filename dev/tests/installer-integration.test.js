@@ -10,7 +10,7 @@ const {
   copyCodexSkillsFromSource,
   copyClaudeSkills,
   copyAgents,
-  copyWithPathReplacement,
+  copyTemplates,
   cleanStaleGspDirs,
 } = require('../../bin/install.js');
 
@@ -451,7 +451,7 @@ describe('Bundle copy — OpenCode', () => {
 
   it('replaces paths and converts invocation syntax', () => {
     const dest = path.join(tmpDir, 'prompts');
-    copyWithPathReplacement(path.join(FIXTURES, 'prompts'), dest, '~/.config/opencode/', 'opencode');
+    copyTemplates(path.join(FIXTURES, 'prompts'), dest, '~/.config/opencode/', 'opencode');
 
     const content = fs.readFileSync(path.join(dest, 'system.md'), 'utf8');
     assert.ok(content.includes('~/.config/opencode/'), 'opencode path');
@@ -466,7 +466,7 @@ describe('Bundle copy — Gemini', () => {
 
   it('replaces paths', () => {
     const dest = path.join(tmpDir, 'prompts');
-    copyWithPathReplacement(path.join(FIXTURES, 'prompts'), dest, '~/.gemini/', 'gemini');
+    copyTemplates(path.join(FIXTURES, 'prompts'), dest, '~/.gemini/', 'gemini');
 
     const content = fs.readFileSync(path.join(dest, 'system.md'), 'utf8');
     assert.ok(content.includes('~/.gemini/'), 'gemini path');
@@ -480,7 +480,7 @@ describe('Bundle copy — Codex', () => {
 
   it('replaces paths and converts invocation syntax', () => {
     const dest = path.join(tmpDir, 'prompts');
-    copyWithPathReplacement(path.join(FIXTURES, 'prompts'), dest, '~/.codex/', 'codex');
+    copyTemplates(path.join(FIXTURES, 'prompts'), dest, '~/.codex/', 'codex');
 
     const content = fs.readFileSync(path.join(dest, 'system.md'), 'utf8');
     assert.ok(content.includes('~/.codex/'), 'codex path');
@@ -495,7 +495,7 @@ describe('Bundle copy — integrity', () => {
 
   it('copies JSON files verbatim (no corruption)', () => {
     const dest = path.join(tmpDir, 'templates');
-    copyWithPathReplacement(path.join(FIXTURES, 'templates'), dest, '~/.config/opencode/', 'opencode');
+    copyTemplates(path.join(FIXTURES, 'templates'), dest, '~/.config/opencode/', 'opencode');
 
     const parsed = JSON.parse(fs.readFileSync(path.join(dest, 'config.json'), 'utf8'));
     assert.equal(parsed.project_type, 'test');
@@ -504,7 +504,7 @@ describe('Bundle copy — integrity', () => {
 
   it('recreates directory tree structure', () => {
     const dest = path.join(tmpDir, 'references');
-    copyWithPathReplacement(path.join(FIXTURES, 'references'), dest, '~/.config/opencode/', 'opencode');
+    copyTemplates(path.join(FIXTURES, 'references'), dest, '~/.config/opencode/', 'opencode');
     assert.ok(fs.existsSync(path.join(dest, 'chunk-format.md')));
   });
 });
@@ -753,7 +753,7 @@ describe('Install safety — statusLine and hook paths', () => {
     fs.writeFileSync(path.join(target, 'settings.json'), JSON.stringify({ statusLine: mine, permissions: { allow: ['Bash'] } }));
 
     assert.equal(runInstaller(target, '--force-statusline').status, 0);
-    assert.match(readSettings(path.join(target, 'settings.json')).statusLine.command, /statusline-dispatcher/);
+    assert.match(readSettings(path.join(target, 'settings.json')).statusLine.command, /hooks\/gsp-statusline\.js/);
     assert.equal(runInstaller(target, '--force-statusline').status, 0);
 
     assert.equal(runInstaller(target, '--uninstall').status, 0);
@@ -819,11 +819,11 @@ describe('Install safety — statusLine and hook paths', () => {
     assert.ok(!manifest.files.includes('hooks/gsp-lint-check.sh'), 'no hook script in manifest');
   });
 
-  it('Gemini install writes no statusLine (the dispatcher is Claude-only)', () => {
+  it('Gemini install writes no statusLine (it is Claude-only)', () => {
     const target = path.join(tmpDir, 'gemini');
     assert.equal(runInstaller(target, '--gemini', '--force-statusline').status, 0);
     assert.ok(!('statusLine' in readSettings(path.join(target, 'settings.json'))), 'no statusLine');
-    assert.ok(!fs.existsSync(path.join(target, 'hooks', 'statusline-dispatcher.js')));
+    assert.ok(!fs.existsSync(path.join(target, 'hooks', 'gsp-statusline.js')));
   });
 
   it('refuses an install path with a quote, $, backtick or newline before writing anything', () => {
@@ -1063,7 +1063,7 @@ describe('0.11.0 — settings backup, statusLine ownership, --local in $HOME', (
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /installing globally/);
     const cmd = readSettings(path.join(home, '.claude', 'settings.json')).statusLine.command;
-    assert.equal(cmd, `node "${path.join(home, '.claude').replace(/\\/g, '/')}/hooks/statusline-dispatcher.js"`);
+    assert.equal(cmd, `node "${path.join(home, '.claude').replace(/\\/g, '/')}/hooks/gsp-statusline.js"`);
     const agent = fs.readFileSync(path.join(home, '.claude', 'agents', 'gsp-polisher.md'), 'utf8');
     assert.ok(!agent.includes('CLAUDE_PROJECT_DIR'), 'hook path is not project-relative');
 
@@ -1718,8 +1718,38 @@ describe('#262 — interactive prompts install what was answered', () => {
       assert.equal(r.status, 0, r.stderr + r.stdout);
       assert.match(r.stdout, /Existing statusline detected/);
       const { statusLine } = JSON.parse(fs.readFileSync(path.join(tmpDir, 'home', '.claude', 'settings.json'), 'utf8'));
-      if (replaced) assert.match(statusLine.command, /statusline-dispatcher\.js/);
+      if (replaced) assert.match(statusLine.command, /gsp-statusline\.js/);
       else assert.deepEqual(statusLine, mine);
     });
   }
+});
+
+// Up to 0.11.0 settings.json ran hooks/statusline-dispatcher.js, which handed non-GSP folders to another tool's statusline
+describe('Upgrade from the statusline dispatcher', () => {
+  beforeEach(() => { tmpDir = makeTmp(); });
+  afterEach(() => { cleanup(tmpDir); });
+
+  it('points settings.json at gsp-statusline.js, deletes the dispatcher, leaves other hooks and still restores the user\'s line', () => {
+    const target = path.join(tmpDir, '.claude');
+    const mine = { type: 'command', command: 'my-statusline.sh' };
+    const old = `node "${target.replace(/\\/g, '/')}/hooks/statusline-dispatcher.js"`;
+    seed(target, {
+      'hooks/statusline-dispatcher.js': 'old', 'hooks/gsp-statusline.js': 'old', 'hooks/other-tool.js': 'theirs', VERSION: '0.11.0',
+      'settings.json': JSON.stringify({ statusLine: { type: 'command', command: old } }),
+      'gsp-manifest.json': JSON.stringify({
+        version: '0.11.0', files: ['VERSION', 'hooks', 'hooks/gsp-statusline.js', 'hooks/statusline-dispatcher.js'], previousStatusLine: mine,
+      }),
+    });
+    const settings = () => readSettings(path.join(target, 'settings.json'));
+
+    const r = runInstaller(target);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(settings().statusLine.command, old.replace('statusline-dispatcher', 'gsp-statusline'));
+    assert.ok(!fs.existsSync(path.join(target, 'hooks', 'statusline-dispatcher.js')));
+    assert.notEqual(fs.readFileSync(path.join(target, 'hooks', 'gsp-statusline.js'), 'utf8'), 'old');
+
+    assert.equal(runInstaller(target, '--uninstall').status, 0);
+    assert.deepEqual(settings().statusLine, mine);
+    assert.deepEqual(fs.readdirSync(path.join(target, 'hooks')), ['other-tool.js']);
+  });
 });

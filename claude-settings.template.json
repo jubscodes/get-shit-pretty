@@ -1,7 +1,7 @@
 {
   "statusLine": {
     "type": "command",
-    "command": "node .claude/hooks/statusline-dispatcher.js"
+    "command": "node .claude/hooks/gsp-statusline.js"
   },
   "hooks": {
     "PreToolUse": [
