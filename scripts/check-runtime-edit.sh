@@ -5,7 +5,12 @@
 set -euo pipefail
 
 INPUT=$(cat)
-FILE_PATH=$(echo "$INPUT" | jq -r '.tool_input.file_path // .tool_input.filePath // empty')
+# -e makes jq fail on empty input too. If the event can't be read (or jq is missing), block:
+# only exit 2 stops the edit, any other error code lets it through.
+if ! FILE_PATH=$(printf '%s' "$INPUT" | jq -er '.tool_input.file_path // .tool_input.filePath // ""'); then
+  echo "✗ BLOCKED: check-runtime-edit.sh could not read the hook event with jq, so the path was not checked." >&2
+  exit 2
+fi
 
 if [ -z "$FILE_PATH" ]; then
   exit 0

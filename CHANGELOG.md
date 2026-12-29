@@ -4,6 +4,9 @@ All notable changes to get-shit-pretty are documented here.
 
 ## [Unreleased]
 
+### Fixed
+- **The runtime-dir guard blocks when it can't check** — `scripts/check-runtime-edit.sh` let an edit through when `jq` could not read the hook event. It now exits 2, and the hook is set to `"onFailure": "block"`, so a crash, a missing script or a timeout blocks too. Repo development only; if you copied `claude-settings.template.json` to `.claude/settings.json`, copy it again
+
 ## [0.12.0] — 2026-12-29
 
 ### Upgrading
