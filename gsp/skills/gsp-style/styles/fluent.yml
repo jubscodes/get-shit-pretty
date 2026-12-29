@@ -88,6 +88,11 @@ dark_mode:
     input: "#404040"
     muted: "#3A3A3A"
     muted-foreground: "#A5A5A5"
+    sidebar: "#1F1F1F"
+    sidebar-foreground: "#FFFFFF"
+    sidebar-border: "#404040"
+    sidebar-accent: "#353535"
+    sidebar-accent-foreground: "#FFFFFF"
 
 intensity:
   variance: 2     # strict grid alignment, consistent density, OS-level predictability
