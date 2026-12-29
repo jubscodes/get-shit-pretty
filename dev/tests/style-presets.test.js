@@ -94,6 +94,21 @@ describe('style presets', () => {
     assert.deepEqual(failures, []);
   });
 
+  it('main buttons stay at 4.5:1 with the shadcn 90% hover fill', () => {
+    const failures = [];
+    for (const f of presets) {
+      const cssVars = themeOf(f);
+      for (const mode of ['light', 'dark']) {
+        const v = cssVars[mode];
+        const page = over(v.background, [1, 1, 1]);
+        const fill = over(v.primary, page).map((c, i) => c * 0.9 + page[i] * 0.1);
+        const r = ratio(fill, over(v['primary-foreground'], fill));
+        if (r < 4.5) failures.push(`${f} ${mode}: ${r.toFixed(2)}`);
+      }
+    }
+    assert.deepEqual(failures, []);
+  });
+
   it('flat-design buttons stay at 4.5:1 with shadcn hover opacity (90% and 80%)', () => {
     const cssVars = themeOf('flat-design.yml');
     for (const mode of ['light', 'dark']) {

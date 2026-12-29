@@ -11,7 +11,7 @@ tokens:
     card-foreground: "#3D4852"
     popover: "#E0E5EC"
     popover-foreground: "#3D4852"
-    primary: "#6860F6"
+    primary: "#5F57E0"
     primary-foreground: "#FFFFFF"
     secondary: "#38B2AC"
     secondary-foreground: "#000000"
@@ -22,22 +22,22 @@ tokens:
     destructive: "#DC2626"
     border: "#C8D0DC"
     input: "#C8D0DC"
-    ring: "#6860F6"
+    ring: "#5F57E0"
     # Sidebar
     sidebar: "#D8DDE6"
     sidebar-foreground: "#3D4852"
-    sidebar-primary: "#6860F6"
+    sidebar-primary: "#5F57E0"
     sidebar-primary-foreground: "#FFFFFF"
     sidebar-accent: "#E0E5EC"
     sidebar-accent-foreground: "#3D4852"
     sidebar-border: "#C8D0DC"
-    sidebar-ring: "#6860F6"
+    sidebar-ring: "#5F57E0"
     # Extras
     success: "#16A34A"
     warning: "#D97706"
     info: "#3B82F6"
     # Chart — data-viz colors (distinct, accessible at small sizes)
-    chart-1: "#6860F6"  # soft violet (primary)
+    chart-1: "#5F57E0"  # soft violet (primary)
     chart-2: "#38B2AC"  # soft teal (secondary)
     chart-3: "#D97706"  # warm amber
     chart-4: "#16A34A"  # muted green

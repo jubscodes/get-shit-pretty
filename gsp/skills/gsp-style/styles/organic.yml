@@ -11,7 +11,7 @@ tokens:
     card-foreground: "#2C2C24"
     popover: "#F0EBE5"
     popover-foreground: "#2C2C24"
-    primary: "#5D7052"
+    primary: "#5A6C4F"
     primary-foreground: "#FFFFFF"
     secondary: "#C18C5D"
     secondary-foreground: "#2C2C24"
@@ -22,22 +22,22 @@ tokens:
     destructive: "#DC2626"
     border: "rgba(93,112,82,0.15)"
     input: "rgba(93,112,82,0.15)"
-    ring: "#5D7052"
+    ring: "#5A6C4F"
     # Sidebar
     sidebar: "#F0EBE5"
     sidebar-foreground: "#2C2C24"
-    sidebar-primary: "#5D7052"
+    sidebar-primary: "#5A6C4F"
     sidebar-primary-foreground: "#FFFFFF"
     sidebar-accent: "#E6DCCD"
     sidebar-accent-foreground: "#2C2C24"
     sidebar-border: "rgba(93,112,82,0.15)"
-    sidebar-ring: "#5D7052"
+    sidebar-ring: "#5A6C4F"
     # Extras
     success: "#059669"
     warning: "#D97706"
     info: "#2563EB"
     # Chart — data-viz colors (distinct, accessible at small sizes)
-    chart-1: "#5D7052"  # moss green (primary)
+    chart-1: "#5A6C4F"  # moss green (primary)
     chart-2: "#C18C5D"  # warm clay (secondary)
     chart-3: "#D97706"  # harvest amber
     chart-4: "#2563EB"  # woad blue
