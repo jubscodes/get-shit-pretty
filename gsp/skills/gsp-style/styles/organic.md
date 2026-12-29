@@ -30,7 +30,7 @@ A palette drawn from the forest floor, clay, and unbleached paper.
 
 * `background`: `#FDFCF8` (Off-white, Rice Paper)
 * `foreground`: `#2C2C24` (Deep Loam / Charcoal)
-* `primary`: `#5D7052` (Moss Green)
+* `primary`: `#5A6C4F` (Moss Green)
 * `primary-foreground`: `#F3F4F1` (Pale Mist)
 * `secondary`: `#C18C5D` (Terracotta / Clay)
 * `secondary-foreground`: `#FFFFFF` (White)
@@ -69,7 +69,7 @@ Combining a characterful serif with a clean, rounded sans-serif.
 ### Buttons
 
 * **Shape**: Fully rounded pills (`rounded-full`) for all variants
-* **Primary**: Moss Green (#5D7052) background with Pale Mist (#F3F4F1) text. Soft colored shadow: `shadow-[0_4px_20px_-2px_rgba(93,112,82,0.15)]`
+* **Primary**: Moss Green (#5A6C4F) background with Pale Mist (#F3F4F1) text. Soft colored shadow: `shadow-[0_4px_20px_-2px_rgba(93,112,82,0.15)]`
 * **Outline**: 2px Terracotta (#C18C5D) border, transparent background, Terracotta text
 * **Ghost**: Transparent with Moss Green text, hover fills with Moss/10 background
 * **Interaction**: `hover:scale-105` with deepened shadow `hover:shadow-[0_6px_24px_-4px_rgba(93,112,82,0.25)]`. Active state: `active:scale-95` for tactile feedback
@@ -90,7 +90,7 @@ Combining a characterful serif with a clean, rounded sans-serif.
 * **Shape**: Pill-shaped with `rounded-full`
 * **Border**: Timber border (#DED8CF)
 * **Background**: `bg-white/50` (semi-transparent) revealing page grain texture beneath
-* **Focus State**: `focus-visible:ring-2 ring-[#5D7052]/30` with `ring-offset-2` for soft, natural glow (not sharp outline)
+* **Focus State**: `focus-visible:ring-2 ring-[#5A6C4F]/30` with `ring-offset-2` for soft, natural glow (not sharp outline)
 * **Typography**: Sans-serif body font, text-sm
 * **Height**: h-12 for comfortable touch target
 
@@ -126,7 +126,7 @@ Combining a characterful serif with a clean, rounded sans-serif.
 * **Asymmetric Card Radii**: Feature cards cycle through 6 different border-radius patterns, mixing large corner curves (4rem, 5rem) with standard (2rem)
 * **Curved SVG Connectors**: How It Works uses hand-drawn looking curved dashed SVG path instead of straight lines
 * **Hover Micro-rotations**: Testimonial cards subtly rotate on hover (`hover:rotate-1`) mimicking picking up a physical card
-* **Varied Section Backgrounds**: Alternating between off-white, stone tint (#F0EBE5/30), sand (#E6DCCD/30), moss green (#5D7052), and terracotta (#C18C5D)
+* **Varied Section Backgrounds**: Alternating between off-white, stone tint (#F0EBE5/30), sand (#E6DCCD/30), moss green (#5A6C4F), and terracotta (#C18C5D)
 * **Dual Texture Layers**: Global grain texture PLUS section-specific noise overlays and blob backgrounds create rich depth
 
 ## 6. Effects & Animation
@@ -146,8 +146,8 @@ Combining a characterful serif with a clean, rounded sans-serif.
 ## 7. Icons (Lucide React)
 
 * **Style**: Default stroke width (2px)
-* **Color**: Moss Green (#5D7052) as default, white on dark backgrounds
-* **Containers**: Icons sit in `h-14 w-14` rounded-2xl containers with `bg-[#5D7052]/10` background
+* **Color**: Moss Green (#5A6C4F) as default, white on dark backgrounds
+* **Containers**: Icons sit in `h-14 w-14` rounded-2xl containers with `bg-[#5A6C4F]/10` background
 * **Hover Effect**: Container fills completely to solid moss green while icon switches to white
 * **Sizing**: 28px (size={28}) for feature icons, 24px for benefit checkmarks, responsive sizing for navigation
 * **Usage**: Social icons in footer, feature icons, benefit checkmarks, navigation menu toggle, arrows in CTAs
@@ -156,9 +156,9 @@ Combining a characterful serif with a clean, rounded sans-serif.
 
 * **Contrast Ratios**:
   * Primary text (#2C2C24) on background (#FDFCF8): 14.5:1 (AAA)
-  * Moss (#5D7052) on background: 6.2:1 (AA)
+  * Moss (#5A6C4F) on background: 5.5:1 (AA)
   * Muted text (#78786C) on background: 4.8:1 (AA)
-* **Focus States**: `focus-visible:ring-2 ring-[#5D7052] ring-offset-2` provides clear, soft focus indicator
+* **Focus States**: `focus-visible:ring-2 ring-[#5A6C4F] ring-offset-2` provides clear, soft focus indicator
 * **Touch Targets**: All interactive elements meet 44px minimum (buttons h-12 = 48px)
 * **Semantic HTML**: Proper heading hierarchy, nav landmarks, alt text for images, aria-labels where needed
 * **Keyboard Navigation**: All interactive elements keyboard accessible, details/summary for FAQ accordion

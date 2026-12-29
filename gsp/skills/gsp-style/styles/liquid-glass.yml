@@ -11,7 +11,7 @@ tokens:
     card-foreground: "#1C1C1E"
     popover: "oklch(100% 0 0 / 0.60)"
     popover-foreground: "#1C1C1E"
-    primary: "#0071ED"
+    primary: "#0067D9"
     primary-foreground: "#FFFFFF"
     secondary: "#5856D6"
     secondary-foreground: "#FFFFFF"
@@ -22,22 +22,22 @@ tokens:
     destructive: "#FF3B30"
     border: "oklch(100% 0 0 / 0.80)"
     input: "oklch(100% 0 0 / 0.80)"
-    ring: "#0071ED"
+    ring: "#0067D9"
     # Sidebar
     sidebar: "oklch(100% 0 0 / 0.60)"
     sidebar-foreground: "#1C1C1E"
-    sidebar-primary: "#0071ED"
+    sidebar-primary: "#0067D9"
     sidebar-primary-foreground: "#FFFFFF"
     sidebar-accent: "#E5E5EA"
     sidebar-accent-foreground: "#1C1C1E"
     sidebar-border: "oklch(100% 0 0 / 0.80)"
-    sidebar-ring: "#0071ED"
+    sidebar-ring: "#0067D9"
     # Extras
     success: "#34C759"
     warning: "#FF9500"
     info: "#5AC8FA"
     # Chart — data-viz colors (distinct, accessible at small sizes)
-    chart-1: "#0071ED"  # iOS blue (primary)
+    chart-1: "#0067D9"  # iOS blue (primary)
     chart-2: "#FF2D55"  # iOS red (accent)
     chart-3: "#34C759"  # iOS green (success)
     chart-4: "#FF9500"  # iOS orange (warning)

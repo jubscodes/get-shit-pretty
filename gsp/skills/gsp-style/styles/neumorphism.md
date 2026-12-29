@@ -29,8 +29,8 @@ The entire palette is built around a single base cool grey. **All visual interes
 - **Background**: `#E0E5EC` — The base "cool clay" surface. Everything is molded from this.
 - **Foreground**: `#3D4852` — Dark blue-grey for primary text. Excellent contrast (7.5:1 ratio) for optimal readability.
 - **Muted**: `#6B7280` — Cool grey for secondary text with WCAG AA compliant contrast (4.6:1 ratio on the background).
-- **Accent**: `#6860F6` — Soft violet for interactive highlights. Used sparingly for CTAs and focus states.
-- **Accent Light**: `#8B84FF` — Lighter violet for gradients and hover states.
+- **Accent**: `#5F57E0` — Soft violet for interactive highlights. Used sparingly for CTAs and focus states.
+- **Accent Light**: `#8B84FF` — Lighter violet for gradients. Too light for a button fill with white text, at rest or on hover.
 - **Accent Secondary**: `#38B2AC` — Teal for success states, checkmarks, and positive indicators.
 - **Border**: `transparent` — Neumorphism **never** uses borders; shadows define all edges.
 
@@ -115,7 +115,7 @@ box-shadow: inset 3px 3px 6px rgb(163,177,198,0.6), inset -3px -3px 6px rgba(255
 - **Default State**: Extruded shadow.
 - **Hover State**: `translate-y-[-1px]` (slight lift) + `Extruded Hover` shadow.
 - **Active/Pressed State**: `translate-y-[0.5px]` (physical press) + `Inset Small` shadow (or standard inset depending on size).
-- **Primary**: Accent background `#6860F6`. Active state uses specific rgba inset shadows to work on color.
+- **Primary**: Accent background `#5F57E0`. Active state uses specific rgba inset shadows to work on color.
 - **Secondary**: Background `#E0E5EC` (match page).
 
 ### Cards
@@ -164,7 +164,7 @@ box-shadow: inset 3px 3px 6px rgb(163,177,198,0.6), inset -3px -3px 6px rgba(255
 - **Contrast**:
   - Primary text `#3D4852` on `#E0E5EC`: 7.5:1 (WCAG AAA)
   - Muted text `#6B7280` on `#E0E5EC`: 4.6:1 (WCAG AA)
-- **Focus States**: Visible 2px accent rings (`ring-2 ring-[#6860F6]`) with 2px offset on `#E0E5EC` background. Mandatory on all interactive elements.
+- **Focus States**: Visible 2px accent rings (`ring-2 ring-[#5F57E0]`) with 2px offset on `#E0E5EC` background. Mandatory on all interactive elements.
 - **Touch Targets**: Minimum 44x44px for mobile (buttons use `h-12 w-12` = 48px minimum).
 - **Mobile Navigation**: Hamburger menu with clear open/close states (Menu/X icons).
 - **Keyboard Navigation**: Full keyboard support with visible focus indicators on all links and buttons.

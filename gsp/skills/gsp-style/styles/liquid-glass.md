@@ -25,7 +25,7 @@
 
 The palette is built around Apple's system color vocabulary. Light mode is the primary context — Liquid Glass works on light backgrounds because it relies on refraction rather than frosted contrast.
 
-- **Primary**: `#0071ED` — Apple Blue. The anchor of all interactive states. Confident, trustworthy, instantly recognizable.
+- **Primary**: `#0067D9` — Apple Blue. The anchor of all interactive states. Confident, trustworthy, instantly recognizable.
 - **Secondary**: `#5856D6` — Indigo. For secondary actions, grouped indicators, and complementary accents.
 - **Accent**: `#FF2D55` — Pink. For destructive actions, notifications, and high-attention elements.
 - **Background**: `#F2F2F7` — System Grey 6. The standard Apple light-mode background. Warm-neutral, never pure white.
@@ -301,7 +301,7 @@ The primary container element.
 **Primary Button** (Solid + Glass Highlight):
 
 ```html
-<button class="relative px-6 py-3 rounded-[10px] bg-[#0071ED] text-white font-semibold shadow-[0_2px_8px_rgba(0,122,255,0.30),inset_0_1px_0_rgba(255,255,255,0.30)] border border-white/20 transition-all duration-200 ease-[cubic-bezier(0.2,0.8,0.2,1)] hover:bg-[#0066DD] hover:shadow-[0_4px_16px_rgba(0,122,255,0.40),inset_0_1px_0_rgba(255,255,255,0.40)] active:bg-[#005CBB] active:shadow-[0_1px_4px_rgba(0,122,255,0.20),inset_0_1px_0_rgba(255,255,255,0.20)] active:scale-[0.98]">
+<button class="relative px-6 py-3 rounded-[10px] bg-[#0067D9] text-white font-semibold shadow-[0_2px_8px_rgba(0,122,255,0.30),inset_0_1px_0_rgba(255,255,255,0.30)] border border-white/20 transition-all duration-200 ease-[cubic-bezier(0.2,0.8,0.2,1)] hover:bg-[#005CC2] hover:shadow-[0_4px_16px_rgba(0,122,255,0.40),inset_0_1px_0_rgba(255,255,255,0.40)] active:bg-[#0052AE] active:shadow-[0_1px_4px_rgba(0,122,255,0.20),inset_0_1px_0_rgba(255,255,255,0.20)] active:scale-[0.98]">
   Button Text
 </button>
 ```
@@ -311,7 +311,7 @@ The `inset 0 1px 0 rgba(255,255,255,0.30)` creates the specular highlight across
 **Secondary Button** (Glass):
 
 ```html
-<button class="relative px-6 py-3 rounded-[10px] bg-white/60 backdrop-blur-[2px] backdrop-saturate-[180%] text-[#0071ED] font-semibold border border-white/80 shadow-[0_2px_8px_rgba(0,0,0,0.08),inset_0_2px_8px_rgba(255,255,255,0.20)] transition-all duration-200 ease-[cubic-bezier(0.2,0.8,0.2,1)] hover:bg-white/70 hover:shadow-[0_4px_12px_rgba(0,0,0,0.10),inset_0_2px_10px_rgba(255,255,255,0.30)] active:bg-white/50 active:scale-[0.98]">
+<button class="relative px-6 py-3 rounded-[10px] bg-white/60 backdrop-blur-[2px] backdrop-saturate-[180%] text-[#0067D9] font-semibold border border-white/80 shadow-[0_2px_8px_rgba(0,0,0,0.08),inset_0_2px_8px_rgba(255,255,255,0.20)] transition-all duration-200 ease-[cubic-bezier(0.2,0.8,0.2,1)] hover:bg-white/70 hover:shadow-[0_4px_12px_rgba(0,0,0,0.10),inset_0_2px_10px_rgba(255,255,255,0.30)] active:bg-white/50 active:scale-[0.98]">
   Button Text
 </button>
 ```
@@ -319,7 +319,7 @@ The `inset 0 1px 0 rgba(255,255,255,0.30)` creates the specular highlight across
 **Ghost Button** (Borderless):
 
 ```html
-<button class="px-6 py-3 rounded-[10px] bg-transparent text-[#0071ED] font-semibold transition-all duration-200 ease-[cubic-bezier(0.2,0.8,0.2,1)] hover:bg-white/30 active:bg-white/20 active:scale-[0.98]">
+<button class="px-6 py-3 rounded-[10px] bg-transparent text-[#0067D9] font-semibold transition-all duration-200 ease-[cubic-bezier(0.2,0.8,0.2,1)] hover:bg-white/30 active:bg-white/20 active:scale-[0.98]">
   Button Text
 </button>
 ```
@@ -327,7 +327,7 @@ The `inset 0 1px 0 rgba(255,255,255,0.30)` creates the specular highlight across
 ### Inputs
 
 ```html
-<input class="w-full px-4 py-3 rounded-[10px] bg-white/40 backdrop-blur-[2px] border border-white/60 text-[#1C1C1E] placeholder-[#8E8E93] shadow-[inset_0_1px_3px_rgba(0,0,0,0.06)] transition-all duration-200 ease-[cubic-bezier(0.2,0.8,0.2,1)] focus:bg-white/60 focus:border-[#0071ED]/50 focus:shadow-[inset_0_1px_3px_rgba(0,0,0,0.06),0_0_0_3px_rgba(0,122,255,0.20)] focus:outline-none" placeholder="Enter text..." />
+<input class="w-full px-4 py-3 rounded-[10px] bg-white/40 backdrop-blur-[2px] border border-white/60 text-[#1C1C1E] placeholder-[#8E8E93] shadow-[inset_0_1px_3px_rgba(0,0,0,0.06)] transition-all duration-200 ease-[cubic-bezier(0.2,0.8,0.2,1)] focus:bg-white/60 focus:border-[#0067D9]/50 focus:shadow-[inset_0_1px_3px_rgba(0,0,0,0.06),0_0_0_3px_rgba(0,122,255,0.20)] focus:outline-none" placeholder="Enter text..." />
 ```
 
 - Default: recessed glass (`0.40`) with subtle inset shadow for depth.
@@ -373,7 +373,7 @@ The active tab is a glass surface within a glass track — the nested depth crea
 ### Badges / Tags
 
 ```html
-<span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-[#0071ED]/15 text-[#0071ED] border border-[#0071ED]/20 backdrop-blur-[1px]">
+<span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-[#0067D9]/15 text-[#0067D9] border border-[#0067D9]/20 backdrop-blur-[1px]">
   Badge
 </span>
 ```
@@ -476,7 +476,7 @@ Typography MUST use `-apple-system, SF Pro Display, system-ui` as the primary fo
 
 - **Icon Style**: SF Symbols style — medium weight, rounded terminals. Use Lucide Icons as the closest open-source equivalent.
 - **Icon Weight**: `1.5px` stroke for outline icons, matching SF Symbols' regular weight.
-- **Icon Color**: `text-[#1C1C1E]` (on-background) or `text-[#0071ED]` (interactive). In dark mode: `text-white/90`.
+- **Icon Color**: `text-[#1C1C1E]` (on-background) or `text-[#0067D9]` (interactive). In dark mode: `text-white/90`.
 - **Icon Sizes**: 20px (inline), 24px (standard), 28px (prominent). Apple favors slightly larger icons than web convention.
 - **Photography**: Use naturally-lit photography — the low blur lets photos show through glass clearly, so image quality matters. Avoid heavily filtered or desaturated images.
 - **Avatars**: `rounded-full` with `border-2 border-white/80` and a subtle shadow `shadow-[0_2px_8px_rgba(0,0,0,0.10)]`.
@@ -589,9 +589,9 @@ Liquid Glass's higher surface opacity makes contrast easier than glassmorphism, 
 
 ### Focus States
 
-- Use a `ring-2 ring-[#0071ED]/50 ring-offset-2 ring-offset-[#F2F2F7]` for focus-visible.
+- Use a `ring-2 ring-[#0067D9]/50 ring-offset-2 ring-offset-[#F2F2F7]` for focus-visible.
 - Focus rings must be clearly visible against glass surfaces.
-- **Tailwind**: `focus-visible:ring-2 focus-visible:ring-[#0071ED]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#F2F2F7] focus-visible:outline-none`
+- **Tailwind**: `focus-visible:ring-2 focus-visible:ring-[#0067D9]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#F2F2F7] focus-visible:outline-none`
 
 ### Reduced Motion
 
